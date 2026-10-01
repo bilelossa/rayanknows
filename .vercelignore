@@ -1,0 +1,9 @@
+# Never upload secrets, private test chats or local data
+.env*
+!.env.example
+.data
+out
+evals/cases
+evals/runs
+evals/review.html
+.claude
