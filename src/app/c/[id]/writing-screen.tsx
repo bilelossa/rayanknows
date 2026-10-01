@@ -81,6 +81,8 @@ export function WritingScreen({ participants, me, totalMessages, perPerson, firs
 
       <div className="mt-10 rounded-2xl bg-soft p-4 text-center text-muted">
         Tu peux fermer cette page : on t&apos;envoie le rapport par e-mail dès qu&apos;il est prêt.
+        <br />
+        <span className="text-sm">Pense à vérifier tes spams 📬</span>
       </div>
 
       <style>{`

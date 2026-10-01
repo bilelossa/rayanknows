@@ -35,12 +35,26 @@ export async function sendReportReady(opts: {
       <p style="font-size:13px;line-height:1.5;color:#888;margin:22px 0 0">Ce lien ouvre ton espace sur n'importe quel appareil, pour relire tes rapports ou demander à Rayan d'aller plus loin. Ne le transfère pas : il donne accès à tes conversations.</p>
     </div>
   </div></body></html>`;
+  // Plain-text alternative: HTML-only emails score worse with spam filters
+  const text = [
+    opts.followUp ? "Ton nouveau rapport est prêt." : "Ton rapport est prêt.",
+    "",
+    `${opts.names} · Rayan a tout lu, et il a des choses à te dire.`,
+    opts.pdf ? "Ton rapport est en pièce jointe, en PDF : garde-le, il est à toi." : "",
+    "",
+    `${opts.pdf ? "Continuer l'analyse avec Rayan" : "Lire mon rapport"} : ${link}`,
+    "",
+    "Ce lien ouvre ton espace sur n'importe quel appareil. Ne le transfère pas : il donne accès à tes conversations.",
+    "",
+    "Rayan · rayanknows.com",
+  ].join("\n");
   const resend = new Resend(process.env.RESEND_API_KEY);
   const { data, error } = await resend.emails.send({
     from: FROM,
     to: opts.to,
     subject,
     html,
+    text,
     attachments: opts.pdf ? [{ filename: opts.pdf.filename, content: opts.pdf.content }] : undefined,
   });
   if (error) console.error("resend", error);
