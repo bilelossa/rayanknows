@@ -1,0 +1,883 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import type { ChatKind } from "@/lib/chat/types";
+
+// Founder dashboard. Raw events come from the server (60 days); everything is bucketed here
+// so switching period is instant, and every number tweens to its new value.
+
+export type DashboardData = {
+  now: number;
+  todayStart: number;
+  stripeError: string | null;
+  /** Stripe's fee on each card payment */
+  fees: { t: number; fee: number }[];
+  checkouts: { t: number; amount: number; type: "report" | "followup"; free: boolean }[];
+  chats: {
+    t: number;
+    names: string;
+    email: string | null;
+    kind: ChatKind;
+    messages: number;
+    preview: boolean;
+    paid: boolean;
+    status: "none" | "writing" | "done" | "error";
+    /** Claude cost in $: Haiku (preview + reading) and the writer (report + follow-ups) */
+    reader: number;
+    writer: number;
+  }[];
+  followUps: { t: number; status: string }[];
+  problems: { what: string; names: string; t: number; email: string | null; id: string }[];
+};
+
+/** Claude bills in dollars, Stripe pays in euros */
+const EUR_PER_USD = 0.86;
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+
+const C = {
+  bg: "#0b0b0c",
+  card: "#131315",
+  line: "#232327",
+  text: "#f4f4f5",
+  muted: "#8b8b93",
+  accent: "#ff5a1f",
+  green: "#22c55e",
+  red: "#f87171",
+  blue: "#60a5fa",
+  violet: "#a78bfa",
+  amber: "#fbbf24",
+  teal: "#2dd4bf",
+};
+
+const KINDS: Record<ChatKind, { label: string; color: string }> = {
+  couple: { label: "Couple", color: C.accent },
+  friend: { label: "Amis", color: C.blue },
+  family: { label: "Famille", color: C.teal },
+  group: { label: "Groupe", color: C.violet },
+  work: { label: "Travail", color: C.amber },
+  other: { label: "Autre", color: C.muted },
+};
+
+const PERIODS = [
+  { id: 1, label: "Aujourd'hui" },
+  { id: 7, label: "7 jours" },
+  { id: 30, label: "30 jours" },
+] as const;
+type PeriodId = (typeof PERIODS)[number]["id"];
+
+const eur = (n: number, digits = 2) =>
+  n.toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: digits, maximumFractionDigits: digits });
+const usd = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+const int = (n: number) => Math.round(n).toLocaleString("fr-FR");
+const pct = (n: number) => `${(n * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`;
+
+// ---------- numbers ----------
+
+function reducedMotion() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Tweens from the value currently shown to `target` (so a refresh glides instead of restarting at 0) */
+function useTween(target: number, ms = 1300, delay = 0) {
+  const [value, setValue] = useState(0);
+  const shown = useRef(0);
+  useEffect(() => {
+    let frame = 0;
+    if (reducedMotion()) {
+      frame = requestAnimationFrame(() => setValue((shown.current = target)));
+      return () => cancelAnimationFrame(frame);
+    }
+    const from = shown.current;
+    let start: number | null = null;
+    const tick = (now: number) => {
+      start ??= now + delay;
+      const t = Math.min(1, Math.max(0, (now - start) / ms));
+      const eased = 1 - Math.pow(1 - t, 4);
+      shown.current = from + (target - from) * eased;
+      setValue(shown.current);
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target, ms, delay]);
+  return value;
+}
+
+function Num({ value, format, delay }: { value: number; format: (n: number) => string; delay?: number }) {
+  const v = useTween(value, 1300, delay);
+  return <span className="tabular-nums">{format(v)}</span>;
+}
+
+/** True one frame after mount: CSS transitions then run from their initial state */
+function useShown() {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setShown(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return shown;
+}
+
+// ---------- periods ----------
+
+type Bucket = { start: number; end: number; label: string };
+
+function bucketsFor(period: PeriodId, todayStart: number): Bucket[] {
+  if (period === 1) {
+    return Array.from({ length: 24 }, (_, h) => ({ start: todayStart + h * HOUR, end: todayStart + (h + 1) * HOUR, label: `${h}h` }));
+  }
+  return Array.from({ length: period }, (_, i) => {
+    const start = todayStart - (period - 1 - i) * DAY;
+    const d = new Date(start + 12 * HOUR);
+    return {
+      start,
+      end: start + DAY,
+      label: d.toLocaleDateString("fr-FR", { day: "numeric", month: period === 7 ? "short" : "numeric", timeZone: "Europe/Paris" }),
+    };
+  });
+}
+
+type Metrics = ReturnType<typeof metrics>;
+
+function metrics(d: DashboardData, from: number, to: number) {
+  const inRange = (t: number) => t >= from && t < to;
+  const chats = d.chats.filter((c) => inRange(c.t));
+  const checkouts = d.checkouts.filter((c) => inRange(c.t));
+  const sales = checkouts.filter((c) => !c.free && c.amount > 0);
+  const revenue = sales.reduce((a, c) => a + c.amount, 0);
+  const fees = d.fees.filter((f) => inRange(f.t)).reduce((a, f) => a + f.fee, 0);
+  const reader = chats.reduce((a, c) => a + c.reader, 0);
+  const writer = chats.reduce((a, c) => a + c.writer, 0);
+  const paid = chats.filter((c) => c.paid);
+  const previews = chats.filter((c) => c.preview).length;
+  const paidCost = paid.reduce((a, c) => a + c.reader + c.writer, 0);
+  const aiEur = (reader + writer) * EUR_PER_USD;
+  const margin = revenue - fees - aiEur;
+  return {
+    uploads: chats.length,
+    previews,
+    paid: paid.length,
+    followUps: d.followUps.filter((f) => inRange(f.t)).length,
+    revenue,
+    reportRevenue: sales.filter((s) => s.type === "report").reduce((a, c) => a + c.amount, 0),
+    followUpRevenue: sales.filter((s) => s.type === "followup").reduce((a, c) => a + c.amount, 0),
+    sales: sales.length,
+    freeCodes: checkouts.filter((c) => c.free).length,
+    fees,
+    reader,
+    writer,
+    ai: reader + writer,
+    aiEur,
+    margin,
+    marginRate: revenue ? margin / revenue : 0,
+    conversion: previews ? paid.length / previews : 0,
+    basket: sales.length ? revenue / sales.length : 0,
+    costPerReport: paid.length ? paidCost / paid.length : 0,
+    freeCost: chats.filter((c) => !c.paid).reduce((a, c) => a + c.reader + c.writer, 0),
+    chats,
+  };
+}
+
+// ---------- page ----------
+
+export function Dashboard({ data, logout }: { data: DashboardData; logout: () => Promise<void> }) {
+  const router = useRouter();
+  const [period, setPeriod] = useState<PeriodId>(7);
+
+  // Live: new numbers every 30 s, they glide to their new value
+  useEffect(() => {
+    const id = setInterval(() => router.refresh(), 30_000);
+    return () => clearInterval(id);
+  }, [router]);
+
+  const buckets = useMemo(() => bucketsFor(period, data.todayStart), [period, data.todayStart]);
+  const from = buckets[0].start;
+  const to = period === 1 ? data.now + 1 : buckets.at(-1)!.end;
+  const len = to - from;
+  const cur = useMemo(() => metrics(data, from, to), [data, from, to]);
+  const prev = useMemo(() => metrics(data, from - len, from), [data, from, len]);
+  const series = useMemo(() => buckets.map((b) => metrics(data, b.start, b.end)), [data, buckets]);
+  const updated = new Date(data.now).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+  const compare = period === 1 ? "vs hier" : `vs ${period} j précédents`;
+
+  return (
+    <div className="fixed inset-0 z-10 overflow-y-auto" style={{ background: C.bg, color: C.text }}>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
+        style={{ background: `radial-gradient(60% 100% at 20% 0%, ${C.accent}22, transparent 70%)` }}
+      />
+      <div className="relative mx-auto w-full max-w-6xl px-4 pb-24 pt-8 sm:px-6">
+        {/* Header */}
+        <header className="dash-rise flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: C.accent }}>
+              Rayan · Pilotage
+            </p>
+            <h1 className="mt-2 font-serif text-[2.4rem] leading-none sm:text-[2.8rem]">Tableau de bord</h1>
+            <p className="mt-3 flex items-center gap-2 text-sm" style={{ color: C.muted }}>
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="dash-ping absolute inline-flex h-full w-full rounded-full" style={{ background: C.green }} />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full" style={{ background: C.green }} />
+              </span>
+              En direct · mis à jour à {updated}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <Segmented value={period} onChange={setPeriod} />
+            <form action={logout}>
+              <button className="rounded-full px-3 py-2 text-sm" style={{ color: C.muted }}>
+                Quitter
+              </button>
+            </form>
+          </div>
+        </header>
+
+        {data.stripeError && (
+          <p className="mt-4 rounded-xl px-4 py-2 text-sm" style={{ background: "#2a1414", color: C.red }}>
+            Stripe : {data.stripeError}
+          </p>
+        )}
+
+        <Health problems={data.problems} />
+
+        {/* KPIs */}
+        <section key={period} className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <Kpi i={0} label="Chiffre d'affaires" value={cur.revenue} prev={prev.revenue} format={(n) => eur(n)} spark={series.map((s) => s.revenue)} color={C.accent} compare={compare}
+            foot={`${cur.sales} vente${cur.sales > 1 ? "s" : ""}${cur.freeCodes ? ` · ${cur.freeCodes} code${cur.freeCodes > 1 ? "s" : ""} 100 %` : ""}`} />
+          <Kpi i={1} label="Marge nette" value={cur.margin} prev={prev.margin} format={(n) => eur(n)} spark={series.map((s) => s.margin)} color={C.green} compare={compare}
+            foot={cur.revenue ? `${pct(cur.marginRate)} du CA, après Stripe et Claude` : "après Stripe et Claude"} />
+          <Kpi i={2} label="Rapports payés" value={cur.paid} prev={prev.paid} format={int} spark={series.map((s) => s.paid)} color={C.blue} compare={compare}
+            foot={`${cur.followUps} approfondissement${cur.followUps > 1 ? "s" : ""}`} />
+          <Kpi i={3} label="Conversion aperçu → achat" value={cur.conversion} prev={prev.conversion} format={pct} spark={series.map((s) => s.conversion)} color={C.violet} compare={compare}
+            foot={`${cur.paid} sur ${cur.previews} aperçus`} />
+          <Kpi i={4} label="Panier moyen" value={cur.basket} prev={prev.basket} format={(n) => eur(n)} spark={series.map((s) => s.basket)} color={C.amber} compare={compare}
+            foot={cur.followUpRevenue ? `dont ${eur(cur.followUpRevenue)} d'approfondissements` : "rapport + approfondissements"} />
+          <Kpi i={5} label="Coût Claude par rapport" value={cur.costPerReport} prev={prev.costPerReport} format={usd} spark={series.map((s) => s.costPerReport)} color={C.teal} compare={compare} lowerIsBetter
+            foot={`aperçus gratuits : ${usd(cur.freeCost)}`} />
+        </section>
+
+        {/* Main chart */}
+        <Card key={`chart-${period}`} className="mt-3" delay={6} title="Ventes et conversations" right={<Legend items={[["Chiffre d'affaires", C.accent], ["Conversations envoyées", "#3a3a40"]]} />}>
+          <MainChart buckets={buckets} series={series} />
+        </Card>
+
+        <div key={`row-${period}`} className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-5">
+          <Card className="lg:col-span-3" delay={7} title="Entonnoir">
+            <Funnel m={cur} />
+          </Card>
+          <Card className="lg:col-span-2" delay={8} title="Types de conversations">
+            <Kinds chats={cur.chats} />
+          </Card>
+          <Card className="lg:col-span-3" delay={9} title="Où part l'argent">
+            <Waterfall m={cur} />
+          </Card>
+          <Card className="lg:col-span-2" delay={10} title="Quand ils arrivent" right={<span className="text-xs" style={{ color: C.muted }}>heure de Paris</span>}>
+            <Hours chats={cur.chats} />
+          </Card>
+          <Card className="lg:col-span-3" delay={11} title="Taille des conversations et coût">
+            <Sizes chats={cur.chats} />
+          </Card>
+          <Card className="lg:col-span-2" delay={12} title="Activité">
+            <Feed data={data} />
+          </Card>
+        </div>
+
+        <p className="mt-6 text-center text-xs" style={{ color: C.muted }}>
+          Coûts Claude convertis à {EUR_PER_USD.toLocaleString("fr-FR")} €/$ · frais Stripe réels · actualisation toutes les 30 s
+        </p>
+      </div>
+
+      <style>{`
+        .dash-rise { animation: dash-rise .7s cubic-bezier(.2,.8,.2,1) both }
+        @keyframes dash-rise { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+        .dash-wipe, .dash-wipe-g { animation: dash-wipe 1.4s cubic-bezier(.4,0,.2,1) both }
+        @keyframes dash-wipe { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 0 0 0) } }
+        .dash-fade { animation: dash-fade 1s ease both }
+        @keyframes dash-fade { from { opacity: 0 } to { opacity: 1 } }
+        .dash-grow { transform-box: fill-box; transform-origin: bottom; animation: dash-grow .9s cubic-bezier(.2,.8,.2,1) both }
+        @keyframes dash-grow { from { transform: scaleY(0) } to { transform: scaleY(1) } }
+        .dash-ping { animation: dash-ping 1.6s cubic-bezier(0,0,.2,1) infinite; opacity: .6 }
+        @keyframes dash-ping { 75%, 100% { transform: scale(2.4); opacity: 0 } }
+        @media (prefers-reduced-motion: reduce) {
+          .dash-rise, .dash-fade, .dash-grow, .dash-ping { animation: none !important }
+          .dash-wipe, .dash-wipe-g { animation: none !important }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+// ---------- pieces ----------
+
+/** Smooth curve through the points that never overshoots (monotone cubic, Fritsch–Carlson) */
+function smooth(pts: (readonly [number, number])[]) {
+  const n = pts.length;
+  if (n < 3) return pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const dx = pts.slice(1).map((p, i) => p[0] - pts[i][0]);
+  const slope = pts.slice(1).map((p, i) => (p[1] - pts[i][1]) / dx[i]);
+  const m = pts.map((_, i) => (i === 0 ? slope[0] : i === n - 1 ? slope[n - 2] : slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2));
+  for (let i = 0; i < n - 1; i++) {
+    if (slope[i] === 0) m[i] = m[i + 1] = 0;
+    else {
+      const a = m[i] / slope[i];
+      const b = m[i + 1] / slope[i];
+      const h = a * a + b * b;
+      if (h > 9) {
+        const t = 3 / Math.sqrt(h);
+        m[i] = t * a * slope[i];
+        m[i + 1] = t * b * slope[i];
+      }
+    }
+  }
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[i + 1];
+    const k = dx[i] / 3;
+    d += ` C${(x0 + k).toFixed(1)},${(y0 + m[i] * k).toFixed(1)} ${(x1 - k).toFixed(1)},${(y1 - m[i + 1] * k).toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+  }
+  return d;
+}
+
+function Segmented({ value, onChange }: { value: PeriodId; onChange: (p: PeriodId) => void }) {
+  const index = PERIODS.findIndex((p) => p.id === value);
+  return (
+    <div className="relative grid grid-cols-3 rounded-full p-1" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+      <span
+        aria-hidden
+        className="absolute bottom-1 top-1 rounded-full transition-transform duration-300 ease-out"
+        style={{ width: "calc((100% - 0.5rem) / 3)", left: "0.25rem", transform: `translateX(${index * 100}%)`, background: C.text }}
+      />
+      {PERIODS.map((p) => (
+        <button
+          key={p.id}
+          onClick={() => onChange(p.id)}
+          className="relative z-10 rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-300 sm:px-4"
+          style={{ color: p.id === value ? C.bg : C.muted }}
+        >
+          {p.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Health({ problems }: { problems: DashboardData["problems"] }) {
+  const [open, setOpen] = useState(false);
+  if (!problems.length) {
+    return (
+      <div className="dash-rise mt-6 flex items-center gap-3 rounded-2xl px-4 py-3 text-sm" style={{ background: "#0f2016", color: "#86efac", animationDelay: "80ms" }}>
+        <span className="text-base">●</span> Tout roule : aucun rapport en erreur, tous les e-mails sont partis.
+      </div>
+    );
+  }
+  return (
+    <div className="dash-rise mt-6 rounded-2xl px-4 py-3" style={{ background: "#241212", animationDelay: "80ms" }}>
+      <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between text-left text-sm" style={{ color: C.red }}>
+        <span>
+          <span className="mr-2">●</span>
+          {problems.length} point{problems.length > 1 ? "s" : ""} à regarder
+        </span>
+        <span style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .2s" }}>⌄</span>
+      </button>
+      {open && (
+        <ul className="mt-3 flex flex-col gap-2 text-sm">
+          {problems.map((p, i) => (
+            <li key={i} className="dash-rise rounded-xl px-3 py-2" style={{ background: "#2e1717", animationDelay: `${i * 40}ms` }}>
+              <span className="font-medium">{p.what}</span>
+              <span className="block" style={{ color: C.muted }}>
+                {p.names} · {when(p.t)} · {p.email ?? "sans e-mail"} · {p.id}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Card({ title, right, children, className, delay = 0 }: { title: string; right?: ReactNode; children: ReactNode; className?: string; delay?: number }) {
+  return (
+    <section
+      className={`dash-rise rounded-3xl p-5 ${className ?? ""}`}
+      style={{ background: C.card, border: `1px solid ${C.line}`, animationDelay: `${delay * 60}ms` }}
+    >
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium" style={{ color: C.muted }}>
+          {title}
+        </h2>
+        {right}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Legend({ items }: { items: [string, string][] }) {
+  return (
+    <div className="flex flex-wrap gap-3 text-xs" style={{ color: C.muted }}>
+      {items.map(([label, color]) => (
+        <span key={label} className="flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full" style={{ background: color }} />
+          {label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Delta({ value, prev, lowerIsBetter, compare }: { value: number; prev: number; lowerIsBetter?: boolean; compare: string }) {
+  if (!prev && !value) return <span className="text-xs" style={{ color: C.muted }}>—</span>;
+  if (!prev) return <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#14251a", color: C.green }}>nouveau</span>;
+  const change = (value - prev) / Math.abs(prev);
+  const good = lowerIsBetter ? change <= 0 : change >= 0;
+  return (
+    <span
+      className="rounded-full px-2 py-0.5 text-xs font-medium tabular-nums"
+      style={{ background: good ? "#14251a" : "#2a1515", color: good ? C.green : C.red }}
+      title={compare}
+    >
+      {change >= 0 ? "▲" : "▼"} {Math.abs(change * 100).toLocaleString("fr-FR", { maximumFractionDigits: 0 })} %
+    </span>
+  );
+}
+
+function Kpi(props: {
+  i: number;
+  label: string;
+  value: number;
+  prev: number;
+  format: (n: number) => string;
+  spark: number[];
+  color: string;
+  foot: string;
+  compare: string;
+  lowerIsBetter?: boolean;
+}) {
+  return (
+    <div
+      className="dash-rise relative overflow-hidden rounded-3xl p-4 sm:p-5"
+      style={{ background: C.card, border: `1px solid ${C.line}`, animationDelay: `${props.i * 60}ms` }}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs leading-snug sm:text-sm" style={{ color: C.muted }}>
+          {props.label}
+        </p>
+        <Delta value={props.value} prev={props.prev} lowerIsBetter={props.lowerIsBetter} compare={props.compare} />
+      </div>
+      <p className="mt-2 text-[1.55rem] font-semibold leading-tight tracking-tight sm:text-[2.1rem]">
+        <Num value={props.value} format={props.format} delay={props.i * 60} />
+      </p>
+      <p className="mt-1 truncate text-xs" style={{ color: C.muted }}>
+        {props.foot}
+      </p>
+      <Sparkline values={props.spark} color={props.color} />
+    </div>
+  );
+}
+
+function Sparkline({ values, color }: { values: number[]; color: string }) {
+  const id = `spark${useId().replace(/:/g, "")}`;
+  if (values.length < 2) return null;
+  const max = Math.max(...values, 0);
+  const min = Math.min(...values, 0);
+  const span = max - min || 1;
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * 100, 28 - ((v - min) / span) * 24] as const);
+  const line = smooth(pts);
+  return (
+    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="dash-wipe mt-3 h-9 w-full" aria-hidden>
+      <defs>
+        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor={color} stopOpacity="0.35" />
+          <stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L100,30 L0,30 Z`} fill={`url(#${id})`} />
+      <path d={line} fill="none" stroke={color} strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function MainChart({ buckets, series }: { buckets: Bucket[]; series: Metrics[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const W = 1000;
+  const H = 240;
+  const n = buckets.length;
+  const maxRev = Math.max(...series.map((s) => s.revenue), 1);
+  const maxUp = Math.max(...series.map((s) => s.uploads), 1);
+  const x = (i: number) => ((i + 0.5) / n) * W;
+  const y = (v: number) => H - 12 - (v / maxRev) * (H - 40);
+  const line = smooth(series.map((s, i) => [x(i), y(s.revenue)] as const));
+  const area = `${line} L${x(n - 1)},${H} L${x(0)},${H} Z`;
+  const bw = (W / n) * 0.56;
+  const every = n > 12 ? Math.ceil(n / 8) : 1;
+  const h = hover !== null ? series[hover] : null;
+
+  return (
+    <div className="relative">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-56 w-full sm:h-64" onMouseLeave={() => setHover(null)}>
+        <defs>
+          <linearGradient id="rev" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor={C.accent} stopOpacity="0.32" />
+            <stop offset="1" stopColor={C.accent} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0.25, 0.5, 0.75].map((f) => (
+          <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke={C.line} strokeDasharray="4 6" vectorEffect="non-scaling-stroke" />
+        ))}
+        {series.map((s, i) => (
+          <rect
+            key={i}
+            x={x(i) - bw / 2}
+            width={bw}
+            y={H - (s.uploads / maxUp) * (H * 0.55)}
+            height={(s.uploads / maxUp) * (H * 0.55)}
+            rx="4"
+            fill={hover === i ? "#4a4a52" : "#2b2b31"}
+            className="dash-grow"
+            style={{ animationDelay: `${i * 18}ms` }}
+          />
+        ))}
+        <g className="dash-wipe-g">
+          <path d={area} fill="url(#rev)" />
+          <path d={line} fill="none" stroke={C.accent} strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+        </g>
+        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="#55555d" vectorEffect="non-scaling-stroke" />}
+        {series.map((_, i) => (
+          <rect key={i} x={(i / n) * W} width={W / n} y="0" height={H} fill="transparent" onMouseEnter={() => setHover(i)} onTouchStart={() => setHover(i)} />
+        ))}
+      </svg>
+      {hover !== null && (
+        <span
+          className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
+          style={{ left: `${(x(hover) / W) * 100}%`, top: `${(y(series[hover].revenue) / H) * 100}%`, background: C.bg, borderColor: C.accent }}
+        />
+      )}
+      {h && hover !== null && (
+        <div
+          className="pointer-events-none absolute top-0 z-10 min-w-40 -translate-x-1/2 rounded-xl px-3 py-2 text-xs shadow-xl"
+          style={{ left: `${Math.min(85, Math.max(15, ((hover + 0.5) / n) * 100))}%`, background: "#1f1f23", border: `1px solid ${C.line}` }}
+        >
+          <p className="mb-1 font-medium">{buckets[hover].label}</p>
+          <Row label="Chiffre d'affaires" value={eur(h.revenue)} color={C.accent} />
+          <Row label="Conversations" value={int(h.uploads)} />
+          <Row label="Rapports payés" value={int(h.paid)} />
+          <Row label="Coût Claude" value={usd(h.ai)} />
+        </div>
+      )}
+      <div className="mt-2 flex text-[11px]" style={{ color: C.muted }}>
+        {buckets.map((b, i) => (
+          <span key={i} className="flex-1 text-center">
+            {i % every === 0 ? b.label : ""}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, value, color }: { label: string; value: string; color?: string }) {
+  return (
+    <p className="flex justify-between gap-4 tabular-nums">
+      <span style={{ color: C.muted }}>{label}</span>
+      <span style={{ color }}>{value}</span>
+    </p>
+  );
+}
+
+function Funnel({ m }: { m: Metrics }) {
+  const shown = useShown();
+  const steps = [
+    { label: "Conversations envoyées", value: m.uploads, color: "#3f3f46" },
+    { label: "Aperçus lus", value: m.previews, color: C.violet },
+    { label: "Rapports payés", value: m.paid, color: C.accent },
+    { label: "Approfondissements", value: m.followUps, color: C.amber },
+  ];
+  const max = Math.max(steps[0].value, 1);
+  return (
+    <div className="flex flex-col gap-3">
+      {steps.map((s, i) => {
+        const rate = i > 0 && steps[i - 1].value ? s.value / steps[i - 1].value : null;
+        return (
+          <div key={s.label}>
+            <div className="mb-1 flex items-baseline justify-between text-sm">
+              <span>{s.label}</span>
+              <span className="tabular-nums">
+                <Num value={s.value} format={int} delay={i * 120} />
+                {rate !== null && (
+                  <span className="ml-2 text-xs" style={{ color: C.muted }}>
+                    {pct(rate)}
+                  </span>
+                )}
+              </span>
+            </div>
+            <div className="h-3 overflow-hidden rounded-full" style={{ background: "#1c1c20" }}>
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: shown ? `${Math.max(1.5, (s.value / max) * 100)}%` : "0%",
+                  background: s.color,
+                  transition: `width 1.1s cubic-bezier(.2,.8,.2,1) ${i * 120}ms`,
+                }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Kinds({ chats }: { chats: Metrics["chats"] }) {
+  const shown = useShown();
+  const counts = (Object.keys(KINDS) as ChatKind[])
+    .map((k) => ({ kind: k, n: chats.filter((c) => c.kind === k).length, paid: chats.filter((c) => c.kind === k && c.paid).length }))
+    .filter((k) => k.n)
+    .sort((a, b) => b.n - a.n);
+  const total = chats.length || 1;
+  const R = 42;
+  const L = 2 * Math.PI * R;
+  const offsets = counts.map((_, i) => counts.slice(0, i).reduce((a, k) => a + (k.n / total) * L, 0));
+  return (
+    <div className="flex items-center gap-5">
+      <svg viewBox="0 0 100 100" className="h-32 w-32 shrink-0 -rotate-90">
+        <circle cx="50" cy="50" r={R} fill="none" stroke="#1c1c20" strokeWidth="12" />
+        {counts.map((k, i) => {
+          const len = (k.n / total) * L;
+          const offset = offsets[i];
+          return (
+            <circle
+              key={k.kind}
+              cx="50"
+              cy="50"
+              r={R}
+              fill="none"
+              stroke={KINDS[k.kind].color}
+              strokeWidth="12"
+              strokeDasharray={`${shown ? Math.max(0, len - 1.5) : 0} ${L}`}
+              strokeDashoffset={-offset}
+              style={{ transition: `stroke-dasharray 1s cubic-bezier(.2,.8,.2,1) ${i * 150}ms` }}
+            />
+          );
+        })}
+      </svg>
+      <ul className="flex flex-1 flex-col gap-1.5 text-sm">
+        {counts.length ? (
+          counts.map((k) => (
+            <li key={k.kind} className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full" style={{ background: KINDS[k.kind].color }} />
+                {KINDS[k.kind].label}
+              </span>
+              <span className="tabular-nums" style={{ color: C.muted }}>
+                {k.n} · {pct(k.paid / k.n)} payent
+              </span>
+            </li>
+          ))
+        ) : (
+          <li style={{ color: C.muted }}>Pas encore de conversations.</li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
+function Waterfall({ m }: { m: Metrics }) {
+  const shown = useShown();
+  const total = Math.max(m.revenue, m.fees + m.aiEur, 0.01);
+  const parts = [
+    { label: "Frais Stripe", value: m.fees, color: "#6366f1" },
+    { label: "Claude · lecture (Haiku)", value: m.reader * EUR_PER_USD, color: C.teal },
+    { label: "Claude · écriture (Opus)", value: m.writer * EUR_PER_USD, color: C.blue },
+    { label: "Ta marge", value: Math.max(0, m.margin), color: C.green },
+  ];
+  return (
+    <div>
+      <div className="flex items-baseline justify-between">
+        <span className="text-[1.6rem] font-semibold tracking-tight">
+          <Num value={m.revenue} format={(n) => eur(n)} />
+        </span>
+        <span className="text-sm" style={{ color: C.muted }}>
+          encaissés
+        </span>
+      </div>
+      <div className="mt-3 flex h-4 overflow-hidden rounded-full" style={{ background: "#1c1c20" }}>
+        {parts.map((p, i) => (
+          <div
+            key={p.label}
+            style={{
+              width: shown ? `${(p.value / total) * 100}%` : "0%",
+              background: p.color,
+              transition: `width 1.1s cubic-bezier(.2,.8,.2,1) ${i * 140}ms`,
+            }}
+          />
+        ))}
+      </div>
+      <ul className="mt-4 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+        {parts.map((p, i) => (
+          <li key={p.label} className="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style={{ background: "#18181b" }}>
+            <span className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
+              {p.label}
+            </span>
+            <span className="tabular-nums">
+              <Num value={p.value} format={(n) => eur(n)} delay={i * 140} />
+            </span>
+          </li>
+        ))}
+      </ul>
+      {m.margin < 0 && (
+        <p className="mt-3 text-xs" style={{ color: C.red }}>
+          Marge négative sur la période : les aperçus gratuits coûtent plus que ce qui a été vendu.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Hours({ chats }: { chats: Metrics["chats"] }) {
+  const counts = Array.from({ length: 24 }, () => 0);
+  for (const c of chats) {
+    const h = Number(new Date(c.t).toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Paris" })) % 24;
+    counts[h]++;
+  }
+  const max = Math.max(...counts, 1);
+  const peak = counts.indexOf(Math.max(...counts));
+  return (
+    <div>
+      <svg viewBox="0 0 240 90" className="h-32 w-full" preserveAspectRatio="none">
+        {counts.map((n, h) => (
+          <rect
+            key={h}
+            x={h * 10 + 1.5}
+            width="7"
+            y={88 - (n / max) * 84}
+            height={Math.max(1.5, (n / max) * 84)}
+            rx="2"
+            fill={n && h === peak ? C.accent : n ? "#4b4b55" : "#222226"}
+            className="dash-grow"
+            style={{ animationDelay: `${h * 25}ms` }}
+          />
+        ))}
+      </svg>
+      <div className="mt-1 flex justify-between text-[11px]" style={{ color: C.muted }}>
+        <span>0h</span>
+        <span>6h</span>
+        <span>12h</span>
+        <span>18h</span>
+        <span>23h</span>
+      </div>
+      {chats.length > 0 && (
+        <p className="mt-3 text-sm" style={{ color: C.muted }}>
+          Pic à <span style={{ color: C.text }}>{peak}h</span> : le bon moment pour tes pubs.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Sizes({ chats }: { chats: Metrics["chats"] }) {
+  const shown = useShown();
+  const ranges = [
+    { label: "< 2 000 messages", min: 0, max: 2_000 },
+    { label: "2 000 – 10 000", min: 2_000, max: 10_000 },
+    { label: "10 000 – 50 000", min: 10_000, max: 50_000 },
+    { label: "50 000 et plus", min: 50_000, max: Infinity },
+  ].map((r) => {
+    const inside = chats.filter((c) => c.messages >= r.min && c.messages < r.max);
+    const paid = inside.filter((c) => c.paid);
+    return {
+      ...r,
+      n: inside.length,
+      paid: paid.length,
+      cost: paid.length ? paid.reduce((a, c) => a + c.reader + c.writer, 0) / paid.length : null,
+    };
+  });
+  const max = Math.max(...ranges.map((r) => r.n), 1);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 text-xs" style={{ color: C.muted }}>
+        <span />
+        <span className="w-14 text-right">payés</span>
+        <span className="w-24 text-right">coût / rapport</span>
+      </div>
+      {ranges.map((r, i) => (
+        <div key={r.label} className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 text-sm">
+          <div>
+            <div className="mb-1 flex justify-between">
+              <span>{r.label}</span>
+              <span className="tabular-nums" style={{ color: C.muted }}>
+                {r.n}
+              </span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full" style={{ background: "#1c1c20" }}>
+              <div
+                className="h-full rounded-full"
+                style={{ width: shown ? `${(r.n / max) * 100}%` : "0%", background: C.blue, transition: `width 1s cubic-bezier(.2,.8,.2,1) ${i * 120}ms` }}
+              />
+            </div>
+          </div>
+          <span className="w-14 text-right tabular-nums">{r.paid}</span>
+          <span className="w-24 text-right tabular-nums" style={{ color: r.cost === null ? C.muted : r.cost > 1.5 ? C.amber : C.text }}>
+            {r.cost === null ? "—" : usd(r.cost)}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Feed({ data }: { data: DashboardData }) {
+  const events = [
+    ...data.chats.flatMap((c) => {
+      const first = c.names.split(" & ")[0] || "Quelqu'un";
+      const base = { t: c.t, who: c.names };
+      if (c.paid) return [{ ...base, icon: "💸", text: `${first} a acheté son rapport`, sub: `${int(c.messages)} messages`, color: C.green }];
+      return [{ ...base, icon: c.preview ? "👀" : "📥", text: c.preview ? `${first} a lu son aperçu` : `${first} a envoyé sa conversation`, sub: `${int(c.messages)} messages`, color: C.muted }];
+    }),
+    ...data.followUps.map((f) => ({ t: f.t, who: "", icon: "🔎", text: "Un approfondissement acheté", sub: "9,49 €", color: C.amber })),
+  ]
+    .sort((a, b) => b.t - a.t)
+    .slice(0, 9);
+  return (
+    <ul className="flex flex-col">
+      {events.map((e, i) => (
+        <li key={`${e.t}-${i}`} className="dash-rise flex items-center gap-3 py-2" style={{ animationDelay: `${300 + i * 70}ms`, borderTop: i ? `1px solid ${C.line}` : undefined }}>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base" style={{ background: "#1c1c20" }}>
+            {e.icon}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm" style={{ color: e.color === C.muted ? C.text : e.color }}>
+              {e.text}
+            </span>
+            <span className="block truncate text-xs" style={{ color: C.muted }}>
+              {e.who ? `${e.who} · ` : ""}
+              {e.sub}
+            </span>
+          </span>
+          <span className="shrink-0 text-xs tabular-nums" style={{ color: C.muted }}>
+            {ago(data.now - e.t)}
+          </span>
+        </li>
+      ))}
+      {!events.length && <li style={{ color: C.muted }}>Rien pour l&apos;instant.</li>}
+    </ul>
+  );
+}
+
+function ago(ms: number) {
+  const m = Math.round(ms / 60_000);
+  if (m < 1) return "à l'instant";
+  if (m < 60) return `${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h`;
+  return `${Math.round(h / 24)} j`;
+}
+
+function when(t: number) {
+  return new Date(t).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+}
+

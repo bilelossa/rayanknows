@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
 import { adminLogin, adminLogout, isAdmin } from "@/lib/admin";
 import { payments } from "@/lib/payments";
-import { listChatsSince, listFollowUpsSince, type AdminChat } from "@/lib/store";
+import { listChatsSince, listFollowUpsSince } from "@/lib/store";
+import { Dashboard, type DashboardData } from "./dashboard";
 
 // The founder's dashboard: sales, AI costs, and anything that went wrong.
+// The server gathers 60 days of raw events; the client buckets them per period and animates.
 
 export const metadata = { title: "Rayan · Tableau de bord", robots: { index: false, follow: false } };
 
@@ -23,185 +25,97 @@ async function logout() {
   redirect("/admin");
 }
 
-type Sale = { at: number; gross: number; net: number };
-type Stripe = { sales: Sale[]; freeCodes: number[]; error: string | null };
-
-/** Card payments (with Stripe's fees) and 100 % promo-code checkouts over the last 30 days */
-async function stripeSince(since: Date): Promise<Stripe> {
+/** Payments (with Stripe's fees) and completed checkouts, including 100 % promo codes */
+async function stripeSince(since: Date): Promise<Pick<DashboardData, "fees" | "checkouts"> & { error: string | null }> {
   const client = payments();
-  if (!client) return { sales: [], freeCodes: [], error: "Stripe non configuré" };
+  if (!client) return { fees: [], checkouts: [], error: "Stripe non configuré" };
   try {
     const gte = Math.floor(since.getTime() / 1000);
     const [charges, sessions] = await Promise.all([
-      client.balanceTransactions.list({ created: { gte }, type: "charge", limit: 100 }).autoPagingToArray({ limit: 2000 }),
-      client.checkout.sessions.list({ created: { gte }, status: "complete", limit: 100 }).autoPagingToArray({ limit: 2000 }),
+      client.balanceTransactions.list({ created: { gte }, type: "charge", limit: 100 }).autoPagingToArray({ limit: 5000 }),
+      client.checkout.sessions.list({ created: { gte }, status: "complete", limit: 100 }).autoPagingToArray({ limit: 5000 }),
     ]);
     return {
-      sales: charges.map((c) => ({ at: c.created * 1000, gross: c.amount / 100, net: c.net / 100 })),
-      freeCodes: sessions.filter((s) => s.payment_status === "no_payment_required").map((s) => s.created * 1000),
+      fees: charges.map((c) => ({ t: c.created * 1000, fee: c.fee / 100 })),
+      checkouts: sessions.map((s) => ({
+        t: s.created * 1000,
+        amount: (s.amount_total ?? 0) / 100,
+        type: s.metadata?.type === "followup" ? ("followup" as const) : ("report" as const),
+        free: s.payment_status === "no_payment_required",
+      })),
       error: null,
     };
   } catch (error) {
-    return { sales: [], freeCodes: [], error: error instanceof Error ? error.message : String(error) };
+    return { fees: [], checkouts: [], error: error instanceof Error ? error.message : String(error) };
   }
 }
 
-/** Last 30 days of data, read at request time */
-async function load() {
+/** 60 days of data (the current period and the one before it), read at request time */
+async function load(): Promise<DashboardData> {
   const now = Date.now();
-  const since = new Date(now - 30 * DAY);
+  const since = new Date(now - 60 * DAY);
   const [chats, followUps, stripe] = await Promise.all([listChatsSince(since), listFollowUpsSince(since), stripeSince(since)]);
   // Midnight in Paris (summer and winter time)
   const paris = new Date(new Date(now).toLocaleString("en-US", { timeZone: "Europe/Paris" }));
-  const today = now - (paris.getHours() * 3600 + paris.getMinutes() * 60 + paris.getSeconds()) * 1000;
-  return { chats, followUps, stripe, now, today };
-}
+  const todayStart = now - (paris.getHours() * 3600 + paris.getMinutes() * 60 + paris.getSeconds()) * 1000;
 
-const eur = (n: number) => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
-const usd = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
-const costOf = (c: AdminChat) => c.usage.reduce((a, u) => a + u.costUsd, 0);
-const when = (iso: string) =>
-  new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+  const stuckAfter = 20 * 60_000;
+  const problems: DashboardData["problems"] = [];
+  for (const c of chats) {
+    const who = { names: c.names, t: Date.parse(c.createdAt), email: c.email, id: c.id.slice(0, 8) };
+    if (c.reportStatus === "error") problems.push({ ...who, what: "Rapport en erreur" });
+    if (c.reportStatus === "writing" && now - who.t > stuckAfter) problems.push({ ...who, what: "Rapport bloqué en écriture" });
+    if (c.reportStatus === "done" && c.email && !c.emailSentAt && who.t > EMAIL_TRACKED_SINCE) problems.push({ ...who, what: "E-mail non envoyé" });
+  }
+  for (const f of followUps.filter((f) => f.status === "error")) {
+    const c = chats.find((x) => x.id === f.chatId);
+    problems.push({ names: c?.names ?? "—", t: Date.parse(f.createdAt), email: c?.email ?? null, id: f.id.slice(0, 8), what: "Approfondissement en erreur" });
+  }
+
+  return {
+    now,
+    todayStart,
+    stripeError: stripe.error,
+    fees: stripe.fees,
+    checkouts: stripe.checkouts,
+    chats: chats.map((c) => ({
+      t: Date.parse(c.createdAt),
+      names: c.names,
+      email: c.email,
+      kind: c.kind,
+      messages: c.messages,
+      preview: c.previewDone,
+      paid: c.paid,
+      status: c.reportStatus,
+      reader: c.usage.filter((u) => u.model.includes("haiku")).reduce((a, u) => a + u.costUsd, 0),
+      writer: c.usage.filter((u) => !u.model.includes("haiku")).reduce((a, u) => a + u.costUsd, 0),
+    })),
+    followUps: followUps.filter((f) => f.status !== "awaiting_payment").map((f) => ({ t: Date.parse(f.createdAt), status: f.status })),
+    problems: problems.sort((a, b) => b.t - a.t),
+  };
+}
 
 export default async function AdminPage(props: PageProps<"/admin">) {
   if (!(await isAdmin())) {
     const { e } = await props.searchParams;
     return (
-      <main className="mx-auto w-full max-w-sm px-5 pb-16 pt-24">
-        <h1 className="font-serif text-[2.2rem]">Tableau de bord</h1>
-        <form action={login} className="mt-6 flex flex-col gap-3">
+      <main className="fixed inset-0 z-10 flex items-center justify-center bg-[#0b0b0c] px-5 text-[#f4f4f5]">
+        <form action={login} className="flex w-full max-w-sm flex-col gap-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#ff5a1f]">Rayan · Pilotage</p>
+          <h1 className="mb-3 font-serif text-[2.4rem] leading-tight">Tableau de bord</h1>
           <input
             type="password"
             name="password"
             autoComplete="current-password"
             placeholder="Mot de passe"
-            className="rounded-2xl border border-line px-4 py-3 text-lg"
+            className="rounded-2xl border border-[#2a2a2e] bg-[#141416] px-4 py-3 text-lg outline-none focus:border-[#ff5a1f]"
             autoFocus
           />
-          {e && <p className="text-sm text-[#d93025]">Mot de passe incorrect.</p>}
-          <button className="rounded-2xl bg-ink py-3 text-lg text-white">Entrer</button>
+          {e && <p className="text-sm text-[#f87171]">Mot de passe incorrect.</p>}
+          <button className="rounded-2xl bg-[#ff5a1f] py-3 text-lg font-medium text-white">Entrer</button>
         </form>
       </main>
     );
   }
-
-  const { chats, followUps, stripe, now, today } = await load();
-  const periods = [
-    { label: "Aujourd'hui", from: today },
-    { label: "7 jours", from: now - 7 * DAY },
-    { label: "30 jours", from: now - 30 * DAY },
-  ].map(({ label, from }) => {
-    const c = chats.filter((x) => Date.parse(x.createdAt) >= from);
-    const sales = stripe.sales.filter((s) => s.at >= from);
-    const paid = c.filter((x) => x.paid);
-    return {
-      label,
-      uploads: c.length,
-      previews: c.filter((x) => x.previewDone).length,
-      paid: paid.length,
-      followUps: followUps.filter((f) => Date.parse(f.createdAt) >= from && f.status !== "awaiting_payment").length,
-      gross: sales.reduce((a, s) => a + s.gross, 0),
-      net: sales.reduce((a, s) => a + s.net, 0),
-      sales: sales.length,
-      free: stripe.freeCodes.filter((t) => t >= from).length,
-      ai: c.reduce((a, x) => a + costOf(x), 0),
-      aiFree: c.filter((x) => !x.paid).reduce((a, x) => a + costOf(x), 0),
-    };
-  });
-
-  // Paid but stuck, failed, or the email never left
-  const stuck = (x: AdminChat) => x.reportStatus === "writing" && now - Date.parse(x.createdAt) > 20 * 60_000;
-  const problems = [
-    ...chats.filter((x) => x.reportStatus === "error").map((x) => ({ chat: x, what: "Rapport en erreur" })),
-    ...chats.filter(stuck).map((x) => ({ chat: x, what: "Rapport bloqué en écriture" })),
-    ...chats
-      .filter((x) => x.reportStatus === "done" && x.email && !x.emailSentAt && Date.parse(x.createdAt) > EMAIL_TRACKED_SINCE)
-      .map((x) => ({ chat: x, what: `E-mail non envoyé (${x.email})` })),
-    ...followUps
-      .filter((f) => f.status === "error")
-      .map((f) => ({ chat: chats.find((x) => x.id === f.chatId), what: "Approfondissement en erreur" })),
-  ];
-  const reports = chats.filter((x) => x.paid && x.reportStatus === "done");
-  const avgReport = reports.length ? reports.reduce((a, x) => a + costOf(x), 0) / reports.length : 0;
-
-  return (
-    <main className="mx-auto w-full max-w-3xl px-5 pb-20 pt-10">
-      <div className="flex items-center justify-between">
-        <h1 className="font-serif text-[2.2rem]">Tableau de bord</h1>
-        <form action={logout}>
-          <button className="text-sm text-muted underline">Se déconnecter</button>
-        </form>
-      </div>
-      {stripe.error && <p className="mt-2 text-sm text-[#d93025]">Stripe : {stripe.error}</p>}
-
-      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {periods.map((p) => (
-          <section key={p.label} className="rounded-2xl border border-line p-5">
-            <h2 className="text-sm uppercase tracking-wider text-muted">{p.label}</h2>
-            <p className="mt-2 text-[2rem] font-semibold tabular-nums">{eur(p.gross)}</p>
-            <p className="text-sm text-muted tabular-nums">
-              {p.sales} vente{p.sales > 1 ? "s" : ""} · {eur(p.net)} après frais Stripe
-            </p>
-            <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-1 text-[0.95rem] tabular-nums">
-              <dt className="text-muted">Conversations envoyées</dt>
-              <dd>{p.uploads}</dd>
-              <dt className="text-muted">Aperçus</dt>
-              <dd>{p.previews}</dd>
-              <dt className="text-muted">Rapports payés</dt>
-              <dd>{p.paid}</dd>
-              <dt className="text-muted">Approfondissements</dt>
-              <dd>{p.followUps}</dd>
-              <dt className="text-muted">Codes 100 %</dt>
-              <dd>{p.free}</dd>
-              <dt className="text-muted">Coût Claude</dt>
-              <dd>{usd(p.ai)}</dd>
-              <dt className="text-muted">dont gratuits</dt>
-              <dd>{usd(p.aiFree)}</dd>
-            </dl>
-          </section>
-        ))}
-      </div>
-      <p className="mt-3 text-sm text-muted">
-        Coût Claude moyen d&apos;un rapport payé (aperçu + lecture + écriture + approfondissements) : {usd(avgReport)}
-      </p>
-
-      <h2 className="mt-10 text-xl font-semibold">À regarder {problems.length ? `(${problems.length})` : ""}</h2>
-      {problems.length ? (
-        <ul className="mt-3 flex flex-col gap-2">
-          {problems.map((p, i) => (
-            <li key={i} className="rounded-2xl bg-[#fdecea] px-4 py-3">
-              <span className="font-medium">{p.what}</span>
-              {p.chat && (
-                <span className="block text-sm text-muted">
-                  {p.chat.names} · {when(p.chat.createdAt)} · {p.chat.email ?? "sans e-mail"} · {p.chat.id.slice(0, 8)}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-2 text-muted">Rien à signaler sur 30 jours.</p>
-      )}
-
-      <h2 className="mt-10 text-xl font-semibold">Dernières conversations</h2>
-      <ul className="mt-3 divide-y divide-line rounded-2xl border border-line">
-        {chats.slice(0, 60).map((c) => (
-          <li key={c.id} className="flex items-center gap-3 px-4 py-3">
-            <span className="flex-1">
-              <span className="block">{c.names || "—"}</span>
-              <span className="block text-sm text-muted">
-                {when(c.createdAt)} · {c.messages.toLocaleString("fr-FR")} messages{c.email ? ` · ${c.email}` : ""}
-              </span>
-            </span>
-            <span className="text-right text-sm tabular-nums">
-              <span className="block">
-                {c.paid ? (c.reportStatus === "done" ? "✅ Payé" : c.reportStatus === "error" ? "❌ Erreur" : "✍️ En cours") : c.previewDone ? "Aperçu" : "Envoyé"}
-              </span>
-              <span className="block text-muted">{usd(costOf(c))}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </main>
-  );
+  return <Dashboard data={await load()} logout={logout} />;
 }
