@@ -12,7 +12,15 @@ export function magicLink(chatId: string, accessKey: string) {
   return `${siteUrl()}/api/open?c=${chatId}&k=${accessKey}`;
 }
 
-export async function sendReportReady(opts: { to: string; chatId: string; accessKey: string; names: string; followUp?: boolean }) {
+export async function sendReportReady(opts: {
+  to: string;
+  chatId: string;
+  accessKey: string;
+  names: string;
+  followUp?: boolean;
+  /** The report as a PDF, attached so people keep it */
+  pdf?: { filename: string; content: Buffer };
+}) {
   if (!process.env.RESEND_API_KEY) return;
   const link = magicLink(opts.chatId, opts.accessKey);
   const subject = opts.followUp ? "Rayan a creusé ta question" : "Rayan a fini de lire votre conversation";
@@ -21,13 +29,20 @@ export async function sendReportReady(opts: { to: string; chatId: string; access
     <div style="background:#fff;border-radius:20px;padding:28px">
       <img src="${siteUrl()}/rayan/avatar.webp" width="56" height="56" alt="Rayan" style="border-radius:50%">
       <h1 style="font-family:Georgia,serif;font-weight:400;font-size:28px;margin:18px 0 8px">${opts.followUp ? "Ton nouveau rapport est prêt." : "Ton rapport est prêt."}</h1>
-      <p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 22px">${escapeHtml(opts.names)} · Rayan a tout lu, et il a des choses à te dire.</p>
-      <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">Lire mon rapport →</a>
-      <p style="font-size:13px;line-height:1.5;color:#888;margin:22px 0 0">Ce lien ouvre ton rapport sur n'importe quel appareil. Ne le transfère pas : il donne accès à tes conversations.</p>
+      <p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 18px">${escapeHtml(opts.names)} · Rayan a tout lu, et il a des choses à te dire.</p>
+      ${opts.pdf ? `<p style="font-size:16px;line-height:1.6;color:#111;margin:0 0 22px">📎 Ton rapport est <b>en pièce jointe</b>, en PDF : garde-le, il est à toi.</p>` : ""}
+      <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${opts.pdf ? "Continuer l'analyse avec Rayan →" : "Lire mon rapport →"}</a>
+      <p style="font-size:13px;line-height:1.5;color:#888;margin:22px 0 0">Ce lien ouvre ton espace sur n'importe quel appareil, pour relire tes rapports ou demander à Rayan d'aller plus loin. Ne le transfère pas : il donne accès à tes conversations.</p>
     </div>
   </div></body></html>`;
   const resend = new Resend(process.env.RESEND_API_KEY);
-  const { error } = await resend.emails.send({ from: FROM, to: opts.to, subject, html });
+  const { error } = await resend.emails.send({
+    from: FROM,
+    to: opts.to,
+    subject,
+    html,
+    attachments: opts.pdf ? [{ filename: opts.pdf.filename, content: opts.pdf.content }] : undefined,
+  });
   if (error) console.error("resend", error);
 }
 

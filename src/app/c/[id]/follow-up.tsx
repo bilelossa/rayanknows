@@ -81,7 +81,14 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
       {state.followUps.map((f, i) => (
         <div key={f.id} className="mt-16 border-t-4 border-ink pt-10">
           {f.report ? (
-            <ReportView markdown={f.report} participants={participants} uploaderAlias={me} lang={lang} kicker={`Rapport ${i + 2}`} />
+            <ReportView
+              markdown={f.report}
+              participants={participants}
+              uploaderAlias={me}
+              lang={lang}
+              kicker={`Rapport ${i + 2}`}
+              pdfUrl={f.status === "done" ? `/api/chats/${id}/pdf?f=${f.id}` : undefined}
+            />
           ) : f.status === "error" ? (
             <p className="rounded-2xl bg-red-50 p-5 text-red-800">Rayan a eu un souci sur ce rapport. Écris-nous, on le relance.</p>
           ) : (

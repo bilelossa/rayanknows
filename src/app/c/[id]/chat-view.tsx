@@ -84,6 +84,7 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
             uploaderAlias={me}
             lang={lang}
             shareUrl={state.reportStatus === "done" ? shareUrl : undefined}
+            pdfUrl={state.reportStatus === "done" ? `/api/chats/${id}/pdf` : undefined}
           />
         ) : (
           <WritingScreen participants={participants} me={me} totalMessages={totalMessages} perPerson={perPerson} firstDate={firstDate} />

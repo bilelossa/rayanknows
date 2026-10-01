@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import { ChatThread, colorFor } from "@/app/components/motion";
 import { RAYAN_TAGLINE, RayanAvatar } from "@/app/components/rayan";
 import type { ReportLang } from "@/lib/chat/types";
+import { CHAPTER, segment, splitReport } from "@/lib/report-format";
 
 type Props = {
   markdown: string;
@@ -16,66 +17,12 @@ type Props = {
   kicker?: string;
   /** Public read-only link; shows the share button when set */
   shareUrl?: string;
+  /** Shows a "Télécharger le PDF" button */
+  pdfUrl?: string;
 };
 
-const CHAPTER: Record<ReportLang, string> = {
-  fr: "Chapitre",
-  en: "Chapter",
-  es: "Capítulo",
-  pt: "Capítulo",
-  it: "Capitolo",
-  ar: "الفصل",
-};
-
-// "> **Didim** : t'as mangé ?"  (also tolerates "—" or "-" instead of ":")
-const BUBBLE = /^>\s*\*\*(.+?)\*\*\s*[:：—–-]\s*(.+)$/;
-const PLAIN_QUOTE = /^>\s?(.*)$/;
-
-type Segment = { kind: "md"; text: string } | { kind: "bubbles"; items: { sender: string | null; text: string }[] };
-
-/** Splits a chapter into markdown prose and runs of WhatsApp bubbles */
-function segment(text: string): Segment[] {
-  const out: Segment[] = [];
-  for (const line of text.split("\n")) {
-    const bubble = BUBBLE.exec(line) ?? null;
-    const plain = bubble ? null : PLAIN_QUOTE.exec(line);
-    const item = bubble
-      ? { sender: bubble[1].trim(), text: stripQuotes(bubble[2]) }
-      : plain && plain[1].trim()
-        ? { sender: null, text: stripQuotes(plain[1]) }
-        : null;
-    const last = out[out.length - 1];
-    if (item) {
-      if (last?.kind === "bubbles") last.items.push(item);
-      else out.push({ kind: "bubbles", items: [item] });
-    } else if (plain && !plain[1].trim() && last?.kind === "bubbles") {
-      // empty ">" line inside a quote run
-    } else if (last?.kind === "md") {
-      last.text += "\n" + line;
-    } else {
-      out.push({ kind: "md", text: line });
-    }
-  }
-  return out;
-}
-
-function stripQuotes(s: string) {
-  return s.trim().replace(/^[«"“*_]+\s*/, "").replace(/\s*[»"”*_]+$/, "");
-}
-
-export function ReportView({ markdown, participants, uploaderAlias, lang, kicker = "Rapport", shareUrl }: Props) {
-  const lines = markdown.split("\n");
-  const titleLine = lines.find((l) => l.startsWith("# "));
-  const title = titleLine?.slice(2).trim() ?? "";
-  const body = lines.filter((l) => l !== titleLine).join("\n");
-
-  // Intro before the first chapter, then one block per "## " heading
-  const parts = body.split(/^## /m);
-  const intro = parts[0];
-  const chapters = parts.slice(1).map((p) => {
-    const nl = p.indexOf("\n");
-    return { title: (nl === -1 ? p : p.slice(0, nl)).trim(), text: nl === -1 ? "" : p.slice(nl + 1) };
-  });
+export function ReportView({ markdown, participants, uploaderAlias, lang, kicker = "Rapport", shareUrl, pdfUrl }: Props) {
+  const { title, intro, chapters } = splitReport(markdown);
 
   const order = Object.keys(participants);
   const names = order.slice(0, 4).join(" & ");
@@ -109,7 +56,16 @@ export function ReportView({ markdown, participants, uploaderAlias, lang, kicker
           <p className="text-muted">{RAYAN_TAGLINE}</p>
         </div>
       </div>
-      {shareUrl && <ShareButton url={shareUrl} />}
+      {(pdfUrl || shareUrl) && (
+        <div className="mt-3 flex gap-2">
+          {pdfUrl && (
+            <a href={pdfUrl} className="flex-1 rounded-2xl bg-ink px-4 py-3.5 text-center text-lg text-white">
+              ⤓ Télécharger le PDF
+            </a>
+          )}
+          {shareUrl && <ShareButton url={shareUrl} />}
+        </div>
+      )}
 
       {intro.trim() && <div className="mt-9">{renderSegments(intro)}</div>}
 
@@ -135,7 +91,7 @@ function ShareButton({ url }: { url: string }) {
         if (navigator.share) navigator.share(data).catch(() => {});
         else navigator.clipboard?.writeText(url);
       }}
-      className="mt-3 w-full rounded-2xl border border-line px-4 py-3.5 text-lg"
+      className="flex-1 rounded-2xl border border-line px-4 py-3.5 text-lg"
     >
       ⇪ Partager le rapport
     </button>

@@ -1,6 +1,7 @@
 import "server-only";
 import { streamReport, suggestFollowUps, usageOf, type ReportInput } from "./ai/pipeline";
 import { sendReportReady } from "./email";
+import { pdfFileName, renderReportPdf } from "./pdf/report-pdf";
 import { getFollowUp, getRecord, listFollowUps, loadChat, updateFollowUp, updateRecord, type ChatRecord } from "./store";
 
 // Generations run in the background (Next `after()`), detached from the browser:
@@ -56,7 +57,10 @@ export async function runReport(chatId: string) {
     // Deep-dive ideas, ready for when they reach the bottom
     const s = await suggestFollowUps(text, record.lang).catch(() => null);
     if (s) await updateRecord(chatId, { suggestions: s.topics });
-    if (record.email) await sendReportReady({ to: record.email, chatId, accessKey: record.accessKey, names: names(record) });
+    if (record.email) {
+      const pdf = await pdfFor(record, text, "Rapport");
+      await sendReportReady({ to: record.email, chatId, accessKey: record.accessKey, names: names(record), pdf });
+    }
   } catch (error) {
     console.error("runReport", chatId, error);
     await updateRecord(chatId, { reportStatus: "error" });
@@ -79,10 +83,31 @@ export async function runFollowUp(followUpId: string) {
     const { text, final } = await writeWithFlush(run, (partial) => updateFollowUp(followUpId, { report: partial }));
     await updateFollowUp(followUpId, { report: text, status: "done" });
     await updateRecord(record.id, { usage: [...record.usage, ...run.notesUsage, usageOf(final)] });
-    if (record.email) await sendReportReady({ to: record.email, chatId: record.id, accessKey: record.accessKey, names: names(record), followUp: true });
+    if (record.email) {
+      const pdf = await pdfFor(record, text, "Rapport approfondi", " (approfondi)");
+      await sendReportReady({ to: record.email, chatId: record.id, accessKey: record.accessKey, names: names(record), followUp: true, pdf });
+    }
   } catch (error) {
     console.error("runFollowUp", followUpId, error);
     await updateFollowUp(followUpId, { status: "error" });
+  }
+}
+
+/** A failed PDF must not block the email: it then goes out with the link only */
+async function pdfFor(record: ChatRecord, markdown: string, kicker: string, suffix = "") {
+  try {
+    const content = await renderReportPdf({
+      markdown,
+      participants: record.participants,
+      uploaderAlias: record.uploaderAlias,
+      lang: record.lang,
+      kicker,
+      date: new Date(record.createdAt),
+    });
+    return { filename: pdfFileName(record.participants, suffix), content };
+  } catch (error) {
+    console.error("pdf", record.id, error);
+    return undefined;
   }
 }
 

@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState } from "react";
 
 type Props = {
@@ -51,15 +50,11 @@ export function WritingScreen({ participants, me, totalMessages, perPerson, firs
   return (
     <div className="pt-4">
       <div className="relative overflow-hidden rounded-3xl">
-        <Image
-          src="/rayan/enquete.webp"
-          alt="Rayan lit votre conversation"
-          width={1400}
-          height={788}
-          priority
-          className="w-full"
-          style={{ animation: "kenburns 24s ease-in-out infinite alternate" }}
-        />
+        {/* Rayan reading, looping; the still image shows while it loads or if motion is reduced */}
+        <video autoPlay muted loop playsInline poster="/rayan/enquete.webp" className="block w-full" aria-label="Rayan lit votre conversation">
+          <source src="/rayan/enquete.webm" type="video/webm" />
+          <source src="/rayan/enquete.mp4" type="video/mp4" />
+        </video>
         {FLOATERS.map((e, i) => (
           <span
             key={i}
@@ -89,7 +84,6 @@ export function WritingScreen({ participants, me, totalMessages, perPerson, firs
       </div>
 
       <style>{`
-        @keyframes kenburns { from { transform: scale(1) translate(0,0) } to { transform: scale(1.12) translate(-2%, -2%) } }
         @keyframes floatup { 0% { transform: translateY(20px) scale(.6); opacity: 0 } 15% { opacity: 1 } 100% { transform: translateY(-260px) scale(1.1); opacity: 0 } }
         @media (prefers-reduced-motion: reduce) { img, span[aria-hidden] { animation: none !important } }
       `}</style>

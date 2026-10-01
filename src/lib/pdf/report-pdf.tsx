@@ -1,0 +1,193 @@
+import "server-only";
+import path from "node:path";
+import { Document, Font, Image, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
+import type { ReactNode } from "react";
+import type { ReportLang } from "../chat/types";
+import { CHAPTER, segment, splitReport, type Bubble } from "../report-format";
+
+// The downloadable report: same content as the page, laid out like a little book.
+
+const FONTS = path.join(process.cwd(), "src", "fonts");
+const AVATAR = path.join(process.cwd(), "src", "assets", "rayan.png");
+
+let registered = false;
+function registerFonts() {
+  if (registered) return;
+  registered = true;
+  Font.register({
+    family: "Garamond",
+    fonts: [
+      { src: path.join(FONTS, "eb-garamond-400-normal.ttf") },
+      { src: path.join(FONTS, "eb-garamond-400-italic.ttf"), fontStyle: "italic" },
+      { src: path.join(FONTS, "eb-garamond-600-normal.ttf"), fontWeight: 600 },
+    ],
+  });
+  Font.register({
+    family: "Inter",
+    fonts: [
+      { src: path.join(FONTS, "inter-400-normal.ttf") },
+      { src: path.join(FONTS, "inter-400-italic.ttf"), fontStyle: "italic" },
+      { src: path.join(FONTS, "inter-600-normal.ttf"), fontWeight: 600 },
+    ],
+  });
+  Font.registerEmojiSource({ format: "png", url: "https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/72x72/" });
+  // Keep words whole (French text breaks badly with automatic hyphenation)
+  Font.registerHyphenationCallback((word) => [word]);
+}
+
+const INK = "#111111";
+const MUTED = "#6b6b6b";
+const ACCENT = "#ff5a1f";
+const PALETTE = ["#20b8a6", "#3b82f6", "#e1306c", "#f59e0b", "#8b5cf6", "#10b981", "#ef4444", "#0ea5e9"];
+
+const s = StyleSheet.create({
+  cover: { backgroundColor: INK, color: "#ffffff", padding: 56, fontFamily: "Inter", justifyContent: "space-between" },
+  kicker: { fontSize: 9, letterSpacing: 2.5, color: ACCENT, fontWeight: 600 },
+  coverTitle: { fontFamily: "Garamond", fontSize: 40, lineHeight: 1.08, marginTop: 22 },
+  coverNames: { fontSize: 12, color: "#bdbdbd", marginTop: 18 },
+  rayanCard: { flexDirection: "row", alignItems: "center", marginTop: 36, padding: 14, borderRadius: 14, backgroundColor: "#1d1d1d" },
+  avatar: { width: 44, height: 44, borderRadius: 22, marginRight: 12 },
+  page: { paddingTop: 54, paddingBottom: 64, paddingHorizontal: 56, fontFamily: "Inter", color: INK, backgroundColor: "#ffffff" },
+  p: { fontSize: 10.5, lineHeight: 1.62, marginBottom: 9 },
+  h3: { fontFamily: "Garamond", fontSize: 15, fontWeight: 600, marginTop: 8, marginBottom: 6 },
+  li: { flexDirection: "row", marginBottom: 5 },
+  chapterLabel: { fontSize: 8.5, letterSpacing: 2.5, color: ACCENT, fontWeight: 600, marginTop: 22 },
+  chapterTitle: { fontFamily: "Garamond", fontSize: 24, lineHeight: 1.12, marginTop: 6, marginBottom: 14 },
+  rule: { borderTopWidth: 0.6, borderTopColor: "#e2e2e2", marginTop: 10 },
+  thread: { backgroundColor: "#efeae2", borderRadius: 12, padding: 9, marginVertical: 8 },
+  bubble: { maxWidth: "82%", borderRadius: 9, paddingVertical: 5, paddingHorizontal: 8, marginVertical: 2 },
+  footer: { position: "absolute", bottom: 28, left: 56, right: 56, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: MUTED },
+});
+
+/** The PDF emoji images only cover single emojis: drop skin tones and ZWJ suffixes (🧍🏻‍♀️ → 🧍) */
+function simplifyEmoji(text: string) {
+  return text.replace(/[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?|\uFE0F/gu, "");
+}
+
+/** **bold**, *italic* and _italic_ inside a line */
+function inline(raw: string): ReactNode[] {
+  const text = simplifyEmoji(raw);
+  return text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_)/g).map((part, i) => {
+    if (/^\*\*.+\*\*$/.test(part)) return <Text key={i} style={{ fontWeight: 600 }}>{part.slice(2, -2)}</Text>;
+    if (/^(\*|_).+(\*|_)$/.test(part)) return <Text key={i} style={{ fontStyle: "italic" }}>{part.slice(1, -1)}</Text>;
+    return part;
+  });
+}
+
+function Prose({ text }: { text: string }) {
+  const blocks = text.split(/\n{2,}/).map((b) => b.trim()).filter((b) => b && b !== "---");
+  return (
+    <>
+      {blocks.map((block, i) => {
+        if (block.startsWith("### ")) return <Text key={i} style={s.h3}>{inline(block.slice(4))}</Text>;
+        const lines = block.split("\n");
+        if (lines.every((l) => /^[-*] /.test(l))) {
+          return (
+            <View key={i} style={{ marginBottom: 8 }}>
+              {lines.map((l, j) => (
+                <View key={j} style={s.li}>
+                  <Text style={{ fontSize: 10.5, width: 12 }}>•</Text>
+                  <Text style={[s.p, { flex: 1, marginBottom: 0 }]}>{inline(l.slice(2))}</Text>
+                </View>
+              ))}
+            </View>
+          );
+        }
+        return <Text key={i} style={s.p}>{inline(lines.join(" "))}</Text>;
+      })}
+    </>
+  );
+}
+
+function Thread({ items, me, names, order }: { items: Bubble[]; me: string | null; names: Record<string, string>; order: string[] }) {
+  return (
+    <View style={s.thread} wrap={false}>
+      {items.map((b, j) => {
+        const mine = !!b.sender && b.sender === me;
+        const showName = !!b.sender && !mine && items[j - 1]?.sender !== b.sender;
+        const color = PALETTE[Math.max(0, order.indexOf(b.sender ?? "")) % PALETTE.length];
+        return (
+          <View key={j} style={[s.bubble, { alignSelf: mine ? "flex-end" : "flex-start", backgroundColor: mine ? "#d9fdd3" : "#ffffff" }]}>
+            {showName && <Text style={{ fontSize: 8, fontWeight: 600, color, marginBottom: 1 }}>{names[b.sender!] ?? b.sender}</Text>}
+            <Text style={{ fontSize: 10, lineHeight: 1.4 }}>{simplifyEmoji(b.text)}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function Body({ text, me, names, order }: { text: string; me: string | null; names: Record<string, string>; order: string[] }) {
+  return (
+    <>
+      {segment(text).map((seg, i) =>
+        seg.kind === "md" ? <Prose key={i} text={seg.text} /> : <Thread key={i} items={seg.items} me={me} names={names} order={order} />,
+      )}
+    </>
+  );
+}
+
+export type PdfInput = {
+  markdown: string;
+  participants: Record<string, string>;
+  uploaderAlias: string | null;
+  lang: ReportLang;
+  kicker: string;
+  date: Date;
+};
+
+export async function renderReportPdf(input: PdfInput): Promise<Buffer> {
+  registerFonts();
+  const { title, intro, chapters } = splitReport(input.markdown);
+  const order = Object.keys(input.participants);
+  const names = order.slice(0, 4).join(" & ");
+  const me = input.uploaderAlias && input.participants[input.uploaderAlias] ? input.uploaderAlias : null;
+  const date = input.date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
+  const doc = (
+    <Document title={title || "Rapport Rayan"} author="Rayan Knows" creator="rayanknows.com">
+      <Page size="A4" style={s.cover}>
+        <View>
+          <Text style={s.kicker}>{`RAYAN · ${input.kicker.toUpperCase()}`}</Text>
+          <Text style={s.coverTitle}>{title}</Text>
+          <Text style={s.coverNames}>{names}</Text>
+          <View style={s.rayanCard}>
+            {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
+            <Image src={AVATAR} style={s.avatar} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 11, fontWeight: 600 }}>Rayan</Text>
+              <Text style={{ fontSize: 9.5, color: "#bdbdbd", marginTop: 2 }}>
+                Il a tout lu. Il a un avis sur tout. Et il te le dit en face, avec amour.
+              </Text>
+            </View>
+          </View>
+        </View>
+        <Text style={{ fontSize: 9, color: "#8a8a8a" }}>{`${date} · rayanknows.com`}</Text>
+      </Page>
+
+      <Page size="A4" style={s.page} wrap>
+        {intro.trim() ? <Body text={intro} me={me} names={input.participants} order={order} /> : null}
+        {chapters.map((c, i) => (
+          <View key={i}>
+            <View wrap={false} minPresenceAhead={140}>
+              <View style={s.rule} />
+              <Text style={s.chapterLabel}>{`${CHAPTER[input.lang].toUpperCase()} ${i + 1}`}</Text>
+              <Text style={s.chapterTitle}>{inline(c.title)}</Text>
+            </View>
+            <Body text={c.text} me={me} names={input.participants} order={order} />
+          </View>
+        ))}
+        <View style={s.footer} fixed>
+          <Text>Rayan · rayanknows.com</Text>
+          <Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
+        </View>
+      </Page>
+    </Document>
+  );
+  return renderToBuffer(doc);
+}
+
+export function pdfFileName(participants: Record<string, string>, suffix = "") {
+  const names = Object.keys(participants).slice(0, 3).join(" & ");
+  return `Rayan - ${names}${suffix}.pdf`.replace(/[\\/:*?"<>|]/g, "");
+}
