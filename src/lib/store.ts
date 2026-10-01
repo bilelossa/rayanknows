@@ -238,3 +238,58 @@ export async function countRecent(opts: { ownerSession?: string; ipHash?: string
   const { count } = await q;
   return count ?? 0;
 }
+
+// ---------- founder dashboard ----------
+
+export type AdminChat = {
+  id: string;
+  createdAt: string;
+  kind: ChatKind;
+  paid: boolean;
+  reportStatus: ReportStatus;
+  email: string | null;
+  emailSentAt: string | null;
+  usage: Usage[];
+  messages: number;
+  names: string;
+  previewDone: boolean;
+};
+
+/** Conversations uploaded since `since`, newest first (lightweight columns only) */
+export async function listChatsSince(since: Date): Promise<AdminChat[]> {
+  const { data, error } = await db()
+    .from("chats")
+    .select("id, created_at, kind, paid, report_status, email, email_sent_at, usage, participants, total:stats->totalMessages, has_preview:preview")
+    .gte("created_at", since.toISOString())
+    .order("created_at", { ascending: false })
+    .limit(2000)
+    .returns<
+      (Pick<Row, "id" | "created_at" | "kind" | "paid" | "report_status" | "email" | "email_sent_at" | "usage" | "participants"> & {
+        total: number;
+        has_preview: string | null;
+      })[]
+    >();
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    createdAt: r.created_at,
+    kind: r.kind,
+    paid: r.paid,
+    reportStatus: r.report_status,
+    email: r.email,
+    emailSentAt: r.email_sent_at,
+    usage: r.usage ?? [],
+    messages: r.total ?? 0,
+    names: Object.keys(r.participants ?? {}).slice(0, 3).join(" & "),
+    previewDone: !!r.has_preview,
+  }));
+}
+
+export async function listFollowUpsSince(since: Date): Promise<{ id: string; chatId: string; createdAt: string; status: FollowUpStatus }[]> {
+  const { data } = await db()
+    .from("follow_ups")
+    .select("id, chat_id, created_at, status")
+    .gte("created_at", since.toISOString())
+    .returns<Pick<FollowUpRow, "id" | "chat_id" | "created_at" | "status">[]>();
+  return (data ?? []).map((r) => ({ id: r.id, chatId: r.chat_id, createdAt: r.created_at, status: r.status }));
+}

@@ -1,6 +1,6 @@
 import "server-only";
 import { streamReport, suggestFollowUps, usageOf, type ReportInput } from "./ai/pipeline";
-import { sendReportReady } from "./email";
+import { sendAlert, sendReportReady } from "./email";
 import { pdfFileName, renderReportPdf } from "./pdf/report-pdf";
 import { getFollowUp, getRecord, listFollowUps, loadChat, updateFollowUp, updateRecord, type ChatRecord } from "./store";
 
@@ -61,10 +61,12 @@ export async function runReport(chatId: string) {
       const pdf = await pdfFor(record, text, "Rapport");
       const sent = await sendReportReady({ to: record.email, chatId, accessKey: record.accessKey, names: names(record), pdf });
       if (!sent.error) await updateRecord(chatId, { emailSentAt: new Date().toISOString() });
+      else await sendAlert("E-mail du rapport non envoyé", `${names(record)} → ${record.email}\n${String(sent.error)}`);
     }
   } catch (error) {
     console.error("runReport", chatId, error);
     await updateRecord(chatId, { reportStatus: "error" });
+    await sendAlert("Un rapport payé a échoué", `${names(record)} (${record.stats.totalMessages} messages, ${record.email ?? "sans e-mail"})\nchat ${chatId}\n\n${describe(error)}`);
   }
 }
 
@@ -86,11 +88,13 @@ export async function runFollowUp(followUpId: string) {
     await updateRecord(record.id, { usage: [...record.usage, ...run.notesUsage, usageOf(final)] });
     if (record.email) {
       const pdf = await pdfFor(record, text, "Rapport approfondi", " (approfondi)");
-      await sendReportReady({ to: record.email, chatId: record.id, accessKey: record.accessKey, names: names(record), followUp: true, pdf });
+      const sent = await sendReportReady({ to: record.email, chatId: record.id, accessKey: record.accessKey, names: names(record), followUp: true, pdf });
+      if (sent.error) await sendAlert("E-mail d'approfondissement non envoyé", `${names(record)} → ${record.email}\n${String(sent.error)}`);
     }
   } catch (error) {
     console.error("runFollowUp", followUpId, error);
     await updateFollowUp(followUpId, { status: "error" });
+    await sendAlert("Un approfondissement payé a échoué", `${names(record)} (${record.email ?? "sans e-mail"})\nfollow-up ${followUpId}\n\n${describe(error)}`);
   }
 }
 
@@ -114,4 +118,8 @@ async function pdfFor(record: ChatRecord, markdown: string, kicker: string, suff
 
 function names(record: ChatRecord) {
   return Object.keys(record.participants).slice(0, 3).join(" & ");
+}
+
+function describe(error: unknown) {
+  return error instanceof Error ? `${error.message}\n${error.stack ?? ""}`.slice(0, 2000) : String(error);
 }

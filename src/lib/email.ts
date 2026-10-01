@@ -68,3 +68,18 @@ export async function sendReportReady(opts: {
 function escapeHtml(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
+
+/** Tells the founder something went wrong (failed report, email not sent). Never throws. */
+export async function sendAlert(subject: string, details: string) {
+  try {
+    if (!process.env.RESEND_API_KEY || process.env.NODE_ENV !== "production") return console.warn("alert", subject, details);
+    await new Resend(process.env.RESEND_API_KEY).emails.send({
+      from: FROM,
+      to: SUPPORT_EMAIL,
+      subject: `⚠️ ${subject}`,
+      text: `${details}\n\nTableau de bord : ${siteUrl()}/admin`,
+    });
+  } catch (error) {
+    console.error("sendAlert", error);
+  }
+}
