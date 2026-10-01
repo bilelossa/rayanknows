@@ -8,6 +8,7 @@ import type { FollowUpTopic } from "@/lib/ai/pipeline";
 import type { ReportLang } from "@/lib/chat/types";
 import { PRICES } from "@/lib/pricing";
 import type { LiveState } from "./chat-view";
+import { WritingScreen } from "./writing-screen";
 
 const INSPIRATION = [
   "Est-ce qu'elle/il m'aime vraiment autant que moi ?",
@@ -84,7 +85,7 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
           ) : f.status === "error" ? (
             <p className="rounded-2xl bg-red-50 p-5 text-red-800">Rayan a eu un souci sur ce rapport. Écris-nous, on le relance.</p>
           ) : (
-            <p className="py-16 text-center text-lg text-muted">Rayan rouvre la conversation…</p>
+            <WritingScreen participants={participants} me={me} totalMessages={0} perPerson={[]} firstDate={new Date().toISOString()} followUp />
           )}
         </div>
       ))}

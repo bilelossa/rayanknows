@@ -6,6 +6,7 @@ import type { FollowUpTopic } from "@/lib/ai/pipeline";
 import type { ReportLang } from "@/lib/chat/types";
 import { PRICES } from "@/lib/pricing";
 import { FollowUps } from "./follow-up";
+import { WritingScreen } from "./writing-screen";
 
 export type FollowUpView = { id: string; request: string; report: string | null; status: string };
 export type LiveState = {
@@ -20,13 +21,15 @@ type Props = {
   id: string;
   participants: Record<string, string>;
   totalMessages: number;
+  perPerson: { alias: string; messages: number }[];
+  firstDate: string;
   me: string | null;
   lang: ReportLang;
   shareUrl: string;
   initial: LiveState;
 };
 
-export function ChatView({ id, participants, totalMessages, me, lang, shareUrl, initial }: Props) {
+export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, initial }: Props) {
   const [state, setState] = useState<LiveState>(initial);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +86,7 @@ export function ChatView({ id, participants, totalMessages, me, lang, shareUrl, 
             shareUrl={state.reportStatus === "done" ? shareUrl : undefined}
           />
         ) : (
-          <p className="py-24 text-center text-lg text-muted">Rayan relit tout depuis le début…</p>
+          <WritingScreen participants={participants} me={me} totalMessages={totalMessages} perPerson={perPerson} firstDate={firstDate} />
         )}
         {state.reportStatus === "error" && <Retry onRetry={unlock} />}
         {state.reportStatus === "done" && <FollowUps id={id} participants={participants} me={me} lang={lang} state={state} setState={setState} />}

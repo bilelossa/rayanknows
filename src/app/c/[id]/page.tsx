@@ -16,6 +16,8 @@ export default async function ChatPage(props: PageProps<"/c/[id]">) {
         id={record.id}
         participants={record.participants}
         totalMessages={record.stats.totalMessages}
+        perPerson={record.stats.participants.map((p) => ({ alias: p.alias, messages: p.messages }))}
+        firstDate={record.stats.firstDate}
         me={record.uploaderAlias}
         lang={record.lang}
         shareUrl={`${siteUrl()}/s/${record.shareId}`}
