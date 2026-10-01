@@ -1,0 +1,63 @@
+{
+  "opus-high": {
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "fast": false,
+    "prompt": "v1"
+  },
+  "opus-medium": {
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "fast": false,
+    "prompt": "v1"
+  },
+  "sonnet-medium": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "fast": false,
+    "prompt": "v1"
+  },
+  "sonnet-low": {
+    "model": "claude-sonnet-5-5",
+    "effort": "low",
+    "fast": false,
+    "prompt": "v1"
+  },
+  "opus-low": {
+    "model": "claude-opus-5-5",
+    "effort": "low",
+    "fast": false,
+    "prompt": "v1"
+  },
+  "sonnet-nothink": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "fast": false,
+    "noThinking": true,
+    "prompt": "v1"
+  },
+  "opus-low-v2": {
+    "model": "claude-opus-5-5",
+    "effort": "low",
+    "fast": false,
+    "prompt": "v2"
+  },
+  "opus-low-v3": {
+    "model": "claude-opus-5-5",
+    "effort": "low",
+    "fast": false,
+    "prompt": "v3"
+  },
+  "v2-chapitres": {
+    "model": "claude-opus-5-5",
+    "effort": "low",
+    "fast": false,
+    "prompt": "v2"
+  },
+  "v2-ton": {
+    "model": "claude-opus-5-5",
+    "effort": "low",
+    "fast": false,
+    "prompt": "v2"
+  }
+}

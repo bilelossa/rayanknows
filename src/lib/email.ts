@@ -1,0 +1,36 @@
+import "server-only";
+import { Resend } from "resend";
+
+const FROM = process.env.RAYAN_EMAIL_FROM ?? "Rayan <rayan@rayanknows.com>";
+
+export function siteUrl() {
+  return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+}
+
+/** Link that opens the report on any device and restores the session there */
+export function magicLink(chatId: string, accessKey: string) {
+  return `${siteUrl()}/api/open?c=${chatId}&k=${accessKey}`;
+}
+
+export async function sendReportReady(opts: { to: string; chatId: string; accessKey: string; names: string; followUp?: boolean }) {
+  if (!process.env.RESEND_API_KEY) return;
+  const link = magicLink(opts.chatId, opts.accessKey);
+  const subject = opts.followUp ? "Rayan a creusé ta question" : "Rayan a fini de lire votre conversation";
+  const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
+  <div style="max-width:520px;margin:0 auto;padding:32px 20px">
+    <div style="background:#fff;border-radius:20px;padding:28px">
+      <img src="${siteUrl()}/rayan/avatar.webp" width="56" height="56" alt="Rayan" style="border-radius:50%">
+      <h1 style="font-family:Georgia,serif;font-weight:400;font-size:28px;margin:18px 0 8px">${opts.followUp ? "Ton nouveau rapport est prêt." : "Ton rapport est prêt."}</h1>
+      <p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 22px">${escapeHtml(opts.names)} · Rayan a tout lu, et il a des choses à te dire.</p>
+      <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">Lire mon rapport →</a>
+      <p style="font-size:13px;line-height:1.5;color:#888;margin:22px 0 0">Ce lien ouvre ton rapport sur n'importe quel appareil. Ne le transfère pas : il donne accès à tes conversations.</p>
+    </div>
+  </div></body></html>`;
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const { error } = await resend.emails.send({ from: FROM, to: opts.to, subject, html });
+  if (error) console.error("resend", error);
+}
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+}

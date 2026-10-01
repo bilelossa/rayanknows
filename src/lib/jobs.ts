@@ -1,0 +1,91 @@
+import "server-only";
+import { streamReport, suggestFollowUps, usageOf, type ReportInput } from "./ai/pipeline";
+import { sendReportReady } from "./email";
+import { getFollowUp, getRecord, listFollowUps, loadChat, updateFollowUp, updateRecord, type ChatRecord } from "./store";
+
+// Generations run in the background (Next `after()`), detached from the browser:
+// the page polls /api/chats/[id]/status and shows the text as it is written.
+// Partial text is saved every FLUSH_MS so a reload picks up where it was.
+
+const FLUSH_MS = 1200;
+
+async function inputFor(record: ChatRecord): Promise<ReportInput> {
+  return {
+    chat: await loadChat(record.id),
+    stats: record.stats,
+    kind: record.kind,
+    lang: record.lang,
+    uploaderAlias: record.uploaderAlias,
+    userNote: record.userNote,
+  };
+}
+
+async function writeWithFlush(
+  run: Awaited<ReturnType<typeof streamReport>>,
+  flush: (text: string) => Promise<void>,
+): Promise<{ text: string; final: Awaited<ReturnType<typeof run.stream.finalMessage>> }> {
+  let text = "";
+  let last = 0;
+  let pending: Promise<void> | null = null;
+  run.stream.on("text", (t) => {
+    text += t;
+    if (Date.now() - last > FLUSH_MS && !pending) {
+      last = Date.now();
+      pending = flush(text).finally(() => (pending = null));
+    }
+  });
+  const final = await run.stream.finalMessage();
+  await pending;
+  if (final.stop_reason === "refusal") throw new Error("refusal");
+  return { text: final.content.filter((b) => b.type === "text").map((b) => b.text).join(""), final };
+}
+
+/** Writes the paid report. Caller must have claimed it (claimReport). */
+export async function runReport(chatId: string) {
+  const record = await getRecord(chatId);
+  if (!record) return;
+  try {
+    const run = await streamReport(await inputFor(record), { notes: record.notes ?? undefined });
+    if (run.notes) await updateRecord(chatId, { notes: run.notes });
+    const { text, final } = await writeWithFlush(run, (partial) => updateRecord(chatId, { report: partial }));
+    await updateRecord(chatId, {
+      report: text,
+      reportStatus: "done",
+      usage: [...record.usage, ...run.notesUsage, usageOf(final)],
+    });
+    // Deep-dive ideas, ready for when they reach the bottom
+    const s = await suggestFollowUps(text, record.lang).catch(() => null);
+    if (s) await updateRecord(chatId, { suggestions: s.topics });
+    if (record.email) await sendReportReady({ to: record.email, chatId, accessKey: record.accessKey, names: names(record) });
+  } catch (error) {
+    console.error("runReport", chatId, error);
+    await updateRecord(chatId, { reportStatus: "error" });
+  }
+}
+
+/** Writes a paid follow-up report. Caller must have claimed it (claimFollowUp). */
+export async function runFollowUp(followUpId: string) {
+  const followUp = await getFollowUp(followUpId);
+  if (!followUp) return;
+  const record = await getRecord(followUp.chatId);
+  if (!record?.report) return;
+  try {
+    const earlier = (await listFollowUps(record.id)).filter((f) => f.id !== followUpId && f.report).map((f) => f.report!);
+    const run = await streamReport(await inputFor(record), {
+      notes: record.notes ?? undefined,
+      followUp: { request: followUp.request, previousReports: [record.report, ...earlier] },
+    });
+    if (run.notes && !record.notes) await updateRecord(record.id, { notes: run.notes });
+    const { text, final } = await writeWithFlush(run, (partial) => updateFollowUp(followUpId, { report: partial }));
+    await updateFollowUp(followUpId, { report: text, status: "done" });
+    await updateRecord(record.id, { usage: [...record.usage, ...run.notesUsage, usageOf(final)] });
+    if (record.email) await sendReportReady({ to: record.email, chatId: record.id, accessKey: record.accessKey, names: names(record), followUp: true });
+  } catch (error) {
+    console.error("runFollowUp", followUpId, error);
+    await updateFollowUp(followUpId, { status: "error" });
+  }
+}
+
+function names(record: ChatRecord) {
+  return Object.keys(record.participants).slice(0, 3).join(" & ");
+}

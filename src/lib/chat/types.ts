@@ -1,0 +1,22 @@
+export type Message = {
+  /** Unix ms */
+  ts: number;
+  /** Alias shown to the model (first name, or P1/P2 for unsaved phone numbers) */
+  sender: string;
+  text: string;
+  media: boolean;
+  deleted: boolean;
+};
+
+export type ParsedChat = {
+  messages: Message[];
+  /** alias -> original display name as it appears in the export */
+  participants: Record<string, string>;
+  dateOrder: "DMY" | "MDY" | "YMD";
+  skippedLines: number;
+};
+
+export type ChatKind = "couple" | "group" | "friend" | "family" | "work" | "other";
+
+export const REPORT_LANGS = ["fr", "en", "es", "pt", "it", "ar"] as const;
+export type ReportLang = (typeof REPORT_LANGS)[number];

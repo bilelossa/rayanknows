@@ -1,0 +1,57 @@
+-- Rayan Knows schema. Paste in Supabase → SQL Editor → Run.
+-- Everything is accessed server-side with the secret key; RLS stays on with no policies,
+-- so nothing is readable with the public key.
+
+create table if not exists public.chats (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  owner_session text not null,
+  email text,
+  kind text not null,
+  lang text not null,
+  uploader_alias text,
+  user_note text,
+  participants jsonb not null,
+  stats jsonb not null,
+  preview text,
+  report text,
+  -- none | writing | done | error
+  report_status text not null default 'none',
+  paid boolean not null default false,
+  stripe_session_id text,
+  notes jsonb,
+  suggestions jsonb,
+  usage jsonb not null default '[]'::jsonb,
+  -- random key in the emailed link: opening it on another device restores the session
+  access_key text not null default replace(gen_random_uuid()::text, '-', ''),
+  -- public read-only link for "Partager le rapport"
+  share_id text not null default substr(replace(gen_random_uuid()::text, '-', ''), 1, 14),
+  email_sent_at timestamptz
+);
+
+create index if not exists chats_owner_session_idx on public.chats (owner_session, created_at desc);
+create unique index if not exists chats_share_id_idx on public.chats (share_id);
+
+create table if not exists public.follow_ups (
+  id uuid primary key default gen_random_uuid(),
+  chat_id uuid not null references public.chats (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  request text not null,
+  report text,
+  -- awaiting_payment | writing | done | error
+  status text not null default 'awaiting_payment',
+  stripe_session_id text
+);
+
+create index if not exists follow_ups_chat_idx on public.follow_ups (chat_id, created_at);
+
+alter table public.chats enable row level security;
+alter table public.follow_ups enable row level security;
+
+-- Parsed conversations (can be several MB) live in private storage, not in the table
+insert into storage.buckets (id, name, public)
+values ('chats', 'chats', false)
+on conflict (id) do nothing;
+-- Only the server (secret key = service_role) may read/write; the public key gets nothing
+grant select, insert, update, delete on public.chats, public.follow_ups to service_role;
+revoke all on public.chats, public.follow_ups from anon, authenticated;

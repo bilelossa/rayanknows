@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Rayan Knows
 
-## Getting Started
+Le client exporte une conversation WhatsApp, l'importe sur le site, et Rayan (l'IA) lit tout puis écrit ce qu'il en pense vraiment.
 
-First, run the development server:
+## Démarrer
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # puis colle ta clé ANTHROPIC_API_KEY
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Tester sur une vraie conversation, sans passer par le site :
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run try -- ~/Downloads/export.zip --kind couple --lang fr --me Bilel --note "c'est mon ex"
+npm run try -- ~/Downloads/export.txt --preview-only   # seulement l'aperçu (~0,05 $)
+npm run try -- ~/Downloads/export.txt --stats-only     # 0 appel IA
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Le script écrit `stats.json`, `preview.md`, `report.md` et `usage.json` (coût réel) dans `out/`.
 
-## Learn More
+## Comment ça marche
 
-To learn more about Next.js, take a look at the following resources:
+| Étape | Qui | Quand | Coût visé |
+|---|---|---|---|
+| Lecture de l'export (.txt / .zip, iOS + Android, toutes langues) | code — `src/lib/chat/parse.ts` | à l'upload | 0 $ |
+| Statistiques (parts de messages, qui relance, temps de réponse, emojis…) | code — `src/lib/chat/stats.ts` | à l'upload | 0 $ |
+| Aperçu gratuit sur un échantillon de ~25k tokens | Haiku 4.5 | avant paiement | ~0,04 $ |
+| Notes de lecture, tranche par tranche (si conversation > 150k tokens) | Haiku 4.5 | après paiement | ~0,1–0,8 $ |
+| Rapport complet (notes + stats + extraits bruts) | Opus 5.5 | après paiement | ~0,4–0,6 $ |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Règle d'or : rien de cher ne tourne avant le paiement.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Les modèles se changent sans toucher au code (`RAYAN_WRITER_MODEL`, `RAYAN_READER_MODEL`, `RAYAN_PREVIEW_MODEL`), par exemple pour comparer Opus 5.5 et Sonnet 5.5 à l'aveugle.
 
-## Deploy on Vercel
+**Le personnage, c'est le produit** : tout le ton est dans `src/lib/ai/prompts.ts`. C'est le fichier à itérer en priorité, conversation réelle après conversation réelle.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Fichiers
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/lib/chat/` — parsing, stats, compactage et échantillonnage (testés : `npm test`)
+- `src/lib/ai/` — prompts et pipeline Claude
+- `src/lib/store.ts` — stockage local dans `.data/` (prototype)
+- `src/app/` — site : accueil + upload, page `/c/[id]` (stats, aperçu, rapport en streaming)
+
+## Reste à faire avant la mise en ligne
+
+- Paiement Stripe Checkout + webhook qui passe `paid` à `true` (le rapport est gratuit en dev)
+- Supabase à la place de `.data/`, suppression auto des exports bruts
+- Génération en tâche de fond (Trigger.dev ou Inngest) au lieu d'une requête longue
+- Traduction de l'interface (next-intl), prix par pays
+- Questions de suivi après le rapport

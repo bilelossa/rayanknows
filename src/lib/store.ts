@@ -1,0 +1,229 @@
+import "server-only";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { FollowUpTopic, Usage } from "./ai/pipeline";
+import type { ChatStats } from "./chat/stats";
+import type { ChatKind, ParsedChat, ReportLang } from "./chat/types";
+
+// Supabase (Postgres + private storage), accessed only from the server with the secret key.
+// Schema: supabase/schema.sql
+
+export type ReportStatus = "none" | "writing" | "done" | "error";
+export type FollowUpStatus = "awaiting_payment" | "writing" | "done" | "error";
+
+export type FollowUp = { id: string; createdAt: string; request: string; report: string | null; status: FollowUpStatus };
+
+export type ChatRecord = {
+  id: string;
+  createdAt: string;
+  ownerSession: string;
+  email: string | null;
+  kind: ChatKind;
+  lang: ReportLang;
+  uploaderAlias: string | null;
+  userNote: string | null;
+  /** alias -> display name */
+  participants: Record<string, string>;
+  stats: ChatStats;
+  preview: string | null;
+  report: string | null;
+  reportStatus: ReportStatus;
+  paid: boolean;
+  stripeSessionId: string | null;
+  /** Reading notes of long chats, reused by follow-up reports */
+  notes: string[] | null;
+  /** Deep-dive ideas shown under the report */
+  suggestions: FollowUpTopic[] | null;
+  usage: Usage[];
+  accessKey: string;
+  shareId: string;
+  emailSentAt: string | null;
+};
+
+type Row = {
+  id: string;
+  created_at: string;
+  owner_session: string;
+  email: string | null;
+  kind: ChatKind;
+  lang: ReportLang;
+  uploader_alias: string | null;
+  user_note: string | null;
+  participants: Record<string, string>;
+  stats: ChatStats;
+  preview: string | null;
+  report: string | null;
+  report_status: ReportStatus;
+  paid: boolean;
+  stripe_session_id: string | null;
+  notes: string[] | null;
+  suggestions: FollowUpTopic[] | null;
+  usage: Usage[];
+  access_key: string;
+  share_id: string;
+  email_sent_at: string | null;
+};
+
+const BUCKET = "chats";
+const UUID = /^[0-9a-f-]{36}$/;
+
+let client: SupabaseClient | null = null;
+function db() {
+  if (!client) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SECRET_KEY;
+    if (!url || !key) throw new Error("NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SECRET_KEY manquants dans .env.local");
+    client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  }
+  return client;
+}
+
+const fromRow = (r: Row): ChatRecord => ({
+  id: r.id,
+  createdAt: r.created_at,
+  ownerSession: r.owner_session,
+  email: r.email,
+  kind: r.kind,
+  lang: r.lang,
+  uploaderAlias: r.uploader_alias,
+  userNote: r.user_note,
+  participants: r.participants,
+  stats: r.stats,
+  preview: r.preview,
+  report: r.report,
+  reportStatus: r.report_status,
+  paid: r.paid,
+  stripeSessionId: r.stripe_session_id,
+  notes: r.notes,
+  suggestions: r.suggestions,
+  usage: r.usage ?? [],
+  accessKey: r.access_key,
+  shareId: r.share_id,
+  emailSentAt: r.email_sent_at,
+});
+
+type Patch = Partial<Omit<ChatRecord, "id" | "createdAt" | "accessKey" | "shareId">>;
+
+const toRow = (p: Patch) => {
+  const map: Record<string, keyof Row> = {
+    ownerSession: "owner_session",
+    uploaderAlias: "uploader_alias",
+    userNote: "user_note",
+    reportStatus: "report_status",
+    stripeSessionId: "stripe_session_id",
+    emailSentAt: "email_sent_at",
+  };
+  return Object.fromEntries(Object.entries(p).map(([k, v]) => [map[k] ?? k, v]));
+};
+
+export async function createRecord(fields: {
+  chat: ParsedChat;
+  stats: ChatStats;
+  kind: ChatKind;
+  lang: ReportLang;
+  uploaderAlias: string | null;
+  userNote: string | null;
+  ownerSession: string;
+  email: string | null;
+}): Promise<ChatRecord> {
+  const { chat, ...rest } = fields;
+  const { data, error } = await db()
+    .from("chats")
+    .insert(toRow({ ...rest, participants: chat.participants }))
+    .select()
+    .single<Row>();
+  if (error) throw error;
+  const upload = await db()
+    .storage.from(BUCKET)
+    .upload(`${data.id}.json`, JSON.stringify(chat), { contentType: "application/json", upsert: true });
+  if (upload.error) throw upload.error;
+  return fromRow(data);
+}
+
+export async function getRecord(id: string): Promise<ChatRecord | null> {
+  if (!UUID.test(id)) return null;
+  const { data } = await db().from("chats").select().eq("id", id).maybeSingle<Row>();
+  return data ? fromRow(data) : null;
+}
+
+export async function getRecordByShareId(shareId: string): Promise<ChatRecord | null> {
+  if (!/^[0-9a-f]{14}$/.test(shareId)) return null;
+  const { data } = await db().from("chats").select().eq("share_id", shareId).maybeSingle<Row>();
+  return data ? fromRow(data) : null;
+}
+
+/** The full parsed conversation (only needed to generate). */
+export async function loadChat(id: string): Promise<ParsedChat> {
+  const { data, error } = await db().storage.from(BUCKET).download(`${id}.json`);
+  if (error) throw error;
+  return JSON.parse(await data.text());
+}
+
+export async function updateRecord(id: string, patch: Patch) {
+  const { error } = await db().from("chats").update(toRow(patch)).eq("id", id);
+  if (error) throw error;
+}
+
+/** Conversations created from this browser, newest first. */
+export async function listRecordsForSession(session: string): Promise<(ChatRecord & { followUpCount: number })[]> {
+  const { data } = await db()
+    .from("chats")
+    .select("*, follow_ups(count)")
+    .eq("owner_session", session)
+    .order("created_at", { ascending: false })
+    .returns<(Row & { follow_ups: { count: number }[] })[]>();
+  return (data ?? []).map((r) => ({ ...fromRow(r), followUpCount: r.follow_ups?.[0]?.count ?? 0 }));
+}
+
+// ---------- follow-ups ----------
+
+type FollowUpRow = { id: string; created_at: string; request: string; report: string | null; status: FollowUpStatus; chat_id: string };
+const fromFollowUp = (r: FollowUpRow): FollowUp => ({ id: r.id, createdAt: r.created_at, request: r.request, report: r.report, status: r.status });
+
+export async function listFollowUps(chatId: string): Promise<FollowUp[]> {
+  const { data } = await db().from("follow_ups").select().eq("chat_id", chatId).order("created_at").returns<FollowUpRow[]>();
+  return (data ?? []).map(fromFollowUp);
+}
+
+export async function createFollowUp(chatId: string, request: string): Promise<FollowUp> {
+  const { data, error } = await db().from("follow_ups").insert({ chat_id: chatId, request }).select().single<FollowUpRow>();
+  if (error) throw error;
+  return fromFollowUp(data);
+}
+
+export async function getFollowUp(id: string): Promise<(FollowUp & { chatId: string }) | null> {
+  if (!UUID.test(id)) return null;
+  const { data } = await db().from("follow_ups").select().eq("id", id).maybeSingle<FollowUpRow>();
+  return data ? { ...fromFollowUp(data), chatId: data.chat_id } : null;
+}
+
+export async function updateFollowUp(id: string, patch: { report?: string; status?: FollowUpStatus; stripeSessionId?: string }) {
+  const { stripeSessionId, ...rest } = patch;
+  const { error } = await db()
+    .from("follow_ups")
+    .update({ ...rest, ...(stripeSessionId ? { stripe_session_id: stripeSessionId } : {}) })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+// ---------- claims: make sure a paid generation starts exactly once ----------
+
+/** Atomically flips the report from "none" to "writing". Returns false if someone else already started it. */
+export async function claimReport(id: string, stripeSessionId: string | null) {
+  const { data } = await db()
+    .from("chats")
+    .update({ report_status: "writing", paid: true, ...(stripeSessionId ? { stripe_session_id: stripeSessionId } : {}) })
+    .eq("id", id)
+    .in("report_status", ["none", "error"])
+    .select("id");
+  return (data?.length ?? 0) > 0;
+}
+
+export async function claimFollowUp(id: string, stripeSessionId: string | null) {
+  const { data } = await db()
+    .from("follow_ups")
+    .update({ status: "writing", ...(stripeSessionId ? { stripe_session_id: stripeSessionId } : {}) })
+    .eq("id", id)
+    .in("status", ["awaiting_payment", "error"])
+    .select("id");
+  return (data?.length ?? 0) > 0;
+}
