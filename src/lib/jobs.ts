@@ -59,7 +59,8 @@ export async function runReport(chatId: string) {
     if (s) await updateRecord(chatId, { suggestions: s.topics });
     if (record.email) {
       const pdf = await pdfFor(record, text, "Rapport");
-      await sendReportReady({ to: record.email, chatId, accessKey: record.accessKey, names: names(record), pdf });
+      const sent = await sendReportReady({ to: record.email, chatId, accessKey: record.accessKey, names: names(record), pdf });
+      if (!sent.error) await updateRecord(chatId, { emailSentAt: new Date().toISOString() });
     }
   } catch (error) {
     console.error("runReport", chatId, error);

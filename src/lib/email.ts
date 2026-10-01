@@ -21,7 +21,7 @@ export async function sendReportReady(opts: {
   /** The report as a PDF, attached so people keep it */
   pdf?: { filename: string; content: Buffer };
 }) {
-  if (!process.env.RESEND_API_KEY) return;
+  if (!process.env.RESEND_API_KEY) return { id: null, error: "RESEND_API_KEY manquante" };
   const link = magicLink(opts.chatId, opts.accessKey);
   const subject = opts.followUp ? "Rayan a creusé ta question" : "Rayan a fini de lire votre conversation";
   const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
@@ -36,7 +36,7 @@ export async function sendReportReady(opts: {
     </div>
   </div></body></html>`;
   const resend = new Resend(process.env.RESEND_API_KEY);
-  const { error } = await resend.emails.send({
+  const { data, error } = await resend.emails.send({
     from: FROM,
     to: opts.to,
     subject,
@@ -44,6 +44,8 @@ export async function sendReportReady(opts: {
     attachments: opts.pdf ? [{ filename: opts.pdf.filename, content: opts.pdf.content }] : undefined,
   });
   if (error) console.error("resend", error);
+  else console.log("resend sent", data?.id);
+  return { id: data?.id ?? null, error: error ? `${error.name}: ${error.message}` : null };
 }
 
 function escapeHtml(s: string) {
