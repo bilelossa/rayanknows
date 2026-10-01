@@ -45,17 +45,24 @@ export function segment(text: string): Segment[] {
         : null;
     const last = out[out.length - 1];
     if (item) {
-      if (last?.kind === "bubbles") last.items.push(item);
-      else out.push({ kind: "bubbles", items: [item] });
+      // The transcript joins a burst of messages with "‖": each part is its own bubble
+      const items = item.text.split(/\s*‖\s*/).filter(Boolean).map((t) => ({ sender: item.sender, text: stripQuotes(t) }));
+      if (last?.kind === "bubbles") last.items.push(...items);
+      else out.push({ kind: "bubbles", items });
     } else if (plain && !plain[1].trim() && last?.kind === "bubbles") {
       // empty ">" line inside a quote run
     } else if (last?.kind === "md") {
-      last.text += "\n" + line;
+      last.text += "\n" + prose(line);
     } else {
-      out.push({ kind: "md", text: line });
+      out.push({ kind: "md", text: prose(line) });
     }
   }
   return out;
+}
+
+/** In running text, a quoted burst reads like WhatsApp's own line breaks */
+function prose(line: string) {
+  return line.replace(/\s*‖\s*/g, " / ");
 }
 
 function stripQuotes(s: string) {

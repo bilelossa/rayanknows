@@ -17,14 +17,16 @@ export const MODELS = {
   preview: process.env.RAYAN_PREVIEW_MODEL ?? "claude-haiku-4-5",
 };
 
+// In real tokens (see estimateTokens). Before the recalibration these were ~30 % larger than
+// their numbers said; the values below keep what each step actually received.
 const BUDGET = {
-  previewSample: 25_000,
+  previewSample: 35_000,
   /** Below this, the writer gets the full transcript and no notes step runs */
-  directTranscript: 150_000,
-  notesChunk: 60_000,
-  /** Huge chats are sampled down to this before the notes step, so cost stays flat */
-  notesTotal: 900_000,
-  writerRawExcerpts: 60_000,
+  directTranscript: 200_000,
+  notesChunk: 80_000,
+  /** Huge chats are sampled down to this before the notes step, so cost stays flat (~100k+ messages) */
+  notesTotal: 1_000_000,
+  writerRawExcerpts: 80_000,
 };
 
 // $ per million tokens (input, output). Used only for logging.

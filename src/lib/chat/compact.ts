@@ -3,8 +3,9 @@ import { isoDay } from "./stats";
 
 // Turns messages into the compact transcript the model reads:
 //   ## 2023-03-12 (dim.)
-//   21:45 Marie: t'es où ?
-// Dropping full timestamps per line roughly halves the token count.
+//   21:45 Marie: t'es où ? ‖ réponds ‖ [média ×2]
+// Dropping full timestamps per line roughly halves the token count, and a burst of
+// messages from the same person shares one time and name (nothing of the text is lost).
 
 export type DayBlock = { date: string; text: string; tokens: number; messages: number };
 
@@ -12,19 +13,28 @@ const WEEKDAY = ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"];
 const EMOTIONAL =
   /(je t'?aime|jtm|love you|te quiero|te amo|ti amo|désolé|pardon|sorry|tu me manques|miss you|on arrête|c'est fini|break up|rupture|pleur|cry|énervé|fâché|déçu|disappointed|enceinte|pregnant|mariage|wedding|décès|funeral|hôpital|hospital|merci pour tout|fier de toi|proud of you)/i;
 
-/** Rough token estimate: ~3.2 chars/token for Latin scripts, ~1.6 for Arabic/Devanagari */
+/**
+ * Token estimate, calibrated with count_tokens on real exports: chat French with emojis
+ * runs 1.8 to 2.2 chars/token (much denser than prose); Arabic/Devanagari about half that.
+ */
 export function estimateTokens(text: string) {
   const nonLatin = (text.match(/[؀-ۿऀ-ॿ]/g) ?? []).length;
-  return Math.ceil((text.length - nonLatin) / 3.2 + nonLatin / 1.6);
+  return Math.ceil((text.length - nonLatin) / 2 + nonLatin);
 }
 
-export function toDayBlocks(messages: Message[]): DayBlock[] {
+/** Messages from the same person this close together share one line */
+const BURST_MS = 3 * 60_000;
+export const BURST_SEPARATOR = " ‖ ";
+
+export function toDayBlocks(messages: Message[], opts: { merge?: boolean } = {}): DayBlock[] {
+  const merge = opts.merge ?? true;
   const blocks: DayBlock[] = [];
-  type Day = { date: string; lines: string[] };
+  type Line = { sender: string; last: number; head: string; parts: string[] };
+  type Day = { date: string; lines: Line[]; messages: number };
   const flush = (day: Day) => {
     const d = new Date(day.date + "T00:00:00Z");
-    const text = `## ${day.date} (${WEEKDAY[d.getUTCDay()]}.)\n${day.lines.join("\n")}`;
-    blocks.push({ date: day.date, text, tokens: estimateTokens(text), messages: day.lines.length });
+    const text = `## ${day.date} (${WEEKDAY[d.getUTCDay()]}.)\n${day.lines.map((l) => l.head + joinParts(l.parts)).join("\n")}`;
+    blocks.push({ date: day.date, text, tokens: estimateTokens(text), messages: day.messages });
   };
 
   let current: Day | null = null;
@@ -32,15 +42,41 @@ export function toDayBlocks(messages: Message[]): DayBlock[] {
     const date = isoDay(m.ts);
     if (!current || current.date !== date) {
       if (current) flush(current);
-      current = { date, lines: [] };
+      current = { date, lines: [], messages: 0 };
     }
-    const time = new Date(m.ts).toISOString().slice(11, 16);
     const text = m.text.replace(/\n+/g, " / ");
     const body = m.deleted ? "[message supprimé]" : m.media ? (text ? `${text} [média]` : "[média]") : text;
-    current.lines.push(`${time} ${m.sender}: ${body}`);
+    const prev = current.lines.at(-1);
+    current.messages++;
+    if (merge && prev && prev.sender === m.sender && m.ts - prev.last <= BURST_MS) {
+      prev.parts.push(body);
+      prev.last = m.ts;
+    } else {
+      const time = new Date(m.ts).toISOString().slice(11, 16);
+      current.lines.push({ sender: m.sender, last: m.ts, head: `${time} ${m.sender}: `, parts: [body] });
+    }
   }
   if (current) flush(current);
   return blocks;
+}
+
+/** "[média] ‖ [média] ‖ [média]" reads as "[média ×3]" */
+function joinParts(parts: string[]) {
+  const out: string[] = [];
+  let media = 0;
+  const flushMedia = () => {
+    if (media) out.push(media > 1 ? `[média ×${media}]` : "[média]");
+    media = 0;
+  };
+  for (const p of parts) {
+    if (p === "[média]") media++;
+    else {
+      flushMedia();
+      out.push(p);
+    }
+  }
+  flushMedia();
+  return out.join(BURST_SEPARATOR);
 }
 
 /**
@@ -102,7 +138,7 @@ export function chunkDays(blocks: DayBlock[], maxTokens: number): DayBlock[][] {
 
 function truncateDay(b: DayBlock, maxTokens: number): DayBlock {
   if (b.tokens <= maxTokens) return b;
-  const keepChars = Math.floor(maxTokens * 3.2);
+  const keepChars = Math.floor(maxTokens * 2);
   return { ...b, text: b.text.slice(0, keepChars) + "\n[… journée tronquée]", tokens: maxTokens };
 }
 

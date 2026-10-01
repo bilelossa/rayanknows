@@ -150,3 +150,20 @@ describe("renameParticipants", async () => {
     expect(renameParticipants(full, { Yanis: "Yanis" }).chat.participants.Yanis).toBe("Yanis");
   });
 });
+
+describe("bursts", async () => {
+  const { toDayBlocks } = await import("./compact");
+  const { segment } = await import("../report-format");
+  it("merges a burst into one line and splits it back into bubbles", () => {
+    const t = Date.parse("2024-03-12T21:45:00Z");
+    const m = (s: number, sender: string, text: string, media = false) => ({ ts: t + s * 1000, sender, text, media, deleted: false });
+    const day = toDayBlocks([m(0, "A", "t'es où"), m(30, "A", "réponds"), m(40, "A", "", true), m(50, "A", "", true), m(60, "B", "là"), m(900, "B", "ok")] as never)[0];
+    expect(day.text).toBe("## 2024-03-12 (mar.)\n21:45 A: t'es où ‖ réponds ‖ [média ×2]\n21:46 B: là\n22:00 B: ok");
+    expect(day.messages).toBe(6);
+    const seg = segment("> **A** : t'es où ‖ réponds\nIl écrit « a ‖ b ».");
+    expect(seg).toEqual([
+      { kind: "bubbles", items: [{ sender: "A", text: "t'es où" }, { sender: "A", text: "réponds" }] },
+      { kind: "md", text: "Il écrit « a / b »." },
+    ]);
+  });
+});

@@ -183,7 +183,8 @@ export function contextBlock(opts: {
       ? `The person who uploaded the chat and is reading the report is ${opts.uploaderAlias}.`
       : `You don't know which participant uploaded the chat; address the reader as one of the participants without guessing who.`,
     opts.userNote ? `What the uploader told you before you read it: "${opts.userNote}"` : "",
-    `Phone numbers were replaced with [numéro]. "[média]" means a photo, video, voice note or file was sent.`,
+    `Phone numbers were replaced with [numéro]. "[média]" means a photo, video, voice note or file was sent ("[média ×3]": three in a row).`,
+    `"‖" separates messages one person sent in a row, a few minutes apart: each part is its own WhatsApp message (its own bubble when you quote it). The time shown is the first one's.`,
     `</context>`,
   ]
     .filter(Boolean)
