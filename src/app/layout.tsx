@@ -6,6 +6,7 @@ const sans = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const serif = EB_Garamond({ variable: "--font-garamond", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://rayanknows.com"),
   title: "Rayan Knows — Rayan a lu votre conversation",
   description: "Envoie ton export WhatsApp. Rayan lit chaque message et te dit ce qu'il en pense vraiment.",
 };

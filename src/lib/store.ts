@@ -124,11 +124,12 @@ export async function createRecord(fields: {
   userNote: string | null;
   ownerSession: string;
   email: string | null;
+  ipHash?: string;
 }): Promise<ChatRecord> {
-  const { chat, ...rest } = fields;
+  const { chat, ipHash, ...rest } = fields;
   const { data, error } = await db()
     .from("chats")
-    .insert(toRow({ ...rest, participants: chat.participants }))
+    .insert({ ...toRow({ ...rest, participants: chat.participants }), ...(ipHash ? { ip_hash: ipHash } : {}) })
     .select()
     .single<Row>();
   if (error) throw error;
@@ -226,4 +227,14 @@ export async function claimFollowUp(id: string, stripeSessionId: string | null) 
     .in("status", ["awaiting_payment", "error"])
     .select("id");
   return (data?.length ?? 0) > 0;
+}
+
+/** Unpaid conversations created recently by a session or an IP (anti-abuse) */
+export async function countRecent(opts: { ownerSession?: string; ipHash?: string; since: string; previewOnly?: boolean }) {
+  let q = db().from("chats").select("id", { count: "exact", head: true }).gte("created_at", opts.since).eq("paid", false);
+  if (opts.ownerSession) q = q.eq("owner_session", opts.ownerSession);
+  if (opts.ipHash) q = q.eq("ip_hash", opts.ipHash);
+  if (opts.previewOnly) q = q.not("preview", "is", null);
+  const { count } = await q;
+  return count ?? 0;
 }

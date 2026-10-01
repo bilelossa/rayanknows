@@ -55,3 +55,6 @@ on conflict (id) do nothing;
 -- Only the server (secret key = service_role) may read/write; the public key gets nothing
 grant select, insert, update, delete on public.chats, public.follow_ups to service_role;
 revoke all on public.chats, public.follow_ups from anon, authenticated;
+-- Anti-abuse: hashed IP of each upload (the raw IP is never stored)
+alter table public.chats add column if not exists ip_hash text;
+create index if not exists chats_ip_hash_idx on public.chats (ip_hash, created_at desc);

@@ -2,6 +2,7 @@ import { loadExport, MAX_UPLOAD_BYTES } from "@/lib/chat/load";
 import { renameParticipants } from "@/lib/chat/rename";
 import { computeStats } from "@/lib/chat/stats";
 import { REPORT_LANGS, type ChatKind, type ReportLang } from "@/lib/chat/types";
+import { ipHash, uploadAllowed } from "@/lib/abuse";
 import { ensureSession } from "@/lib/session";
 import { createRecord } from "@/lib/store";
 
@@ -19,6 +20,8 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) return Response.json({ error: "Aucun fichier reçu." }, { status: 400 });
   if (file.size > MAX_UPLOAD_BYTES) return Response.json({ error: "Fichier trop lourd. Exporte la discussion « sans médias »." }, { status: 413 });
   if (!KINDS.includes(kind) || !REPORT_LANGS.includes(lang)) return Response.json({ error: "Paramètres invalides." }, { status: 400 });
+  const ip = await ipHash();
+  if (!(await uploadAllowed(ip))) return Response.json({ error: "Trop d'envois depuis ce réseau. Réessaie dans une heure." }, { status: 429 });
 
   let chat;
   try {
@@ -41,6 +44,7 @@ export async function POST(request: Request) {
     userNote: note || null,
     ownerSession: await ensureSession(),
     email: EMAIL.test(email) ? email : null,
+    ipHash: ip,
   });
   return Response.json({ id: record.id });
 }

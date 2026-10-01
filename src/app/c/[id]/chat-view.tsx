@@ -100,7 +100,7 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
       {!state.preview && !error && <p className="py-24 text-center text-lg text-muted">Rayan termine sa lecture…</p>}
       {state.preview && <ReportView markdown={state.preview} participants={participants} uploaderAlias={me} lang={lang} kicker="Aperçu" />}
 
-      {state.preview && (
+      {(state.preview || error) && (
         <div className="mt-10 rounded-3xl bg-ink p-6 text-white">
           <p className="font-serif text-3xl leading-tight">La suite, c&apos;est là que ça devient vrai.</p>
           <p className="mt-2 text-white/70">

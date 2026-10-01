@@ -1,10 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReportView } from "@/app/components/report-view";
+import { splitReport } from "@/lib/report-format";
 import { getRecordByShareId } from "@/lib/store";
 
 // Public read-only report, for "Partager le rapport"
-export const metadata = { title: "Ce que Rayan pense de nous", robots: { index: false } };
+export async function generateMetadata(props: PageProps<"/s/[shareId]">) {
+  const { shareId } = await props.params;
+  const record = await getRecordByShareId(shareId);
+  const title = record?.report ? splitReport(record.report).title : "Ce que Rayan pense de nous";
+  return {
+    title: `${title} · Rayan`,
+    description: "Rayan a lu notre conversation WhatsApp. Voilà ce qu'il en pense.",
+    robots: { index: false },
+  };
+}
 
 export default async function SharedReport(props: PageProps<"/s/[shareId]">) {
   const { shareId } = await props.params;

@@ -38,7 +38,8 @@ export function Story({ draft }: { draft: Draft }) {
       if (!res.ok) return setError(data.error ?? "Erreur inattendue.");
       setId(data.id);
       const preview = await fetch(`/api/chats/${data.id}/preview`, { method: "POST" });
-      if (!preview.ok) return setError((await preview.json()).error ?? "Rayan n'a pas pu lire la conversation.");
+      // Daily free-preview limit reached: still let them through to buy the full report
+      if (!preview.ok && preview.status !== 429) return setError((await preview.json()).error ?? "Rayan n'a pas pu lire la conversation.");
       setPreviewReady(true);
     })().catch(() => setError("Connexion perdue. Réessaie."));
   }, [draft]);
