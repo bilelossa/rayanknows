@@ -1,4 +1,5 @@
 import { loadExport, MAX_UPLOAD_BYTES } from "@/lib/chat/load";
+import { renameParticipants } from "@/lib/chat/rename";
 import { computeStats } from "@/lib/chat/stats";
 import { REPORT_LANGS, type ChatKind, type ReportLang } from "@/lib/chat/types";
 import { ensureSession } from "@/lib/session";
@@ -22,6 +23,9 @@ export async function POST(request: Request) {
   let chat;
   try {
     chat = await loadExport(new Uint8Array(await file.arrayBuffer()));
+    // Same renaming as in the wizard (aliases come from the same parser, so they match)
+    const names = JSON.parse(String(form.get("names") ?? "{}")) as Record<string, string>;
+    if (names && typeof names === "object") chat = renameParticipants(chat, names).chat;
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Fichier illisible." }, { status: 422 });
   }

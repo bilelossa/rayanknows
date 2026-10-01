@@ -2,6 +2,8 @@ import "server-only";
 import { Resend } from "resend";
 
 const FROM = process.env.RAYAN_EMAIL_FROM ?? "Rayan <rayan@rayanknows.com>";
+/** The one real inbox (OVH redirect to the founder's mailbox): replies land there */
+export const SUPPORT_EMAIL = "support@rayanknows.com";
 
 export function siteUrl() {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -32,7 +34,7 @@ export async function sendReportReady(opts: {
       <p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 18px">${escapeHtml(opts.names)} · Rayan a tout lu, et il a des choses à te dire.</p>
       ${opts.pdf ? `<p style="font-size:16px;line-height:1.6;color:#111;margin:0 0 22px">📎 Ton rapport est <b>en pièce jointe</b>, en PDF : garde-le, il est à toi.</p>` : ""}
       <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${opts.pdf ? "Continuer l'analyse avec Rayan →" : "Lire mon rapport →"}</a>
-      <p style="font-size:13px;line-height:1.5;color:#888;margin:22px 0 0">Ce lien ouvre ton espace sur n'importe quel appareil, pour relire tes rapports ou demander à Rayan d'aller plus loin. Ne le transfère pas : il donne accès à tes conversations.</p>
+      <p style="font-size:13px;line-height:1.5;color:#888;margin:22px 0 0">Ce lien ouvre ton espace sur n'importe quel appareil, pour relire tes rapports ou demander à Rayan d'aller plus loin. Ne le transfère pas : il donne accès à tes conversations.<br><br>Une question ? Réponds simplement à cet e-mail.</p>
     </div>
   </div></body></html>`;
   // Plain-text alternative: HTML-only emails score worse with spam filters
@@ -52,6 +54,7 @@ export async function sendReportReady(opts: {
   const { data, error } = await resend.emails.send({
     from: FROM,
     to: opts.to,
+    replyTo: SUPPORT_EMAIL,
     subject,
     html,
     text,

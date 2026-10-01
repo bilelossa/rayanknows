@@ -32,6 +32,7 @@ export function Story({ draft }: { draft: Draft }) {
       if (draft.me) form.set("me", draft.me);
       if (draft.note) form.set("note", draft.note);
       form.set("email", draft.email);
+      form.set("names", JSON.stringify(draft.names));
       const res = await fetch("/api/chats", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) return setError(data.error ?? "Erreur inattendue.");

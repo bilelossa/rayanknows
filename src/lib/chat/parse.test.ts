@@ -130,3 +130,23 @@ describe("inventedNumbers", async () => {
     expect(inventedNumbers("Inès écrit 50 % des messages, pendant 20 jours.", stats)).toEqual([]);
   });
 });
+
+describe("renameParticipants", async () => {
+  const { renameParticipants, cleanName, suggestedName } = await import("./rename");
+  it("renames senders everywhere, strips emojis, keeps names unique", () => {
+    const chat = parseWhatsAppExport(
+      ["01/02/2024 10:00 - Ma bestie 💅: coucou", "01/02/2024 10:01 - Karim: salut", "01/02/2024 10:02 - Ma bestie 💅: ça va ?"].join("\n"),
+    );
+    const before = Object.keys(chat.participants);
+    const { chat: renamed } = renameParticipants(chat, { [before[0]]: "Léa 💅", Karim: "Léa" });
+    expect(cleanName("Chéri ❤️")).toBe("Chéri");
+    expect(suggestedName("Yanis", "Yanis Benali")).toBe("Yanis");
+    expect(suggestedName("Ma", "Ma chérie 💖")).toBe("Ma chérie");
+    expect(suggestedName("Tata Aicha", "Tata Aicha")).toBe("Tata Aicha");
+    expect(Object.keys(renamed.participants)).toEqual(["Léa", "Léa 2"]);
+    expect(renamed.messages.map((m) => m.sender)).toEqual(["Léa", "Léa 2", "Léa"]);
+    // Keeping the same short name still replaces the long display name
+    const full = parseWhatsAppExport(["01/02/2024 10:00 - Yanis Benali: yo", "01/02/2024 10:01 - Inès: hey"].join("\n"));
+    expect(renameParticipants(full, { Yanis: "Yanis" }).chat.participants.Yanis).toBe("Yanis");
+  });
+});

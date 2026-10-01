@@ -15,7 +15,15 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="fr" className={`${sans.variable} ${serif.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <footer className="mt-auto border-t border-line px-5 py-6 text-center text-sm text-muted">
+          Rayan Knows · Une question ?{" "}
+          <a href="mailto:support@rayanknows.com" className="underline">
+            support@rayanknows.com
+          </a>
+        </footer>
+      </body>
     </html>
   );
 }

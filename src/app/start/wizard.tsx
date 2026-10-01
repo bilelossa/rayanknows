@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { Avatar, colorFor, CountUp } from "@/app/components/motion";
 import { loadExport } from "@/lib/chat/load";
 import { computeStats, type ChatStats } from "@/lib/chat/stats";
+import { renameParticipants, suggestedName } from "@/lib/chat/rename";
 import type { ChatKind, ParsedChat, ReportLang } from "@/lib/chat/types";
 import { Story } from "./story";
 
@@ -25,7 +26,7 @@ const LANGS: { id: ReportLang; flag: string; label: string }[] = [
   { id: "ar", flag: "🇲🇦", label: "Arabe" },
 ];
 
-const STEPS = 7;
+const STEPS = 8;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type Draft = {
@@ -37,14 +38,17 @@ export type Draft = {
   lang: ReportLang;
   note: string;
   email: string;
+  /** original alias -> cleaned name, re-applied by the server on the uploaded file */
+  names: Record<string, string>;
 };
 
 export function Wizard() {
   const [step, setStep] = useState(0);
   const [kind, setKind] = useState<ChatKind | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [chat, setChat] = useState<ParsedChat | null>(null);
-  const [stats, setStats] = useState<ChatStats | null>(null);
+  const [rawChat, setRawChat] = useState<ParsedChat | null>(null);
+  /** original alias -> name typed in "Mets les noms au propre" */
+  const [names, setNames] = useState<Record<string, string>>({});
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [me, setMe] = useState<string | null>(null);
@@ -54,6 +58,10 @@ export function Wizard() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
+  // Everything after the rename step sees the cleaned names
+  const chat = useMemo(() => (rawChat ? renameParticipants(rawChat, names).chat : null), [rawChat, names]);
+  const stats = useMemo<ChatStats | null>(() => (chat ? computeStats(chat) : null), [chat]);
+  const rawStats = useMemo<ChatStats | null>(() => (rawChat ? computeStats(rawChat) : null), [rawChat]);
   const order = useMemo(() => stats?.participants.map((p) => p.alias) ?? [], [stats]);
 
   async function pick(f: File | undefined) {
@@ -63,21 +71,22 @@ export function Wizard() {
     try {
       const parsed = await loadExport(new Uint8Array(await f.arrayBuffer()));
       setFile(f);
-      setChat(parsed);
-      setStats(computeStats(parsed));
+      setRawChat(parsed);
+      setNames(Object.fromEntries(Object.entries(parsed.participants).map(([alias, display]) => [alias, suggestedName(alias, display)])));
       setMe(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Fichier illisible.");
-      setChat(null);
-      setStats(null);
+      setRawChat(null);
     }
     setReading(false);
   }
 
   if (draft) return <Story draft={draft} />;
 
-  const canContinue = [!!kind, !!stats, true, !!me, true, true, EMAIL.test(email.trim())][step];
+  const canContinue = [!!kind, !!stats, true, true, !!me && !!stats?.participants.some((p) => p.alias === me), true, true, EMAIL.test(email.trim())][step];
   const next = () => {
+    // Names may have changed: forget a "me" that no longer exists
+    if (step === 3 && me && !stats?.participants.some((p) => p.alias === me)) setMe(null);
     if (step === STEPS - 2 && !email) {
       // Prefill the email step from a previous visit
       try {
@@ -89,7 +98,7 @@ export function Wizard() {
       try {
         localStorage.setItem("rk_email", email.trim());
       } catch {}
-      setDraft({ file: file!, chat: chat!, stats: stats!, kind: kind!, me, lang, note: note.trim(), email: email.trim() });
+      setDraft({ file: file!, chat: chat!, stats: stats!, kind: kind!, me, lang, note: note.trim(), email: email.trim(), names });
     }
   };
 
@@ -211,7 +220,34 @@ export function Wizard() {
           </>
         )}
 
-        {step === 3 && stats && chat && (
+        {step === 3 && rawStats && rawChat && (
+          <>
+            <h1 className="text-[1.75rem] font-semibold leading-tight">Mets les noms au propre</h1>
+            <p className="mt-2 text-muted">Remplace les pseudos et les emojis par des prénoms simples, pour que Rayan sache qui est qui.</p>
+            <div className="mt-7 flex flex-col gap-3">
+              {rawStats.participants.slice(0, 15).map((p) => (
+                <label key={p.alias} className="flex items-center gap-4 rounded-2xl border border-line p-3 focus-within:border-ink">
+                  <Avatar name={names[p.alias] || p.alias} color={colorFor(p.alias, rawStats.participants.map((x) => x.alias))} size={44} />
+                  <span className="flex-1">
+                    {rawChat.participants[p.alias] !== names[p.alias] && (
+                      <span className="block text-xs text-muted line-through">{rawChat.participants[p.alias]}</span>
+                    )}
+                    <input
+                      value={names[p.alias] ?? ""}
+                      onChange={(e) => setNames((n) => ({ ...n, [p.alias]: e.target.value }))}
+                      placeholder={p.alias}
+                      maxLength={30}
+                      className="w-full bg-transparent text-lg outline-none"
+                    />
+                  </span>
+                  <span className="text-sm text-muted">✏️</span>
+                </label>
+              ))}
+            </div>
+          </>
+        )}
+
+        {step === 4 && stats && chat && (
           <>
             <h1 className="text-[1.75rem] font-semibold leading-tight">Qui es-tu dans cette conversation ?</h1>
             <div className="mt-7 flex flex-col gap-3">
@@ -233,7 +269,7 @@ export function Wizard() {
           </>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <>
             <h1 className="text-[1.75rem] font-semibold leading-tight">Choisis la langue de ton rapport</h1>
             <p className="mt-2 text-muted">Elle peut être différente de celle de ta conversation.</p>
@@ -254,7 +290,7 @@ export function Wizard() {
           </>
         )}
 
-        {step === 6 && (
+        {step === 7 && (
           <>
             <h1 className="text-[1.75rem] font-semibold leading-tight">Ton rapport sera envoyé ici</h1>
             <p className="mt-2 text-muted">Pas de compte, pas de mot de passe. Juste ton e-mail pour recevoir le rapport.</p>
@@ -273,7 +309,7 @@ export function Wizard() {
           </>
         )}
 
-        {step === 5 && (
+        {step === 6 && (
           <>
             <h1 className="text-[1.75rem] font-semibold leading-tight">Un truc à dire à Rayan avant qu&apos;il lise ?</h1>
             <p className="mt-2 text-muted">Facultatif. Le contexte qu&apos;il ne peut pas deviner.</p>
