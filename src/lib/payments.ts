@@ -35,6 +35,8 @@ export async function createCheckout(purchase: Purchase, email: string | null): 
       },
     ],
     customer_email: email ?? undefined,
+    // Lets friends, family and creators use 100 % codes created in Stripe
+    allow_promotion_codes: true,
     metadata: { ...purchase },
     success_url: `${siteUrl()}/api/checkout/return?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${siteUrl()}/c/${purchase.chatId}`,
@@ -49,7 +51,8 @@ export async function confirmCheckout(sessionId: string): Promise<string | null>
   const session = await client.checkout.sessions.retrieve(sessionId);
   const meta = session.metadata ?? {};
   if (!meta.chatId) return null;
-  if (session.payment_status === "paid") {
+  // A 100 % promo code completes the checkout with "no_payment_required"
+  if (session.status === "complete" && (session.payment_status === "paid" || session.payment_status === "no_payment_required")) {
     const purchase: Purchase =
       meta.type === "followup" ? { chatId: meta.chatId, type: "followup", followUpId: meta.followUpId! } : { chatId: meta.chatId, type: "report" };
     await startPurchase(purchase, session.id);
