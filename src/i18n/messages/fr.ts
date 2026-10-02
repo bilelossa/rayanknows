@@ -220,7 +220,7 @@ export const fr = {
     previewKicker: "Aperçu",
     paywallTitle: "La suite, c'est là que ça devient vrai.",
     paywallText: (total: string) => `Le rapport complet sur vos ${total} messages, chapitre par chapitre. Paiement unique.`,
-    unlock: (price: string) => `Lire le rapport complet · ${price}`,
+    unlock: "Lire le rapport complet →",
     paymentMethods: "Apple Pay, Google Pay ou carte · paiement sécurisé par Stripe",
     retryText: "Rayan a eu un souci en écrivant ton rapport. Ton paiement est bien enregistré.",
     retry: "Relancer l'écriture",

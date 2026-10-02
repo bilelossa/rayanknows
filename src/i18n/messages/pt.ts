@@ -219,7 +219,7 @@ export const pt: Messages = {
     previewKicker: "Prévia",
     paywallTitle: "Daqui pra frente é que fica sério.",
     paywallText: (total: string) => `O relatório completo das suas ${total} mensagens, capítulo por capítulo. Pagamento único.`,
-    unlock: (price: string) => `Ler o relatório completo · ${price}`,
+    unlock: "Ler o relatório completo →",
     paymentMethods: "Apple Pay, Google Pay ou cartão · pagamento seguro via Stripe",
     retryText: "O Rayan teve um problema escrevendo seu relatório. Seu pagamento foi registrado, fica tranquilo.",
     retry: "Tentar escrever de novo",

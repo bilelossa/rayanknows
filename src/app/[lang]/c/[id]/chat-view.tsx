@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/errors";
 import type { FollowUpTopic } from "@/lib/ai/pipeline";
 import type { ReportLang } from "@/lib/chat/types";
-import { priceLabel, priceOf, type Currency } from "@/lib/pricing";
+import type { Currency } from "@/lib/pricing";
 import { FollowUps } from "./follow-up";
 import { ReviewForm } from "./review-form";
 import { WritingScreen } from "./writing-screen";
@@ -37,7 +37,7 @@ type Props = {
 };
 
 export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, currency, shareUrl, reviewed, initial }: Props) {
-  const { t, intl, num } = useI18n();
+  const { t, num } = useI18n();
   const [state, setState] = useState<LiveState>(initial);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +120,7 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
             disabled={paying}
             className="mt-5 w-full rounded-2xl bg-white px-6 py-4 text-lg font-medium text-ink disabled:opacity-60"
           >
-            {paying ? t.common.openingPayment : t.chat.unlock(priceLabel(priceOf("report", currency), intl))}
+            {paying ? t.common.openingPayment : t.chat.unlock}
           </button>
           <p className="mt-3 text-center text-sm text-white/50">{t.chat.paymentMethods}</p>
         </div>
