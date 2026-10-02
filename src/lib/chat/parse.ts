@@ -13,16 +13,22 @@ const INVISIBLE = /[‎‏‪-‮⁦-⁩﻿]/g;
 const HEADER =
   /^\[?(\d{1,4})[./-](\d{1,2})[./-](\d{1,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([AaPp]\.?\s?[Mm]\.?)?\]?\s*(?:[-–]\s*)?(.*)$/;
 
-const MEDIA_WRAPPED = /^<[^>]{3,60}>$/; // <Media omitted>, <Médias omis>, <Multimedia omitido>…
-const MEDIA_IOS =
-  /^(image|video|vidéo|audio|sticker|gif|document|photo|imagen|imagem|immagine|vídeo|foto|bild|carte de contact|contact card)\b.{0,40}\b(omitted|omis|omise|absente?|omitid[oa]|ocultad[oa]|omess[oa]|weggelassen|ausgeschlossen)$/i;
-const DOC_IOS = /\.(pdf|docx?|xlsx?|pptx?|zip|jpg|jpeg|png|heic|mp4|mov|opus|webp|vcf)\b.{0,40}(omitted|omis|absent|omitid|ocult|omess)/i;
+const MEDIA_WRAPPED = /^<[^>]{3,80}>$/; // <Media omitted>, <Médias omis>, <Multimedia omitido>, <attached: …jpg>…
+// Placeholders of iOS exports, per locale: "image omitted", "imagen omitida", "immagine omessa",
+// "imagem ocultada", "áudio ocultado", "figurinha omitida", "Bild weggelassen"…
+const MEDIA_NOUN =
+  "image|video|vidéo|vídeo|audio|áudio|sticker|figurinha|autocollant|gif|document|documento|dokument|photo|foto|imagen|imagem|immagine|bild|carte de contact|contact card|tarjeta de contacto|scheda contatto|cartão de contato|kontaktkarte";
+const OMITTED = "omitted|omis|omise|absente?|omitid[oa]|ocultad[oa]|oculta|omess[oa]|weggelassen|ausgelassen|ausgeschlossen";
+const MEDIA_IOS = new RegExp(`^(?:${MEDIA_NOUN})\\b.{0,40}?(?:${OMITTED})$`, "iu");
+const DOC_IOS = new RegExp(`\\.(?:pdf|docx?|xlsx?|pptx?|zip|jpg|jpeg|png|heic|mp4|mov|opus|webp|vcf)\\b.{0,60}(?:${OMITTED})$`, "iu");
 // iOS media sent with a caption: "lasagne de fou image omitted"
-const MEDIA_CAPTIONED =
-  /\s*\b(image|video|vidéo|audio|sticker|gif|photo|imagen|imagem|immagine|vídeo|foto|bild)\s+(omitted|omis|omise|absente?|omitid[oa]|ocultad[oa]|omess[oa]|weggelassen)$/i;
+const MEDIA_CAPTIONED = new RegExp(`\\s*(?<!\\p{L})(?:${MEDIA_NOUN})\\s+(?:${OMITTED})$`, "iu");
+// Android exports with media: "IMG-20240315-WA0001.jpg (file attached)", localized
+const ATTACHED = /^\S+\.\w{2,5} \((?:file attached|fichier joint|archivo adjunto|file allegato|arquivo anexado|ficheiro anexado|Datei angehängt)\)$/i;
 const DELETED =
-  /^(this message was deleted|you deleted this message|ce message a été supprimé|vous avez supprimé ce message|se eliminó este mensaje|eliminaste este mensaje|mensagem apagada|você apagou esta mensagem|questo messaggio è stato eliminato|hai eliminato questo messaggio|diese nachricht wurde gelöscht|du hast diese nachricht gelöscht)\.?$/i;
-const EDITED_SUFFIX = /\s*<[^>]*(edited|modifié|editado|modificato|bearbeitet)[^>]*>\s*$/i;
+  /^(this message was deleted|you deleted this message|ce message a été supprimé|vous avez supprimé ce message|se eliminó este mensaje|eliminaste este mensaje|mensagem apagada|(?:esta|essa) mensagem foi (?:apagada|eliminada)|você apagou esta mensagem|apagou esta mensagem|questo messaggio è stato eliminato|hai eliminato questo messaggio|diese nachricht wurde gelöscht|du hast diese nachricht gelöscht)\.?$/i;
+// "<This message was edited>", "<Se editó este mensaje.>", "<Mensagem editada>", "<Questo messaggio è stato modificato>"…
+const EDITED_SUFFIX = /\s*<[^>]*(edit|modifi|bearbeitet)[^>]*>\s*$/i;
 const PHONE = /\+?\d[\d\s().-]{7,}\d/g;
 
 type RawMessage = {
@@ -78,7 +84,7 @@ export function parseWhatsAppExport(raw: string): ParsedChat {
     const ts = toTimestamp(r, dateOrder);
     if (Number.isNaN(ts)) continue;
     let text = r.text.replace(EDITED_SUFFIX, "").trim();
-    let media = MEDIA_WRAPPED.test(text) || MEDIA_IOS.test(text) || DOC_IOS.test(text);
+    let media = isMediaPlaceholder(text);
     const deleted = DELETED.test(text);
     if (!media && MEDIA_CAPTIONED.test(text)) {
       text = text.replace(MEDIA_CAPTIONED, "").trim();
@@ -86,7 +92,7 @@ export function parseWhatsAppExport(raw: string): ParsedChat {
     }
     // iOS system lines ("X added Y", encryption notice) come attributed to the group name
     if (r.lrm && !media && !deleted) continue;
-    if (deleted || (media && (MEDIA_WRAPPED.test(text) || MEDIA_IOS.test(text) || DOC_IOS.test(text)))) text = "";
+    if (deleted || (media && isMediaPlaceholder(text))) text = "";
     messages.push({
       ts,
       sender: aliases.byName.get(r.sender)!,
@@ -100,9 +106,14 @@ export function parseWhatsAppExport(raw: string): ParsedChat {
   return { messages, participants: aliases.participants, dateOrder, skippedLines };
 }
 
+function isMediaPlaceholder(text: string) {
+  // "null" is how Android exports view-once media
+  return MEDIA_WRAPPED.test(text) || MEDIA_IOS.test(text) || DOC_IOS.test(text) || ATTACHED.test(text) || text === "null";
+}
+
 function isPlaceholder(text: string) {
   const t = text.trim();
-  return MEDIA_WRAPPED.test(t) || MEDIA_IOS.test(t) || DOC_IOS.test(t) || DELETED.test(t);
+  return isMediaPlaceholder(t) || DELETED.test(t);
 }
 
 function isPlausibleDate(a: number, b: number, c: number) {

@@ -102,7 +102,7 @@ export async function generatePreview(input: ReportInput): Promise<{ text: strin
       { role: "assistant", content: text },
       {
         role: "user",
-        content: `These numbers are not in <stats>, you counted them from a sample, so they are wrong: ${invented.join(", ")}. Rewrite the whole preview without them (use words like "souvent", "tout le temps", or a number that IS in <stats>). Output only the preview.`,
+        content: `These numbers are not in <stats>, you counted them from a sample, so they are wrong: ${invented.join(", ")}. Rewrite the whole preview without them (say "often" or "all the time" in the preview's language, or use a number that IS in <stats>). Output only the preview.`,
       },
     );
     response = await ask();

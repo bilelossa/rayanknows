@@ -69,6 +69,65 @@ describe("parseWhatsAppExport", () => {
     );
     expect(chat.participants).toEqual({ "Anna Schmidt": "Anna Schmidt", P1: "P1", "Anna Weber": "Anna Weber" });
   });
+
+  // iOS placeholders per locale: [line, media, deleted, text left]
+  const IOS_MARKERS: [string, boolean, boolean, string][] = [
+    [`${LRM}imagem ocultada`, true, false, ""],
+    [`${LRM}áudio ocultado`, true, false, ""],
+    [`${LRM}figurinha omitida`, true, false, ""],
+    [`${LRM}Esta mensagem foi apagada.`, false, true, ""],
+    [`olha o Pipoca ${LRM}imagem ocultada`, true, false, "olha o Pipoca"],
+    [`${LRM}imagen omitida`, true, false, ""],
+    [`${LRM}Se eliminó este mensaje.`, false, true, ""],
+    [`${LRM}immagine omessa`, true, false, ""],
+    [`${LRM}GIF omessa`, true, false, ""],
+    [`${LRM}Bild weggelassen`, true, false, ""],
+    [`${LRM}plan.pdf • ${LRM}2 Seiten ${LRM}Dokument weggelassen`, true, false, ""],
+    [`${LRM}Du hast diese Nachricht gelöscht.`, false, true, ""],
+    [`ok ${LRM}<Se editó este mensaje.>`, false, false, "ok"],
+    [`ok ${LRM}<Mensagem editada>`, false, false, "ok"],
+    [`ok ${LRM}<Questo messaggio è stato modificato>`, false, false, "ok"],
+    [`ok ${LRM}<Diese Nachricht wurde bearbeitet.>`, false, false, "ok"],
+  ];
+  it.each(IOS_MARKERS)("detects the localized iOS marker %s", (line, media, deleted, text) => {
+    const chat = parseWhatsAppExport(`[15/03/2025, 21:45:03] Bruna: oi\n[15/03/2025, 21:46:03] Bruna: ${line}`);
+    expect(chat.messages).toHaveLength(2);
+    expect(chat.messages[1]).toMatchObject({ media, deleted, text });
+  });
+
+  it("parses localized Android exports (pt-BR, es, it, de) and drops their system lines", () => {
+    const chat = parseWhatsAppExport(
+      [
+        "15/03/2025 21:45 - As mensagens e ligações são protegidas com a criptografia de ponta a ponta. Toque para saber mais.",
+        "15/03/2025 21:45 - Bruna criou o grupo \"Família 💛\"",
+        "15/03/2025 21:46 - Bruna: <Mídia oculta>",
+        "15/03/2025 21:47 - Mãe: Mensagem apagada",
+        "16/03/2025 10:00 - +55 11 98765-4321 saiu",
+        "16/03/2025 10:01 - Pai: BOM DIA <Mensagem editada>",
+        "16/03/2025 10:02 - Pai: IMG-20250316-WA0001.jpg (arquivo anexado)",
+        "16/03/2025 10:03 - Pai: null",
+      ].join("\n"),
+    );
+    expect(chat.messages.map((m) => [m.sender, m.media, m.deleted, m.text])).toEqual([
+      ["Bruna", true, false, ""],
+      ["Mãe", false, true, ""],
+      ["Pai", false, false, "BOM DIA"],
+      ["Pai", true, false, ""],
+      ["Pai", true, false, ""],
+    ]);
+    const de = parseWhatsAppExport("15.03.25, 21:45 - Lena: <Medien ausgeschlossen>\n15.03.25, 21:46 - Jonas: Diese Nachricht wurde gelöscht.");
+    expect([de.messages[0].media, de.messages[1].deleted]).toEqual([true, true]);
+    const it_ = parseWhatsAppExport("15/03/25, 21:45 - Giulia: <Media omessi>\n15/03/25, 21:46 - Marco: Hai eliminato questo messaggio");
+    expect([it_.messages[0].media, it_.messages[1].deleted]).toEqual([true, true]);
+  });
+
+  it("parses Latin American 12-hour exports with 'p. m.'", () => {
+    const chat = parseWhatsAppExport("15/3/25, 9:45 p. m. - Sofía: hola\n15/3/25, 9:46 a. m. - Mateo: <Multimedia omitido>");
+    expect(chat.dateOrder).toBe("DMY");
+    expect(new Date(chat.messages[0].ts).toISOString()).toBe("2025-03-15T09:46:00.000Z");
+    expect(new Date(chat.messages[1].ts).toISOString()).toBe("2025-03-15T21:45:00.000Z");
+    expect(chat.messages[0].media).toBe(true);
+  });
 });
 
 describe("stats and compaction", () => {
@@ -80,6 +139,22 @@ describe("stats and compaction", () => {
     }
   }
   const chat = parseWhatsAppExport(lines.join("\n"));
+
+  it("keeps each chat's own words in topWords, in every language", () => {
+    const words = (msgs: string[]) =>
+      computeStats(parseWhatsAppExport(msgs.map((m, i) => `15.03.25, 10:${String(i).padStart(2, "0")} - Lena: ${m}`).join("\n"))).topWords.map(([w]) => w);
+    const de = words(Array(25).fill("ich hab das nicht gesagt, Günther ist schon wieder gelb hahaha"));
+    expect(de).toEqual(expect.arrayContaining(["günther", "gelb"]));
+    expect(de).not.toEqual(expect.arrayContaining(["ich"]));
+    expect(de.some((w) => ["hab", "das", "nicht", "gesagt", "ist", "schon", "wieder", "hahaha"].includes(w))).toBe(false);
+    const multi = words([
+      ...Array(5).fill("vale tío que no llego en 5 jajajsjs"),
+      ...Array(5).fill("cmq sono già sul treno ahahahah"),
+      ...Array(5).fill("gente vc tá vindo pro churrasco? kkkkkk"),
+      ...Array(5).fill("i'm literally feeding Gerald rn lmaooo https://www.instagram.com/reel/abc"),
+    ]);
+    expect(multi.sort()).toEqual(["churrasco", "feeding", "gente", "gerald", "literally", "llego", "treno", "tío", "vindo"].sort());
+  });
 
   it("computes per-person stats", () => {
     const s = computeStats(chat);

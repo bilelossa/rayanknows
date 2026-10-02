@@ -65,5 +65,11 @@
     "effort": "low",
     "fast": false,
     "prompt": "v2"
+  },
+  "v2-lang": {
+    "model": "claude-opus-5-5",
+    "effort": "low",
+    "fast": false,
+    "prompt": "v2"
   }
 }

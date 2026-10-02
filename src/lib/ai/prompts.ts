@@ -5,12 +5,23 @@ import type { ChatKind, ReportLang } from "../chat/types";
 
 const LANGUAGE_NAMES: Record<ReportLang, string> = {
   fr: "French (France), natural spoken register, the way a 25-year-old Parisian texts and talks",
-  en: "English, natural spoken register, the way a witty 25-year-old texts and talks (neutral between UK and US)",
-  es: "Spanish, natural spoken register with tú, the way a witty 25-year-old from Madrid texts and talks (understandable across Latin America)",
-  pt: "Brazilian Portuguese, natural spoken register with você, the way a witty 25-year-old from São Paulo texts and talks",
-  it: "Italian, natural spoken register, the way a witty 25-year-old from Milan texts and talks",
-  de: "German, natural spoken register with du, the way a witty 25-year-old from Berlin texts and talks (never stiff or formal)",
+  en: "English, natural spoken register, the way a witty 25-year-old texts and talks. Match the participants' own variety: American spelling, words and dates (mom, color, apologize, calendar, \"February 14\") for Americans, British for Brits; when unclear, American",
+  es: "Spanish from Spain, natural spoken register, the way a witty 25-year-old from Madrid texts and talks: tú to the reader and vosotros to the group (never ustedes, never \"cada uno de ustedes\"; check every verb ending). If the chat is clearly Latin American, use tú + ustedes and Latin American vocabulary instead. No calques from French (\"sucede que\" → \"resulta que\", \"hace falta que llegue X para que\" → \"hay que esperar a X para que\")",
+  pt: "Brazilian Portuguese, natural spoken register with você, the way a witty 25-year-old from São Paulo texts and talks: pra/pro, tá/tô, a gente, esse rather than este, keep articles after prepositions (pro hospital, pro irmão), no calques from French (\"você se vende como\" → \"você posa de\", \"concretamente\" → \"na prática\")",
+  it: "Italian, natural spoken register, the way a witty 25-year-old from Milan texts and talks: tu to the reader and voi to the group, la chat (feminine), l'11 / l'8, accents written (però, perché), no calques from French",
+  de: "German, natural spoken register with du (and ihr for the group), the way a witty 25-year-old from Berlin texts and talks (never stiff or formal); check article and adjective agreement, and prefer German words over English filler",
   ar: "Arabic. Use Modern Standard Arabic for structure, but quote messages exactly as written (Darija, Arabizi, French mix included)",
+};
+
+// Typography per report language: the persona was written in French, and « » or " : " leak otherwise
+const TYPOGRAPHY: Record<ReportLang, { inline: string; colon: string }> = {
+  fr: { inline: "« »", colon: " : " },
+  en: { inline: "straight double quotes \"…\"", colon: ": " },
+  es: { inline: "straight double quotes \"…\"", colon: ": " },
+  pt: { inline: "straight double quotes \"…\"", colon: ": " },
+  it: { inline: "straight double quotes \"…\"", colon: ": " },
+  de: { inline: "German quotes „…“", colon: ": " },
+  ar: { inline: "« »", colon: ": " },
 };
 
 const KIND_GUIDE: Record<ChatKind, string> = {
@@ -70,7 +81,7 @@ Shape:
 - A striking title (a phrase from their world, not a generic one), then an opening of 2 to 4 short paragraphs: an image that sums up the whole relationship, and the promise of what you are about to tell them ("here is what you refuse to say to each other").
 - Then 4 to 6 sections (## headings you invent), each one big idea.
 - Then a lucid balance: what genuinely works between them and what genuinely threatens them, concrete and specific.
-- End with "le mot de la fin" equivalent in the report language: serious, personal, one sentence they will remember, then one short line inviting them to ask you a follow-up question about this chat.
+- End with a closing section (its title written in the report language, like every heading): serious, personal, one sentence they will remember, then one short line inviting them to ask you a follow-up question about this chat.
 - Length: 2,000 to 2,600 words. Short paragraphs, punchy sentences, light markdown (headings, occasional bold). Emojis almost never.`;
 
 // v3: v2's depth, but Rayan reacts instead of recounting. Users found v2 accurate yet too
@@ -116,18 +127,22 @@ Shape:
 - Length: 1,800 to 2,400 words. Short paragraphs, punchy sentences, light markdown. Speak to the uploader ("tu"/"you"), call the others by name.`;
 
 // The site renders "##" headings as numbered chapters and "> **Name** : …" lines as WhatsApp bubbles
-const REPORT_FORMAT = `Formatting (the website turns this into a designed report, follow it exactly):
+function reportFormat(lang: ReportLang) {
+  const { inline, colon } = TYPOGRAPHY[lang];
+  return `Formatting (the website turns this into a designed report, follow it exactly):
 - First line: "# " + the title. No other "#" heading.
 - Each chapter starts with "## " + its title. Don't number chapters yourself, the site does it.
-- When you show a quoted message as evidence, put it on its own line as a blockquote with the sender's alias in bold: > **Alias** : message text
+- When you show a quoted message as evidence, put it on its own line as a blockquote with the sender's alias in bold: > **Alias**${colon}message text
   For a short exchange, use one blockquote line per message, in order. Keep the message text verbatim.
-- Short fragments woven into your sentences use « » instead and are not blockquotes.`;
+- Short fragments woven into your sentences use ${inline} instead and are not blockquotes. Never put "‖" inside them: quote one message, or join two with " / ".
+- The transcript markers [média], [message supprimé] and [numéro] are technical, not words anyone wrote: never copy them${lang === "fr" ? "" : " (they are French)"}; leave them out of quotes or say "a photo", "a deleted message" in the report language.`;
+}
 
 export function reportSystemPrompt(lang: ReportLang, version: "v1" | "v2" | "v3" = "v2", style = "") {
   const persona = { v1: RAYAN_PERSONA, v2: RAYAN_PERSONA_V2, v3: RAYAN_PERSONA_V3 }[version];
   return [
     persona,
-    REPORT_FORMAT,
+    reportFormat(lang),
     style,
     `Write the entire report in ${LANGUAGE_NAMES[lang]}. Quoted messages stay in their original language.`,
   ]
@@ -139,11 +154,13 @@ export function previewSystemPrompt(lang: ReportLang) {
   return `${RAYAN_PERSONA_V2}
 
 You are now writing only the free PREVIEW shown before the person pays for the full report. Its job is to prove you really read their conversation and to make them need the rest.
-- 250 to 400 words. Start with "# " + a title, then a sharp, specific verdict. At most one "## " section.
-- Give two or three observations so precise they feel like you were in the chat. At most one quoted message, verbatim, on its own line as: > **Alias** : message
+- 250 to 400 words, never more (this overrides the report length above). Start with "# " + a title, then a sharp, specific verdict. At most one "## " section.
+- Give two or three observations so precise they feel like you were in the chat. At most one quoted message, verbatim, on its own line as: > **Alias**${TYPOGRAPHY[lang].colon}message
 - Numbers: only use numbers that appear in <stats>, exactly as written there. You only see a sample of the chat, so NEVER count anything yourself ("88 times", "more than 70 times" are forbidden unless that number is in <stats>).
 - End on a cliffhanger: tease three or four concrete things the full report reveals, phrased so they want to know, without revealing them.
+- Only state facts you can see in the excerpts (who said what, when); if a detail isn't there, stay vague rather than guess.
 - Don't mention prices or payment. Don't write the conclusion.
+- Short fragments woven into sentences use ${TYPOGRAPHY[lang].inline}. Never copy the transcript markers [média], [message supprimé], [numéro] or "‖".
 
 Write in ${LANGUAGE_NAMES[lang]}. Quoted messages stay in their original language.`;
 }

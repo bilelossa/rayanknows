@@ -72,7 +72,7 @@ async function loadCases(): Promise<Case[]> {
     if (wanted && !wanted.includes(id)) continue;
     const caseDir = path.join(dir, id);
     // Any .zip or .txt in the folder is the export (keeps WhatsApp's own file name)
-    const exportName = (await readdir(caseDir)).find((f) => /\.(zip|txt)$/i.test(f));
+    const exportName = (await readdir(caseDir)).find((f) => /\.(zip|txt)$/i.test(f) && f !== "script.txt"); // script.txt: gen-lang-chats source
     const file = exportName ? path.join(caseDir, exportName) : null;
     if (!file) {
       console.warn(`⚠️  ${id}: aucun export .zip ou .txt, ignoré`);
@@ -178,7 +178,8 @@ async function run() {
 
 // ---------- quote check (programmatic hallucination detector) ----------
 
-const QUOTE = /[«“"]\s*([^«»“”"\n]{12,300}?)\s*[»”"]|^>\s*(?:\*\*[^*]+\*\*\s*[:—-]\s*)?(.{12,300})$/gm;
+// Inline quotes match from 1 char so a short "ok" doesn't shift the pairing of straight quotes
+const QUOTE = /[«“"„]\s*([^«»“”"„\n]{1,300}?)\s*[»”"“]|^>\s*(?:\*\*[^*]+\*\*\s*[:—-]\s*)?(.{12,300})$/gm;
 
 function checkQuotes(report: string, chatText: string) {
   let total = 0;
