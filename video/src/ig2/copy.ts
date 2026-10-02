@@ -1,0 +1,101 @@
+// "WhatsApp + now Instagram" ad (25 s): a couple's argument that starts on WhatsApp and carries on
+// in Instagram DMs the next day. Everything here is demo content.
+
+export const MIX_COPY = {
+  fr: {
+    other: "Léa",
+    waDay: "Mardi",
+    wa: [
+      { me: false, text: "ah donc tu dis que c'est ma faute ?" },
+      { me: true, text: "j'ai jamais dit ça" },
+      { me: false, text: "tu le dis sans le dire" },
+      { me: true, text: "on arrive jamais à se comprendre" },
+    ],
+    handle: "lea.mrt",
+    active: "Actif il y a 3 min",
+    igDay: "Mercredi",
+    ig: [
+      { me: false, text: "ta story d'hier c'était pour moi ?" },
+      { me: true, text: "c'est compliqué avec toi" },
+    ],
+    seen: "Vu",
+    waLine: ["Rayan lit", "vos conversations", "WhatsApp."],
+    badge: "NOUVEAU",
+    igLine: ["Et maintenant,", "tes DM", "Instagram."],
+    steps: [
+      { title: "Exporte ta conv", sub: "WhatsApp ou Instagram" },
+      { title: "Dépose le fichier", sub: "Il reste sur ton téléphone" },
+      { title: "Rayan lit tout", sub: "Chaque message, un par un" },
+    ],
+    exportRows: [
+      { app: "wa", label: "Exporter la discussion" },
+      { app: "ig", label: "Télécharger tes infos" },
+    ],
+    files: { wa: "Léa.txt", ig: "instagram.zip" },
+    read: "messages lus",
+    kicker: "RAYAN · RAPPORT",
+    title: "« Ah donc c'est ma faute ? »",
+    stats: [
+      { value: 64, suffix: " %", label: "des messages viennent de toi" },
+      { value: 41, label: "« pardon » de ta part" },
+      { value: 9, suffix: " j", label: "plus long silence" },
+    ],
+    chapter: "CHAPITRE",
+    chapters: ["Le dialogue de sourds", "Ce qui tient encore"],
+    quote: "on arrive jamais à se comprendre",
+    highlight: "Vous ne vous disputez pas pour gagner. Vous vous disputez pour être entendus.",
+    verdict: "Vous vous aimez. Vous ne parlez juste pas la même langue.",
+    endLine: ["WhatsApp ou Instagram.", "Rayan sait."],
+    newLine: "Nouveau : tes DM Instagram",
+    cta: "Aperçu gratuit →",
+  },
+  en: {
+    other: "Emma",
+    waDay: "Tuesday",
+    wa: [
+      { me: false, text: "oh so it's my fault now?" },
+      { me: true, text: "i never said that" },
+      { me: false, text: "you say it without saying it" },
+      { me: true, text: "we never understand each other" },
+    ],
+    handle: "emma.rsl",
+    active: "Active 3m ago",
+    igDay: "Wednesday",
+    ig: [
+      { me: false, text: "was your story last night about me?" },
+      { me: true, text: "it's complicated with you" },
+    ],
+    seen: "Seen",
+    waLine: ["Rayan reads", "your WhatsApp", "chats."],
+    badge: "NEW",
+    igLine: ["And now,", "your Insta", "DMs."],
+    steps: [
+      { title: "Export your chat", sub: "WhatsApp or Instagram" },
+      { title: "Drop the file", sub: "It stays on your phone" },
+      { title: "Rayan reads it all", sub: "Every single message" },
+    ],
+    exportRows: [
+      { app: "wa", label: "Export chat" },
+      { app: "ig", label: "Download your info" },
+    ],
+    files: { wa: "Emma.txt", ig: "instagram.zip" },
+    read: "messages read",
+    kicker: "RAYAN · REPORT",
+    title: "\"Oh so it's my fault?\"",
+    stats: [
+      { value: 64, suffix: "%", label: "of the messages are yours" },
+      { value: 41, label: "\"sorry\"s from you" },
+      { value: 9, suffix: " days", label: "longest silence" },
+    ],
+    chapter: "CHAPTER",
+    chapters: ["Talking past each other", "What still holds"],
+    quote: "we never understand each other",
+    highlight: "You don't fight to win. You fight to be heard.",
+    verdict: "You love each other. You just don't speak the same language.",
+    endLine: ["WhatsApp or Instagram.", "Rayan knows."],
+    newLine: "New: your Instagram DMs",
+    cta: "Free preview →",
+  },
+};
+
+export type MixCopy = (typeof MIX_COPY)["fr"];

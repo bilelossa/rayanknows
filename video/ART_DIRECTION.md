@@ -49,3 +49,13 @@ Tout le code est dans ce dossier (`video/`), monté avec Remotion. Rendu : `npm 
 - Les 3 étapes en cartes (interrupteurs Messages / JSON, zip qui tombe, liste avec « Didi ? »), Rayan qui rit.
 - Rapport aux stats propres à Instagram (vocaux, réponses en story, reels), surlignage rose.
 - Fin : WhatsApp + Instagram sous le logo, « .com » en dégradé Instagram.
+
+## Version 25 s « WhatsApp + nouveauté Instagram » (oct. 2026, préférée par le fondateur)
+`brand/rayan-pub-whatsapp-instagram-{fr,en}.mp4`, compositions `AdMixFR` / `AdMixEN` (`src/ig2/`), musique `VARIANT=ig2`.
+- Retours du fondateur : la fausse conversation doit sonner vraie (dispute de couple ou d'amis, pas du flirt creux), et
+  WhatsApp doit rester visible : Instagram est présenté comme une nouveauté, pas comme le seul usage.
+- Accroche : la dispute commence sur WhatsApp, glissé d'app, et continue le lendemain en DM Instagram (étiquette d'app sur chaque écran).
+- Drop 1 en deux temps : fond orange + bulles WhatsApp, puis à 6 s (impact dédié dans la musique) un balayage circulaire
+  dégradé Instagram depuis le téléphone de Rayan, pastille NOUVEAU, logo Instagram qui sort de l'écran.
+- Fin de 5 s : logos WhatsApp + Instagram, pastille « Nouveau : tes DM Instagram », CTA qui pulse sur les deux derniers « ding ».
+- Repère final à 20 s (`src/ig2/timing.ts`), à ne pas confondre avec FINAL = 18 s des pubs de 20 s.

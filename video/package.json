@@ -7,7 +7,9 @@
     "render:fr": "remotion render src/index.ts AdFR out/rayan-ad-fr.mp4 --codec=h264 --crf=16",
     "render:en": "remotion render src/index.ts AdEN out/rayan-ad-en.mp4 --codec=h264 --crf=16",
     "render:ig-fr": "remotion render src/index.ts AdIGFR out/rayan-ad-instagram-fr.mp4 --codec=h264 --crf=16",
-    "render:ig-en": "remotion render src/index.ts AdIGEN out/rayan-ad-instagram-en.mp4 --codec=h264 --crf=16"
+    "render:ig-en": "remotion render src/index.ts AdIGEN out/rayan-ad-instagram-en.mp4 --codec=h264 --crf=16",
+    "render:mix-fr": "remotion render src/index.ts AdMixFR out/rayan-ad-whatsapp-instagram-fr.mp4 --codec=h264 --crf=16",
+    "render:mix-en": "remotion render src/index.ts AdMixEN out/rayan-ad-whatsapp-instagram-en.mp4 --codec=h264 --crf=16"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.532",

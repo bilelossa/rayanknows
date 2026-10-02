@@ -24,9 +24,11 @@ VARIANT = os.environ.get("VARIANT", "")
 SR = 44100
 BPM = 120
 BEAT = 60 / BPM
-DUR = 20.0
+# ig2: the 25 s Instagram + WhatsApp ad (drop 2 lasts until 20 s, then a lighter outro under the end card)
+LONG = VARIANT == "ig2"
+DUR = 25.0 if LONG else 20.0
 N = int(SR * DUR)
-rng = np.random.default_rng(11 if os.environ.get("VARIANT") == "ig" else 7)
+rng = np.random.default_rng(11 if os.environ.get("VARIANT", "").startswith("ig") else 7)
 
 L = np.zeros(N)
 R = np.zeros(N)
@@ -176,7 +178,7 @@ CHORDS = [  # Am F C G, one bar (2 s) each
     (55, [55, 59, 62, 67]),
 ]
 HOOK = [76, 74, 72, 74, 76, 79, 76, 72]  # eighth notes, catchy rise
-if VARIANT == "ig":
+if VARIANT in ("ig", "ig2"):
     CHORDS, HOOK = CHORDS_IG, HOOK_IG
 
 
@@ -216,7 +218,8 @@ place(kick(), 3.5, 0.7)
 place(kick(), 3.75, 0.8)
 
 # Grooves 4-12 s and 12-18 s
-for start, end, top in ((4.0, 12.0, False), (12.0, 18.0, True)):
+END2 = 20.0 if LONG else 18.0
+for start, end, top in ((4.0, 12.0, False), (12.0, END2, True)):
     bars = int((end - start) / (4 * BEAT))
     for bar in range(bars):
         t0 = start + bar * 4 * BEAT
@@ -242,12 +245,26 @@ for at in (4.0, 12.0):
 place(whoosh(0.5, up=True), 7.5, 0.8)
 place(whoosh(0.5, up=False), 9.5, 0.7)
 place(whoosh(0.4, up=True), 15.6, 0.8)
-place(riser(1.0), 17.0, 0.5)
-place(impact(), 18.0, 1.0)
+place(riser(1.0), END2 - 1.0, 0.5)
+place(impact(), END2, 1.0)
+if LONG:
+    # 6 s: the "NEW" moment gets its own hit
+    place(impact() * 0.7, 6.0, 0.8)
+    place(whoosh(0.45, up=True), 5.55, 0.8)
+    # 20-24.5 s: lighter groove under the end card, last ding at 24 s
+    for b in range(9):
+        at = END2 + b * BEAT
+        kick_times.append(at)
+        place(kick(), at, 0.55)
+        place(hat(), at + BEAT / 2, 0.25, pan=0.3)
+    root, chord = CHORDS[0]
+    place(pad(chord, 4.5) * np.linspace(1, 0.2, int(4.5 * SR)), END2, 0.35)
+    place(ding(1760), 23.0, 0.7)
+    place(ding(2093), 24.0, 0.6)
 root, chord = CHORDS[0]
-place(pad(chord, 2.0) * np.linspace(1, 0, int(2.0 * SR)), 18.0, 0.5)
-place(pluck(81, 0.6, 7000), 18.0, 0.5)
-place(ding(1760), 18.5, 0.6)
+place(pad(chord, 2.0) * np.linspace(1, 0, int(2.0 * SR)), END2, 0.5)
+place(pluck(81, 0.6, 7000), END2, 0.5)
+place(ding(1760), END2 + 0.5, 0.6)
 
 # Sidechain: duck everything (but the kick itself is mixed in) after each kick
 duck = np.ones(N)
@@ -275,7 +292,7 @@ fade = np.ones(N)
 fade[-int(0.6 * SR) :] = np.linspace(1, 0, int(0.6 * SR))
 master *= fade * 0.95
 
-out = Path(__file__).resolve().parent.parent / "public" / ("music-ig.wav" if VARIANT == "ig" else "music.wav")
+out = Path(__file__).resolve().parent.parent / "public" / (f"music-{VARIANT}.wav" if VARIANT else "music.wav")
 out.parent.mkdir(parents=True, exist_ok=True)
 pcm = (master.T * 32767).astype("<i2")
 with wave.open(str(out), "wb") as w:
@@ -284,5 +301,5 @@ with wave.open(str(out), "wb") as w:
     w.setframerate(SR)
     w.writeframes(pcm.tobytes())
 events["beats"] = [round(b * BEAT, 3) for b in range(int(DUR / BEAT))]
-(out.parent / ("music-ig-events.json" if VARIANT == "ig" else "music-events.json")).write_text(json.dumps(events))
+(out.parent / (f"music-{VARIANT}-events.json" if VARIANT else "music-events.json")).write_text(json.dumps(events))
 print("wrote", out)
