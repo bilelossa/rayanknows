@@ -15,6 +15,8 @@ export const MODELS = {
   writer: process.env.RAYAN_WRITER_MODEL ?? "claude-opus-5-5",
   reader: process.env.RAYAN_READER_MODEL ?? "claude-haiku-4-5",
   preview: process.env.RAYAN_PREVIEW_MODEL ?? "claude-haiku-4-5",
+  /** Haiku's previews are good in French but clumsy elsewhere (grammar, English words): the judge scored Sonnet 9/8/8 vs 6/5/5 */
+  previewOther: process.env.RAYAN_PREVIEW_MODEL_OTHER ?? "claude-sonnet-5-5",
 };
 
 // In real tokens (see estimateTokens). Before the recalibration these were ~30 % larger than
@@ -89,7 +91,8 @@ export async function generatePreview(input: ReportInput): Promise<{ text: strin
       ].join("\n\n"),
     },
   ];
-  const ask = () => client().messages.create({ model: MODELS.preview, max_tokens: 2_000, system: previewSystemPrompt(input.lang), messages });
+  const model = input.lang === "fr" ? MODELS.preview : MODELS.previewOther;
+  const ask = () => client().messages.create({ model, max_tokens: 2_000, system: previewSystemPrompt(input.lang), messages });
 
   // The preview model only sees a sample, so it tends to invent counts ("88 fois"):
   // any number not in the stats gets one rewrite.
