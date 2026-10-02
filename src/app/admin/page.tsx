@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { adminLogin, adminLogout, isAdmin } from "@/lib/admin";
 import { payments } from "@/lib/payments";
-import { listChatsSince, listFollowUpsSince } from "@/lib/store";
+import { listChatsSince, listFollowUpsSince, listAllReviews, setReviewApproved } from "@/lib/store";
 import { Dashboard, type DashboardData } from "./dashboard";
 
 // The founder's dashboard: sales, AI costs, and anything that went wrong.
@@ -17,6 +17,12 @@ async function login(formData: FormData) {
   "use server";
   const ok = await adminLogin(String(formData.get("password") ?? ""));
   redirect(ok ? "/admin" : "/admin?e=1");
+}
+
+async function setApproved(id: string, approved: boolean) {
+  "use server";
+  if (!(await isAdmin())) return;
+  await setReviewApproved(id, approved);
 }
 
 async function logout() {
@@ -92,6 +98,16 @@ async function load(): Promise<DashboardData> {
     })),
     followUps: followUps.filter((f) => f.status !== "awaiting_payment").map((f) => ({ t: Date.parse(f.createdAt), status: f.status })),
     problems: problems.sort((a, b) => b.t - a.t),
+    reviews: (await listAllReviews().catch(() => [])).map((r) => ({
+      id: r.id,
+      t: Date.parse(r.createdAt),
+      rating: r.rating,
+      text: r.text,
+      name: r.name,
+      country: r.country,
+      consent: r.consent,
+      approved: r.approved,
+    })),
   };
 }
 
@@ -117,5 +133,5 @@ export default async function AdminPage(props: PageProps<"/admin">) {
       </main>
     );
   }
-  return <Dashboard data={await load()} logout={logout} />;
+  return <Dashboard data={await load()} logout={logout} setApproved={setApproved} />;
 }

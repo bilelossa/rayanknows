@@ -58,3 +58,21 @@ revoke all on public.chats, public.follow_ups from anon, authenticated;
 -- Anti-abuse: hashed IP of each upload (the raw IP is never stored)
 alter table public.chats add column if not exists ip_hash text;
 create index if not exists chats_ip_hash_idx on public.chats (ip_hash, created_at desc);
+
+-- Customer reviews: written after a report, shown on the home page once approved in /admin
+create table if not exists public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  chat_id uuid unique references public.chats (id) on delete set null,
+  created_at timestamptz not null default now(),
+  rating int not null check (rating between 1 and 5),
+  text text not null,
+  name text not null,
+  kind text,
+  lang text,
+  country text,
+  consent boolean not null default false,
+  approved boolean not null default false
+);
+alter table public.reviews enable row level security;
+grant select, insert, update, delete on public.reviews to service_role;
+revoke all on public.reviews from anon, authenticated;

@@ -29,6 +29,8 @@ export type DashboardData = {
   }[];
   followUps: { t: number; status: string }[];
   problems: { what: string; names: string; t: number; email: string | null; id: string }[];
+  /** Customer reviews, newest first; approved + consent ones appear on the home page */
+  reviews: { id: string; t: number; rating: number; text: string; name: string; country: string | null; consent: boolean; approved: boolean }[];
 };
 
 /** Claude bills in dollars, Stripe pays in euros */
@@ -182,7 +184,15 @@ function metrics(d: DashboardData, from: number, to: number) {
 
 // ---------- page ----------
 
-export function Dashboard({ data, logout }: { data: DashboardData; logout: () => Promise<void> }) {
+export function Dashboard({
+  data,
+  logout,
+  setApproved,
+}: {
+  data: DashboardData;
+  logout: () => Promise<void>;
+  setApproved: (id: string, approved: boolean) => Promise<void>;
+}) {
   const router = useRouter();
   const [period, setPeriod] = useState<PeriodId>(7);
 
@@ -282,6 +292,9 @@ export function Dashboard({ data, logout }: { data: DashboardData; logout: () =>
           </Card>
           <Card className="lg:col-span-2" delay={12} title="Activité">
             <Feed data={data} />
+          </Card>
+          <Card className="lg:col-span-5" delay={13} title="Avis clients" right={<span className="text-xs" style={{ color: C.muted }}>3 avis publiés minimum pour afficher la section sur l&apos;accueil</span>}>
+            <Reviews reviews={data.reviews} now={data.now} setApproved={setApproved} />
           </Card>
         </div>
 
@@ -865,6 +878,63 @@ function Feed({ data }: { data: DashboardData }) {
       ))}
       {!events.length && <li style={{ color: C.muted }}>Rien pour l&apos;instant.</li>}
     </ul>
+  );
+}
+
+function Reviews({
+  reviews,
+  now,
+  setApproved,
+}: {
+  reviews: DashboardData["reviews"];
+  now: number;
+  setApproved: (id: string, approved: boolean) => Promise<void>;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!reviews.length) return <p style={{ color: C.muted }}>Pas encore d&apos;avis. Ils arrivent sous chaque rapport terminé.</p>;
+  const published = reviews.filter((r) => r.approved && r.consent).length;
+  return (
+    <div>
+      <p className="mb-3 text-sm" style={{ color: C.muted }}>
+        {published} publié{published > 1 ? "s" : ""} sur {reviews.length}
+      </p>
+      <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
+        {reviews.map((r) => (
+          <li key={r.id} className="rounded-2xl p-4" style={{ background: "#18181b", opacity: busy === r.id ? 0.5 : 1 }}>
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <span>
+                <span className="font-medium">{r.name}</span> <span style={{ color: C.amber }}>{"★".repeat(r.rating)}</span>
+              </span>
+              <span className="text-xs" style={{ color: C.muted }}>
+                {r.country ?? "—"} · {ago(now - r.t)}
+              </span>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed">{r.text}</p>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <span className="text-xs" style={{ color: r.consent ? C.muted : C.red }}>
+                {r.consent ? "OK pour publication" : "Ne veut pas être publié"}
+              </span>
+              {r.consent && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setBusy(r.id);
+                    await setApproved(r.id, !r.approved);
+                    router.refresh();
+                    setBusy(null);
+                  }}
+                  className="rounded-full px-3 py-1.5 text-xs font-medium"
+                  style={r.approved ? { background: "#14251a", color: C.green } : { background: C.text, color: C.bg }}
+                >
+                  {r.approved ? "✓ Publié · retirer" : "Publier"}
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

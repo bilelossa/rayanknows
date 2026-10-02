@@ -293,3 +293,98 @@ export async function listFollowUpsSince(since: Date): Promise<{ id: string; cha
     .returns<Pick<FollowUpRow, "id" | "chat_id" | "created_at" | "status">[]>();
   return (data ?? []).map((r) => ({ id: r.id, chatId: r.chat_id, createdAt: r.created_at, status: r.status }));
 }
+
+// ---------- reviews ----------
+
+export type Review = {
+  id: string;
+  chatId: string | null;
+  createdAt: string;
+  rating: number;
+  text: string;
+  name: string;
+  kind: ChatKind | null;
+  lang: string | null;
+  country: string | null;
+  consent: boolean;
+  approved: boolean;
+};
+
+type ReviewRow = {
+  id: string;
+  chat_id: string | null;
+  created_at: string;
+  rating: number;
+  text: string;
+  name: string;
+  kind: ChatKind | null;
+  lang: string | null;
+  country: string | null;
+  consent: boolean;
+  approved: boolean;
+};
+
+const fromReview = (r: ReviewRow): Review => ({
+  id: r.id,
+  chatId: r.chat_id,
+  createdAt: r.created_at,
+  rating: r.rating,
+  text: r.text,
+  name: r.name,
+  kind: r.kind,
+  lang: r.lang,
+  country: r.country,
+  consent: r.consent,
+  approved: r.approved,
+});
+
+/** One review per conversation: writing again replaces it (and it goes back to moderation) */
+export async function saveReview(review: Omit<Review, "id" | "createdAt" | "approved"> & { chatId: string }) {
+  const { error } = await db()
+    .from("reviews")
+    .upsert(
+      {
+        chat_id: review.chatId,
+        rating: review.rating,
+        text: review.text,
+        name: review.name,
+        kind: review.kind,
+        lang: review.lang,
+        country: review.country,
+        consent: review.consent,
+        approved: false,
+      },
+      { onConflict: "chat_id" },
+    );
+  if (error) throw error;
+}
+
+export async function getReviewForChat(chatId: string): Promise<Review | null> {
+  if (!UUID.test(chatId)) return null;
+  const { data } = await db().from("reviews").select().eq("chat_id", chatId).maybeSingle<ReviewRow>();
+  return data ? fromReview(data) : null;
+}
+
+/** Published on the home page: approved by the founder and agreed to by the customer */
+export async function listPublicReviews(limit = 30): Promise<Review[]> {
+  const { data } = await db()
+    .from("reviews")
+    .select()
+    .eq("approved", true)
+    .eq("consent", true)
+    .order("created_at", { ascending: false })
+    .limit(limit)
+    .returns<ReviewRow[]>();
+  return (data ?? []).map(fromReview);
+}
+
+export async function listAllReviews(limit = 200): Promise<Review[]> {
+  const { data } = await db().from("reviews").select().order("created_at", { ascending: false }).limit(limit).returns<ReviewRow[]>();
+  return (data ?? []).map(fromReview);
+}
+
+export async function setReviewApproved(id: string, approved: boolean) {
+  if (!UUID.test(id)) return;
+  const { error } = await db().from("reviews").update({ approved }).eq("id", id);
+  if (error) throw error;
+}
