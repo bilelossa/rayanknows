@@ -71,5 +71,11 @@
     "effort": "low",
     "fast": false,
     "prompt": "v2"
+  },
+  "v2-final": {
+    "model": "claude-opus-5-5",
+    "effort": "low",
+    "fast": false,
+    "prompt": "v2"
   }
 }

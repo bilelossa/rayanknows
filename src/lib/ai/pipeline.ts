@@ -76,7 +76,13 @@ export type ReportInput = {
 let anthropic: Anthropic | null = null;
 const client = () => (anthropic ??= new Anthropic());
 
-const ctx = (input: ReportInput) => contextBlock({ ...input, participants: input.chat.participants, source: input.chat.source });
+const ctx = (input: ReportInput) =>
+  contextBlock({
+    ...input,
+    participants: input.chat.participants,
+    source: input.chat.source,
+    rayanInChat: Object.keys(input.chat.participants).some((a) => /^rayan\b/i.test(a)) || input.chat.messages.some((m) => /\brayan\b/i.test(m.text)),
+  });
 
 export async function generatePreview(input: ReportInput): Promise<{ text: string; usage: Usage }> {
   const sample = sampleDays(toDayBlocks(input.chat.messages), BUDGET.previewSample);
@@ -87,7 +93,7 @@ export async function generatePreview(input: ReportInput): Promise<{ text: strin
         ctx(input),
         statsBlock(input.stats),
         `<excerpts note="A sample of days from the conversation, not the whole chat.">\n${joinDays(sample)}\n</excerpts>`,
-        `Write the preview now.`,
+        input.uploaderAlias ? `Write the preview now, to ${input.uploaderAlias} ("tu"/"you" is ${input.uploaderAlias}, nobody else).` : `Write the preview now.`,
       ].join("\n\n"),
     },
   ];

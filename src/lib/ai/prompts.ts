@@ -135,6 +135,8 @@ function reportFormat(lang: ReportLang) {
 - When you show a quoted message as evidence, put it on its own line as a blockquote with the sender's alias in bold: > **Alias**${colon}message text
   For a short exchange, use one blockquote line per message, in order. Keep the message text verbatim.
 - Short fragments woven into your sentences use ${inline} instead and are not blockquotes. Never put "‖" inside them: quote one message, or join two with " / ".
+- ${inline} are only for words copied character for character from one message, with its spelling, typos and missing accents ("passer a la caisse", not "passer à la caisse"). Paraphrases, summaries, replies you imagine someone would give, and your own phrases go without quote marks (say "en gros" / "basically" in the report language). This matters most in serious passages: there, quote exactly or don't quote.
+- "‖" never appears in the report: when a transcript line holds several messages, quote one, or give each its own bubble line.
 - The transcript markers [média], [message supprimé] and [numéro] are technical, not words anyone wrote: never copy them${lang === "fr" ? "" : " (they are French)"}; leave them out of quotes or say "a photo", "a deleted message" in the report language.`;
 }
 
@@ -156,9 +158,10 @@ export function previewSystemPrompt(lang: ReportLang) {
 You are now writing only the free PREVIEW shown before the person pays for the full report. Its job is to prove you really read their conversation and to make them need the rest.
 - 250 to 400 words, never more (this overrides the report length above). Start with "# " + a title, then a sharp, specific verdict. At most one "## " section.
 - Give two or three observations so precise they feel like you were in the chat. At most one quoted message, verbatim, on its own line as: > **Alias**${TYPOGRAPHY[lang].colon}message
-- Numbers: only use numbers that appear in <stats>, exactly as written there. You only see a sample of the chat, so NEVER count anything yourself ("88 times", "more than 70 times" are forbidden unless that number is in <stats>).
+- Numbers: only use numbers that appear in <stats>, exactly as written there, and say exactly what they count (topEmojis are emoji counts, laughs are laughing messages, per person: never swap people or fields). You only see a sample of the chat, so NEVER count anything yourself ("88 times", "more than 70 times" are forbidden unless that number is in <stats>).
 - End on a cliffhanger: tease three or four concrete things the full report reveals, phrased so they want to know, without revealing them.
 - Only state facts you can see in the excerpts (who said what, when); if a detail isn't there, stay vague rather than guess.
+- ${TYPOGRAPHY[lang].inline} only around words copied exactly from one message; no "‖" anywhere, never "a few days later" unless the dates show it.
 - Don't mention prices or payment. Don't write the conclusion.
 - Short fragments woven into sentences use ${TYPOGRAPHY[lang].inline}. Never copy the transcript markers [média], [message supprimé], [numéro] or "‖".
 
@@ -183,28 +186,44 @@ Who initiates, who chases, who deflects, power balance, tenderness, tension, any
 
 Write notes in English except quotes. Precision over volume. Never invent anything.`;
 
+// Instagram exports differ from WhatsApp: no captions on shared posts, calls only as English system
+// lines, reactions not in the transcript, and a lot of the volume is reels and memes sent back and forth.
+const INSTAGRAM_CONTEXT = `These are Instagram direct messages, not WhatsApp: call them DMs, messages or the conversation, never WhatsApp. How the Instagram export shows things:
+- "[média]" is anything that isn't text: a photo, a video, a voice note, a sticker or GIF, or very often a reel, post or story shared from someone's feed (memes, videos). You can't see which: never claim it was a voice note, a selfie or a photo unless the words around it say so ("écoute mon vocal", "t'as vu le reel"). Long runs of [média] between the two of them are usually reels and memes swapped back and forth, a way of talking in itself. The "media" count in the stats includes these shares, so if you use it, call it "photos, vidéos, reels" (in the report language), not "photos".
+- Lines like "Audio call ended", "Video chat ended", "Missed call" or "Vous avez envoyé une pièce jointe." are Instagram's automatic lines, not words anyone typed: never quote them. A call line means the two of them were on a call (or one tried to call); several in a row in a short time mean repeated calls or attempts, which can matter (insistence, a long night on the phone). Calls are otherwise invisible: don't conclude they "never call".
+- Likes and emoji reactions to messages are not in the transcript: never say someone doesn't react or doesn't like messages.
+- Times were converted to the uploader's local time.`;
+
 export function contextBlock(opts: {
   kind: ChatKind;
   uploaderAlias: string | null;
   userNote: string | null;
   participants: Record<string, string>;
   source?: "whatsapp" | "instagram";
+  /** Someone in the chat is also called Rayan */
+  rayanInChat?: boolean;
 }) {
   const names = Object.entries(opts.participants)
     .map(([alias, name]) => (alias === name ? alias : `${alias} (${name})`))
     .join(", ");
+  const instagram = opts.source === "instagram";
   return [
     `<context>`,
-    `Kind of conversation: ${opts.kind}.`,
-    opts.source === "instagram" ? `These are Instagram direct messages, not WhatsApp: call them DMs or the conversation, never WhatsApp.` : "",
+    `Kind of conversation (picked by the uploader): ${opts.kind}. If the messages clearly show something else (a romance or an ex rather than a friendship, say), read it as what it is and skip the parts of the guide below that don't fit.`,
+    instagram ? INSTAGRAM_CONTEXT : "",
     KIND_GUIDE[opts.kind],
     `Participants (alias used in the transcript, then display name): ${names}.`,
     opts.uploaderAlias
-      ? `The person who uploaded the chat and is reading the report is ${opts.uploaderAlias}.`
+      ? `The person who uploaded the chat and is reading the report is ${opts.uploaderAlias}: "you" (tu, du…) always means ${opts.uploaderAlias}; ${Object.keys(opts.participants).filter((a) => a !== opts.uploaderAlias).slice(0, 8).join(", ") || "the others"} ${Object.keys(opts.participants).length > 2 ? "are" : "is"} always in the third person, by name. Never mix them up.`
       : `You don't know which participant uploaded the chat; address the reader as one of the participants without guessing who.`,
     opts.userNote ? `What the uploader told you before you read it: "${opts.userNote}"` : "",
-    `Phone numbers were replaced with [numéro]. "[média]" means a photo, video, voice note or file was sent ("[média ×3]": three in a row).`,
-    `"‖" separates messages one person sent in a row, a few minutes apart: each part is its own WhatsApp message (its own bubble when you quote it). The time shown is the first one's.`,
+    opts.rayanInChat
+      ? `Someone in this conversation is also called Rayan: that is another person, not you. Whenever you mention them, make it obvious (e.g. "ton pote Rayan", "l'autre Rayan") so the reader never thinks you mean yourself.`
+      : "",
+    instagram
+      ? `Phone numbers were replaced with [numéro]. "[média]" means something other than text was sent ("[média ×3]": three in a row), see above.`
+      : `Phone numbers were replaced with [numéro]. "[média]" means a photo, video, voice note or file was sent ("[média ×3]": three in a row).`,
+    `"‖" separates messages one person sent in a row, a few minutes apart: each part is its own ${instagram ? "" : "WhatsApp "}message (its own bubble when you quote it). The time shown is the first one's.`,
     `</context>`,
   ]
     .filter(Boolean)
