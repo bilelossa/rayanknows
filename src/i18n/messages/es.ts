@@ -3,16 +3,16 @@ import type { Messages } from "./fr";
 export const es: Messages = {
   meta: {
     title: "Rayan Knows — Rayan ha leído tu chat",
-    description: "Envía tu chat exportado de WhatsApp. Rayan lee cada mensaje y te dice lo que piensa de verdad.",
+    description: "Envía tu chat de WhatsApp o tus DM de Instagram. Rayan lee cada mensaje y te dice lo que piensa de verdad.",
     start: "Rayan Knows — Tu informe",
     account: "Rayan Knows — Tus chats",
     shareTitle: "Lo que Rayan piensa de nosotros",
-    shareDescription: "Rayan ha leído nuestro chat de WhatsApp. Esto es lo que opina.",
+    shareDescription: "Rayan ha leído nuestro chat. Esto es lo que opina.",
   },
   og: {
-    alt: "Rayan ha leído tu chat de WhatsApp. Lo sabe todo.",
+    alt: "Rayan ha leído tu chat. Lo sabe todo.",
     lines: ["Rayan ha leído", "tu chat.", "Lo sabe."],
-    sub: "Envía tu chat de WhatsApp. Te lo cuenta todo.",
+    sub: "WhatsApp o Instagram: envía tu chat y te lo cuenta todo.",
     shareKicker: "RAYAN · INFORME",
     shareLine: "Rayan ha leído nuestro chat.",
     shareSub: "¿Y qué diría del tuyo?",
@@ -31,7 +31,7 @@ export const es: Messages = {
     generic: "Error inesperado.",
     connection: "Se ha perdido la conexión. Vuelve a intentarlo.",
     noTxtInZip: "No hay ningún archivo .txt en este zip. Exporta el chat «Sin archivos».",
-    notWhatsApp: "Este archivo no parece un chat exportado de WhatsApp (o la conversación es demasiado corta).",
+    notWhatsApp: "Este archivo no parece una exportación de WhatsApp ni de Instagram.",
     unreadable: "No se puede leer el archivo.",
     htmlExport: "Esta exportación de Instagram está en HTML. Vuelve a hacerla eligiendo el formato JSON.",
     noConversation: "No hemos encontrado ningún chat en esta exportación.",
@@ -50,10 +50,11 @@ export const es: Messages = {
   home: {
     openAccount: "Abrir tu cuenta →",
     title: ["Rayan ha leído tu chat.", "Lo sabe."],
-    lead: "Envía tu chat exportado de WhatsApp. Rayan lee cada mensaje y te dice lo que piensa de verdad: divertido, certero y a veces demasiado real.",
+    lead: "Envía tu chat de WhatsApp o tus DM de Instagram. Rayan lee cada mensaje y te dice lo que piensa de verdad: divertido, certero y a veces demasiado real.",
+    newBadge: "Novedad: ahora también tus DM de Instagram",
     cta: "Probar ahora →",
     reassurance: "Vista previa gratis · lectura privada · nadie más recibe nada",
-    kinds: ["💔 Mi ex", "🌀 Lo que tenemos", "💌 Mi pareja", "🤝 Mi mejor amiga", "🐐 El grupo de amigos", "🏠 El grupo de la familia", "👀 Mi crush", "👫 Mis hermanos"],
+    kinds: ["💔 Mi ex", "🌀 Lo que tenemos", "💌 Mi pareja", "🤝 Mi mejor amiga", "🐐 El grupo de amigos", "🏠 El grupo de la familia", "👀 Mi crush", "👫 Mis hermanos", "📸 Mis DM de Insta"],
   },
   landing: {
     compatible: "Compatible con",
@@ -62,6 +63,8 @@ export const es: Messages = {
     steps: ["Paso 1 — Elige tu chat", "Paso 2 — Rayan lo lee", "Paso 3 — Recibe tu informe"],
     fileName: "Pablo.txt",
     fileKind: "Chat de WhatsApp",
+    instaFileName: "instagram.zip",
+    instaFileKind: "Exportación de Instagram",
     readCount: (n: string) => `${n} mensajes leídos`,
     thinking: "Rayan está pensando",
     me: "Tú",
@@ -93,12 +96,16 @@ export const es: Messages = {
   },
   faq: [
     {
-      q: "¿Cómo exporto mi chat de WhatsApp?",
-      a: "Abre la conversación, toca el nombre de arriba (iPhone) o ⋮ y luego **Más** (Android), elige **Exportar chat** y luego **Sin archivos**. Guarda el archivo y elígelo en Rayan. Tardas 20 segundos.",
+      q: "¿Cómo exporto mi chat?",
+      a: "**WhatsApp**: abre la conversación, toca el nombre de arriba (iPhone) o ⋮ y luego **Más** (Android), elige **Exportar chat** y luego **Sin archivos**. 20 segundos. **Instagram**: Centro de cuentas → Tu información y permisos → **Descargar tu información**, marca solo **Mensajes**, formato **JSON**. Instagram te avisa cuando está listo, a menudo en menos de 30 minutos.",
+    },
+    {
+      q: "¿Funciona con Instagram?",
+      a: "¡Sí, es nuevo! Sube la exportación de tus mensajes de Instagram, elige el chat en la lista y Rayan lee tus DM como cualquier otra conversación. El archivo se lee en tu dispositivo: solo nos llega el chat que eliges.",
     },
     {
       q: "¿La otra persona se entera?",
-      a: "No. WhatsApp no avisa a nadie cuando exportas un chat, y Rayan no le envía nada a nadie. El informe solo lo ves tú, a menos que decidas compartirlo.",
+      a: "No. Ni WhatsApp ni Instagram avisan a nadie cuando exportas tus mensajes, y Rayan no le envía nada a nadie. El informe solo lo ves tú, a menos que decidas compartirlo.",
     },
     {
       q: "¿Qué hacéis con mi conversación?",

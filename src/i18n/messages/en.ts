@@ -3,16 +3,16 @@ import type { Messages } from "./fr";
 export const en: Messages = {
   meta: {
     title: "Rayan Knows — Rayan read your chat",
-    description: "Send your WhatsApp export. Rayan reads every message and tells you what he really thinks.",
+    description: "Send your WhatsApp chat or your Instagram DMs. Rayan reads every message and tells you what he really thinks.",
     start: "Rayan Knows — Your report",
     account: "Rayan Knows — Your chats",
     shareTitle: "What Rayan thinks of us",
-    shareDescription: "Rayan read our WhatsApp chat. Here's what he thinks.",
+    shareDescription: "Rayan read our chat. Here's what he thinks.",
   },
   og: {
-    alt: "Rayan read your WhatsApp chat. He knows.",
+    alt: "Rayan read your chat. He knows.",
     lines: ["Rayan read", "your chat.", "He knows."],
-    sub: "Send your WhatsApp export. He'll tell you everything.",
+    sub: "WhatsApp or Instagram: send your chat, he'll tell you everything.",
     shareKicker: "RAYAN · REPORT",
     shareLine: "Rayan read our chat.",
     shareSub: "What would he say about yours?",
@@ -31,7 +31,7 @@ export const en: Messages = {
     generic: "Something went wrong.",
     connection: "Connection lost. Try again.",
     noTxtInZip: "No .txt file in this zip. Export the chat “Without media”.",
-    notWhatsApp: "This doesn't look like a WhatsApp export (or the chat is too short).",
+    notWhatsApp: "This doesn't look like a WhatsApp or Instagram export.",
     unreadable: "Can't read this file.",
     htmlExport: "This Instagram export is in HTML. Export it again and choose the JSON format.",
     noConversation: "No chats found in this export.",
@@ -50,10 +50,11 @@ export const en: Messages = {
   home: {
     openAccount: "Open your account →",
     title: ["Rayan read your chat.", "He knows."],
-    lead: "Send your WhatsApp export. Rayan reads every message and tells you what he really thinks of you two: funny, spot-on, and sometimes way too real.",
+    lead: "Send your WhatsApp chat or your Instagram DMs. Rayan reads every message and tells you what he really thinks of you two: funny, spot-on, and sometimes way too real.",
+    newBadge: "New: your Instagram DMs too",
     cta: "Try it now →",
     reassurance: "Free preview · read privately · nothing is sent to anyone else",
-    kinds: ["💔 My ex", "🌀 Situationship", "💌 My partner", "🤝 My best friend", "🐐 The group chat", "🏠 Family group", "👀 My crush", "👫 Siblings"],
+    kinds: ["💔 My ex", "🌀 Situationship", "💌 My partner", "🤝 My best friend", "🐐 The group chat", "🏠 Family group", "👀 My crush", "👫 Siblings", "📸 My Insta DMs"],
   },
   landing: {
     compatible: "Works with",
@@ -62,6 +63,8 @@ export const en: Messages = {
     steps: ["Step 1 — Pick your chat", "Step 2 — Rayan reads it", "Step 3 — Get your report"],
     fileName: "Jake.txt",
     fileKind: "WhatsApp export",
+    instaFileName: "instagram.zip",
+    instaFileKind: "Instagram export",
     readCount: (n: string) => `${n} messages read`,
     thinking: "Rayan is thinking",
     me: "You",
@@ -93,12 +96,16 @@ export const en: Messages = {
   },
   faq: [
     {
-      q: "How do I export my WhatsApp chat?",
-      a: "Open the chat, tap the name at the top (iPhone) or ⋮ then **More** (Android), choose **Export chat** then **Without media**. Save the file, then pick it on Rayan. Takes 20 seconds.",
+      q: "How do I export my chat?",
+      a: "**WhatsApp**: open the chat, tap the name at the top (iPhone) or ⋮ then **More** (Android), choose **Export chat** then **Without media**. Takes 20 seconds. **Instagram**: Accounts Center → Your information and permissions → **Download your information**, tick only **Messages**, format **JSON**. Instagram lets you know when it's ready, often within 30 minutes.",
+    },
+    {
+      q: "Does it work with Instagram?",
+      a: "Yep, that's new! Drop in your Instagram messages export, pick the chat from the list, and Rayan reads your DMs like any other chat. The file is read on your device: only the chat you choose gets sent to us.",
     },
     {
       q: "Does the other person get notified?",
-      a: "No. WhatsApp doesn't notify anyone when you export a chat, and Rayan doesn't send anything to anyone. Only you can see the report, unless you choose to share it.",
+      a: "No. Neither WhatsApp nor Instagram notifies anyone when you export your messages, and Rayan doesn't send anything to anyone. Only you can see the report, unless you choose to share it.",
     },
     {
       q: "What do you do with my chat?",

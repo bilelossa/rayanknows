@@ -4,16 +4,16 @@
 export const fr = {
   meta: {
     title: "Rayan Knows — Rayan a lu votre conversation",
-    description: "Envoie ton export WhatsApp. Rayan lit chaque message et te dit ce qu'il en pense vraiment.",
+    description: "Envoie ta conversation WhatsApp ou tes DM Instagram. Rayan lit chaque message et te dit ce qu'il en pense vraiment.",
     start: "Rayan Knows — Ton rapport",
     account: "Rayan Knows — Vos conversations",
     shareTitle: "Ce que Rayan pense de nous",
-    shareDescription: "Rayan a lu notre conversation WhatsApp. Voilà ce qu'il en pense.",
+    shareDescription: "Rayan a lu notre conversation. Voilà ce qu'il en pense.",
   },
   og: {
-    alt: "Rayan a lu votre conversation WhatsApp. Il sait.",
+    alt: "Rayan a lu votre conversation. Il sait.",
     lines: ["Rayan a lu", "votre conv.", "Il sait."],
-    sub: "Envoie ton export WhatsApp. Il te dit tout.",
+    sub: "WhatsApp ou Instagram : envoie ta conv, il te dit tout.",
     shareKicker: "RAYAN · RAPPORT",
     shareLine: "Rayan a lu notre conversation.",
     shareSub: "Et toi, qu'est-ce qu'il dirait de la tienne ?",
@@ -32,7 +32,7 @@ export const fr = {
     generic: "Erreur inattendue.",
     connection: "Connexion perdue. Réessaie.",
     noTxtInZip: "Aucun fichier .txt dans ce zip. Exporte la discussion « sans médias ».",
-    notWhatsApp: "Ce fichier ne ressemble pas à un export WhatsApp (ou la conversation est trop courte).",
+    notWhatsApp: "Ce fichier ne ressemble pas à un export WhatsApp ou Instagram.",
     unreadable: "Fichier illisible.",
     htmlExport: "Cet export Instagram est au format HTML. Refais-le en choisissant le format JSON.",
     noConversation: "Aucune conversation trouvée dans cet export.",
@@ -51,10 +51,11 @@ export const fr = {
   home: {
     openAccount: "Ouvrir ton compte →",
     title: ["Rayan a lu votre conv.", "Il sait."],
-    lead: "Envoie ton export WhatsApp. Rayan lit chaque message et te dit ce qu'il pense vraiment de vous : drôle, juste, et parfois beaucoup trop vrai.",
+    lead: "Envoie ta conversation WhatsApp ou tes DM Instagram. Rayan lit chaque message et te dit ce qu'il pense vraiment de vous : drôle, juste, et parfois beaucoup trop vrai.",
+    newBadge: "Nouveau : tes DM Instagram aussi",
     cta: "Essayer maintenant →",
     reassurance: "Aperçu gratuit · lu en privé · rien n'est envoyé aux autres",
-    kinds: ["💔 Mon ex", "🌀 Situationship", "💌 Mon couple", "🤝 Meilleure amie", "🐐 Groupe des potes", "🏠 Groupe famille", "👀 Mon crush", "👫 Frères et sœurs"],
+    kinds: ["💔 Mon ex", "🌀 Situationship", "💌 Mon couple", "🤝 Meilleure amie", "🐐 Groupe des potes", "🏠 Groupe famille", "👀 Mon crush", "👫 Frères et sœurs", "📸 Mes DM Insta"],
   },
   landing: {
     compatible: "Compatible avec",
@@ -63,6 +64,8 @@ export const fr = {
     steps: ["Étape 1 — Choisis ta conversation", "Étape 2 — Rayan la lit", "Étape 3 — Reçois ton rapport"],
     fileName: "Yanis.txt",
     fileKind: "Export WhatsApp",
+    instaFileName: "instagram.zip",
+    instaFileKind: "Export Instagram",
     readCount: (n: string) => `${n} messages lus`,
     thinking: "Rayan réfléchit",
     me: "Toi",
@@ -94,12 +97,16 @@ export const fr = {
   },
   faq: [
     {
-      q: "Comment j'exporte ma conversation WhatsApp ?",
-      a: "Ouvre la conversation, touche le nom en haut (iPhone) ou ⋮ puis **Plus** (Android), choisis **Exporter la discussion** puis **Sans les médias**. Enregistre le fichier, puis choisis-le sur Rayan. Ça prend 20 secondes.",
+      q: "Comment j'exporte ma conversation ?",
+      a: "**WhatsApp** : ouvre la conversation, touche le nom en haut (iPhone) ou ⋮ puis **Plus** (Android), choisis **Exporter la discussion** puis **Sans les médias**. 20 secondes. **Instagram** : Espace Comptes → Tes informations et autorisations → **Télécharger tes informations**, coche seulement **Messages**, format **JSON**. Instagram te prévient quand c'est prêt, souvent en moins de 30 minutes.",
+    },
+    {
+      q: "Ça marche avec Instagram ?",
+      a: "Oui, c'est nouveau ! Dépose l'export de tes messages Instagram, choisis la conversation dans la liste, et Rayan lit tes DM comme n'importe quelle conversation. Le fichier est lu sur ton appareil : seule la conversation que tu choisis nous est envoyée.",
     },
     {
       q: "Est-ce que l'autre personne est prévenue ?",
-      a: "Non. WhatsApp ne prévient personne quand tu exportes une discussion, et Rayan n'envoie rien à personne. Le rapport n'est visible que par toi, sauf si tu choisis de le partager.",
+      a: "Non. Ni WhatsApp ni Instagram ne préviennent personne quand tu exportes tes messages, et Rayan n'envoie rien à personne. Le rapport n'est visible que par toi, sauf si tu choisis de le partager.",
     },
     {
       q: "Qu'est-ce que vous faites de ma conversation ?",

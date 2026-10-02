@@ -111,7 +111,10 @@ function Idle() {
   return (
     <div className="flex h-full flex-col items-center justify-end pb-10">
       <p className="text-sm text-muted">{t.landing.compatible}</p>
-      <WhatsAppIcon className="mt-2 h-8 w-8" />
+      <div className="mt-2 flex gap-2">
+        <WhatsAppIcon className="h-8 w-8" />
+        <InstagramIcon className="h-8 w-8" />
+      </div>
     </div>
   );
 }
@@ -142,13 +145,22 @@ function Upload() {
         </svg>
       </div>
 
-      <div className="demo-file absolute left-1/2 top-1/2 flex w-[220px] items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.35)]">
-        <WhatsAppIcon className="h-10 w-10 shrink-0" />
-        <div className="min-w-0">
-          <p className="truncate text-[15px] font-semibold">{t.landing.fileName}</p>
-          <p className="text-xs text-muted">{t.landing.fileKind}</p>
+      {[
+        { icon: <WhatsAppIcon className="h-10 w-10 shrink-0" />, name: t.landing.fileName, kind: t.landing.fileKind, cls: "demo-file", x: "-62%", r: -4 },
+        { icon: <InstagramIcon className="h-10 w-10 shrink-0" />, name: t.landing.instaFileName, kind: t.landing.instaFileKind, cls: "demo-file demo-file-2", x: "-38%", r: 4 },
+      ].map((f) => (
+        <div
+          key={f.name}
+          className={`${f.cls} absolute left-1/2 top-1/2 flex w-[220px] items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.35)]`}
+          style={{ ["--x" as string]: f.x, ["--r" as string]: `${f.r}deg` } as React.CSSProperties}
+        >
+          {f.icon}
+          <div className="min-w-0">
+            <p className="truncate text-[15px] font-semibold">{f.name}</p>
+            <p className="text-xs text-muted">{f.kind}</p>
+          </div>
         </div>
-      </div>
+      ))}
 
       <div className="demo-counter absolute inset-0 flex flex-col items-center justify-center">
         <span className="demo-spin h-9 w-9 rounded-full border-[3px] border-[#4f8ff7]/25 border-t-[#4f8ff7]" />
@@ -300,19 +312,51 @@ export function WhatsAppIcon({ className }: { className?: string }) {
   );
 }
 
+/** Instagram's glyph on its gradient, drawn here so no external asset is needed */
+export function InstagramIcon({ className }: { className?: string }) {
+  const id = "ig-grad";
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-label="Instagram" role="img">
+      <defs>
+        <radialGradient id={id} cx="0.3" cy="1.07" r="1.3">
+          <stop offset="0" stopColor="#fdf497" />
+          <stop offset="0.08" stopColor="#fdf497" />
+          <stop offset="0.45" stopColor="#fd5949" />
+          <stop offset="0.6" stopColor="#d6249f" />
+          <stop offset="0.9" stopColor="#285AEB" />
+        </radialGradient>
+      </defs>
+      <rect width="48" height="48" rx="12" fill={`url(#${id})`} />
+      <rect x="11" y="11" width="26" height="26" rx="8" fill="none" stroke="#fff" strokeWidth="3" />
+      <circle cx="24" cy="24" r="6.2" fill="none" stroke="#fff" strokeWidth="3" />
+      <circle cx="31.6" cy="16.4" r="1.9" fill="#fff" />
+    </svg>
+  );
+}
+
 const DEMO_CSS = `
 @keyframes demo-progress { from { width: 0 } to { width: 100% } }
 .demo-fade { animation: demo-fade .5s ease both }
 @keyframes demo-fade { from { opacity: 0 } to { opacity: 1 } }
 
 .demo-file { animation: demo-drop 3.8s cubic-bezier(.2,.9,.3,1.15) both }
+.demo-file-2 { animation-name: demo-drop-2 }
+/* WhatsApp lands first, Instagram right after on top of it, then both are swallowed */
 @keyframes demo-drop {
-  0%   { transform: translate(-50%, -230%) rotate(-8deg) scale(.92); opacity: 0 }
-  12%  { opacity: 1 }
-  30%  { transform: translate(-50%, -50%) rotate(0) scale(1); opacity: 1 }
-  38%  { transform: translate(-50%, -50%) scale(.97) }
-  44%  { transform: translate(-50%, -40%) scale(.6); opacity: 0 }
-  100% { transform: translate(-50%, -40%) scale(.6); opacity: 0 }
+  0%   { transform: translate(var(--x), -260%) rotate(-10deg) scale(.92); opacity: 0 }
+  8%   { opacity: 1 }
+  24%  { transform: translate(var(--x), -95%) rotate(var(--r)) scale(1); opacity: 1 }
+  38%  { transform: translate(var(--x), -95%) rotate(var(--r)) scale(.97) }
+  46%  { transform: translate(-50%, -40%) scale(.5); opacity: 0 }
+  100% { transform: translate(-50%, -40%) scale(.5); opacity: 0 }
+}
+@keyframes demo-drop-2 {
+  0%, 10% { transform: translate(var(--x), -260%) rotate(12deg) scale(.92); opacity: 0 }
+  16%  { opacity: 1 }
+  32%  { transform: translate(var(--x), -5%) rotate(var(--r)) scale(1); opacity: 1 }
+  38%  { transform: translate(var(--x), -5%) rotate(var(--r)) scale(.97) }
+  46%  { transform: translate(-50%, -40%) scale(.5); opacity: 0 }
+  100% { transform: translate(-50%, -40%) scale(.5); opacity: 0 }
 }
 .demo-zone { animation: demo-zone 3.8s ease both }
 @keyframes demo-zone {

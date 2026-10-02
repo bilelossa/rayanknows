@@ -6,6 +6,7 @@ import { LanguageSwitcher } from "../components/language-switcher";
 import { RayanAvatar } from "../components/rayan";
 import { Demo } from "./landing/demo";
 import { Faq } from "./landing/faq";
+import { InstagramIcon } from "./landing/demo";
 import { HeroArt, Marquee } from "./landing/hero-art";
 import { Testimonials } from "./landing/testimonials";
 
@@ -38,7 +39,17 @@ export default async function Home(props: PageProps<"/[lang]">) {
       <main className="mx-auto w-full max-w-xl px-5 pb-16">
         <section className="pt-12 text-center">
           <HeroArt />
-          <h1 className="home-rise mt-8 text-balance font-serif text-[2.55rem] leading-[1.04] sm:text-[3.6rem]" style={{ animationDelay: "120ms" }}>
+          <Link
+            href={path("/start")}
+            className="home-rise new-badge mx-auto mt-7 inline-flex items-center gap-2 rounded-full p-[2px] text-sm font-semibold"
+            style={{ animationDelay: "60ms" }}
+          >
+            <span className="flex items-center gap-2 rounded-full bg-white px-4 py-1.5">
+              <InstagramIcon className="h-5 w-5" />
+              {t.home.newBadge}
+            </span>
+          </Link>
+          <h1 className="home-rise mt-5 text-balance font-serif text-[2.55rem] leading-[1.04] sm:text-[3.6rem]" style={{ animationDelay: "120ms" }}>
             {t.home.title[0]}
             <br />
             {t.home.title[1]}
@@ -103,6 +114,8 @@ export default async function Home(props: PageProps<"/[lang]">) {
 
       <style>{`
         .home-rise { animation: home-rise .8s cubic-bezier(.2,.8,.2,1) both }
+        .new-badge { background: linear-gradient(90deg, #f9a03f, #e1306c, #833ab4, #f9a03f); background-size: 300% 100%; animation: home-rise .8s cubic-bezier(.2,.8,.2,1) both, badge-shine 6s linear infinite }
+        @keyframes badge-shine { to { background-position: 300% 0 } }
         @keyframes home-rise { from { opacity: 0; transform: translateY(16px) } }
         @media (prefers-reduced-motion: reduce) { .home-rise { animation: none } }
       `}</style>

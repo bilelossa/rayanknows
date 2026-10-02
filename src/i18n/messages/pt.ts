@@ -3,16 +3,16 @@ import type { Messages } from "./fr";
 export const pt: Messages = {
   meta: {
     title: "Rayan Knows — O Rayan leu a conversa de vocês",
-    description: "Manda sua conversa exportada do WhatsApp. O Rayan lê cada mensagem e te fala o que ele pensa de verdade.",
+    description: "Manda sua conversa do WhatsApp ou suas DMs do Instagram. O Rayan lê cada mensagem e te fala o que ele pensa de verdade.",
     start: "Rayan Knows — Seu relatório",
     account: "Rayan Knows — Suas conversas",
     shareTitle: "O que o Rayan acha da gente",
-    shareDescription: "O Rayan leu a nossa conversa do WhatsApp. Olha só o que ele achou.",
+    shareDescription: "O Rayan leu a nossa conversa. Olha só o que ele achou.",
   },
   og: {
-    alt: "O Rayan leu a conversa de vocês no WhatsApp. Ele sabe.",
+    alt: "O Rayan leu a conversa de vocês. Ele sabe.",
     lines: ["O Rayan leu", "a conversa.", "Ele sabe."],
-    sub: "Manda sua conversa do WhatsApp. Ele te conta tudo.",
+    sub: "WhatsApp ou Instagram: manda sua conversa e ele te conta tudo.",
     shareKicker: "RAYAN · RELATÓRIO",
     shareLine: "O Rayan leu a nossa conversa.",
     shareSub: "E da sua, o que será que ele diria?",
@@ -31,7 +31,7 @@ export const pt: Messages = {
     generic: "Erro inesperado.",
     connection: "A conexão caiu. Tenta de novo.",
     noTxtInZip: "Não tem nenhum arquivo .txt nesse zip. Exporte a conversa “sem mídia”.",
-    notWhatsApp: "Esse arquivo não parece uma conversa exportada do WhatsApp (ou a conversa é curta demais).",
+    notWhatsApp: "Esse arquivo não parece uma conversa exportada do WhatsApp ou do Instagram.",
     unreadable: "Não deu para ler o arquivo.",
     htmlExport: "Essa exportação do Instagram está em HTML. Faça de novo escolhendo o formato JSON.",
     noConversation: "Nenhuma conversa encontrada nessa exportação.",
@@ -50,10 +50,11 @@ export const pt: Messages = {
   home: {
     openAccount: "Abrir sua conta →",
     title: ["O Rayan leu a conversa.", "Ele sabe."],
-    lead: "Manda sua conversa do WhatsApp. O Rayan lê cada mensagem e te fala o que ele pensa de vocês de verdade: engraçado, certeiro e, às vezes, verdadeiro até demais.",
+    lead: "Manda sua conversa do WhatsApp ou suas DMs do Instagram. O Rayan lê cada mensagem e te fala o que ele pensa de vocês de verdade: engraçado, certeiro e, às vezes, verdadeiro até demais.",
+    newBadge: "Novidade: suas DMs do Instagram também",
     cta: "Testar agora →",
     reassurance: "Prévia grátis · leitura privada · ninguém mais recebe nada",
-    kinds: ["💔 Meu ex", "🌀 Ficante / Rolo", "💌 Meu namoro", "🤝 Melhor amiga", "🐐 O grupo dos amigos", "🏠 Grupo da família", "👀 Meu crush", "👫 Irmãos"],
+    kinds: ["💔 Meu ex", "🌀 Ficante / Rolo", "💌 Meu namoro", "🤝 Melhor amiga", "🐐 O grupo dos amigos", "🏠 Grupo da família", "👀 Meu crush", "👫 Irmãos", "📸 Minhas DMs do Insta"],
   },
   landing: {
     compatible: "Funciona com",
@@ -62,6 +63,8 @@ export const pt: Messages = {
     steps: ["Passo 1 — Escolha sua conversa", "Passo 2 — O Rayan lê", "Passo 3 — Receba seu relatório"],
     fileName: "Lucas.txt",
     fileKind: "Conversa exportada do WhatsApp",
+    instaFileName: "instagram.zip",
+    instaFileKind: "Exportação do Instagram",
     readCount: (n: string) => `${n} mensagens lidas`,
     thinking: "O Rayan está pensando",
     me: "Você",
@@ -93,12 +96,16 @@ export const pt: Messages = {
   },
   faq: [
     {
-      q: "Como eu exporto minha conversa do WhatsApp?",
-      a: "Abra a conversa, toque no nome lá em cima (iPhone) ou em ⋮ e depois **Mais** (Android), escolha **Exportar conversa** e depois **sem mídia**. Salve o arquivo e escolha ele aqui no Rayan. Leva 20 segundos.",
+      q: "Como eu exporto minha conversa?",
+      a: "**WhatsApp**: abra a conversa, toque no nome lá em cima (iPhone) ou em ⋮ e depois **Mais** (Android), escolha **Exportar conversa** e depois **sem mídia**. Leva 20 segundos. **Instagram**: Central de Contas → Suas informações e permissões → **Baixar ou transferir informações**, marque só **Mensagens**, formato **JSON**. O Instagram avisa quando estiver pronto, geralmente em menos de 30 minutos.",
+    },
+    {
+      q: "Funciona com o Instagram?",
+      a: "Funciona, e é novidade! Solta aqui a exportação das suas mensagens do Instagram, escolhe a conversa na lista, e o Rayan lê suas DMs como qualquer outra conversa. O arquivo é lido no seu aparelho: só a conversa que você escolher é enviada pra gente.",
     },
     {
       q: "A outra pessoa fica sabendo?",
-      a: "Não. O WhatsApp não avisa ninguém quando você exporta uma conversa, e o Rayan não manda nada pra ninguém. Só você vê o relatório, a não ser que você decida compartilhar.",
+      a: "Não. Nem o WhatsApp nem o Instagram avisam ninguém quando você exporta suas mensagens, e o Rayan não manda nada pra ninguém. Só você vê o relatório, a não ser que você decida compartilhar.",
     },
     {
       q: "O que vocês fazem com a minha conversa?",

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { WhatsAppIcon } from "./demo";
+import { InstagramIcon, WhatsAppIcon } from "./demo";
 
 // Overlapping bubbles above the title: Rayan, WhatsApp, and the kinds of chats he reads
 const BUBBLES = [
@@ -7,6 +7,7 @@ const BUBBLES = [
   { emoji: "😂", bg: "#fff1c2" },
   { kind: "rayan" as const },
   { kind: "whatsapp" as const },
+  { kind: "instagram" as const },
   { emoji: "🏠", bg: "#e9e2ff" },
   { emoji: "👀", bg: "#dff3ff" },
 ];
@@ -20,7 +21,7 @@ export function HeroArt() {
           className="hero-bubble -ml-3 flex h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full border-[3px] border-white text-[26px] shadow-[0_8px_20px_-8px_rgba(0,0,0,0.35)] first:ml-0"
           style={{
             background: "bg" in b ? b.bg : "#fff",
-            zIndex: b.kind === "rayan" ? 10 : 5 - Math.abs(2 - i),
+            zIndex: b.kind === "rayan" ? 10 : 6 - Math.abs(2 - i),
             animationDelay: `${i * 70}ms, ${900 + i * 260}ms`,
             transform: b.kind === "rayan" ? "scale(1.18)" : undefined,
           }}
@@ -29,6 +30,8 @@ export function HeroArt() {
             <Image src="/rayan/avatar.webp" alt="Rayan" width={64} height={64} priority className="h-full w-full object-cover" />
           ) : b.kind === "whatsapp" ? (
             <WhatsAppIcon className="h-full w-full" />
+          ) : b.kind === "instagram" ? (
+            <InstagramIcon className="h-full w-full" />
           ) : (
             b.emoji
           )}
