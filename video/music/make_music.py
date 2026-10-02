@@ -14,14 +14,19 @@ import json
 import wave
 from pathlib import Path
 
+import os
+
 import numpy as np
+
+# VARIANT=ig: the Instagram ad (same structure and cues, new key, chords and hook)
+VARIANT = os.environ.get("VARIANT", "")
 
 SR = 44100
 BPM = 120
 BEAT = 60 / BPM
 DUR = 20.0
 N = int(SR * DUR)
-rng = np.random.default_rng(7)
+rng = np.random.default_rng(11 if os.environ.get("VARIANT") == "ig" else 7)
 
 L = np.zeros(N)
 R = np.zeros(N)
@@ -156,6 +161,14 @@ def reverb(x, sec=1.6, mix=0.25):
 
 # ---------- music ----------
 
+CHORDS_IG = [  # F#m D A E, one bar each: brighter, a tone up
+    (54, [54, 57, 61, 66]),
+    (50, [50, 54, 57, 62]),
+    (45, [49, 52, 57, 61]),
+    (52, [52, 56, 59, 64]),
+]
+HOOK_IG = [78, 81, 83, 81, 78, 76, 78, 85]  # bouncier, ends on a lift
+
 CHORDS = [  # Am F C G, one bar (2 s) each
     (57, [57, 60, 64, 69]),
     (53, [53, 57, 60, 65]),
@@ -163,6 +176,8 @@ CHORDS = [  # Am F C G, one bar (2 s) each
     (55, [55, 59, 62, 67]),
 ]
 HOOK = [76, 74, 72, 74, 76, 79, 76, 72]  # eighth notes, catchy rise
+if VARIANT == "ig":
+    CHORDS, HOOK = CHORDS_IG, HOOK_IG
 
 
 def pluck(midi, sec=0.22, bright=5000):
@@ -260,7 +275,7 @@ fade = np.ones(N)
 fade[-int(0.6 * SR) :] = np.linspace(1, 0, int(0.6 * SR))
 master *= fade * 0.95
 
-out = Path(__file__).resolve().parent.parent / "public" / "music.wav"
+out = Path(__file__).resolve().parent.parent / "public" / ("music-ig.wav" if VARIANT == "ig" else "music.wav")
 out.parent.mkdir(parents=True, exist_ok=True)
 pcm = (master.T * 32767).astype("<i2")
 with wave.open(str(out), "wb") as w:
@@ -269,5 +284,5 @@ with wave.open(str(out), "wb") as w:
     w.setframerate(SR)
     w.writeframes(pcm.tobytes())
 events["beats"] = [round(b * BEAT, 3) for b in range(int(DUR / BEAT))]
-(out.parent / "music-events.json").write_text(json.dumps(events))
+(out.parent / ("music-ig-events.json" if VARIANT == "ig" else "music-events.json")).write_text(json.dumps(events))
 print("wrote", out)

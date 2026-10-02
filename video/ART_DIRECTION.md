@@ -39,3 +39,13 @@ Tout le code est dans ce dossier (`video/`), monté avec Remotion. Rendu : `npm 
 - Détourage : `chromakey=0x0FB043:0.13:0.06,despill=type=green:mix=0.6:expand=0.1` → WebM VP9 avec transparence
   (`public/rayan/*.webm`). Clips existants : surprise (téléphone), laugh, point (pointe en haut à droite), wink.
 - Le placer pour qu'il interagisse : éléments qui sortent de son téléphone, doigt qui pointe le contenu, jamais devant un texte clé.
+
+## Déclinaison « Nouveauté Instagram » (oct. 2026)
+`brand/rayan-pub-instagram-{fr,en}.mp4`, compositions `AdIGFR` / `AdIGEN` (`src/ig/`), musique `VARIANT=ig python3 music/make_music.py`
+(fa# mineur, F#m–D–A–E, nouvelle mélodie, mêmes repères 4 / 12 / 18 s).
+- Accroche : vrai écran de DM Instagram (avatar avec anneau de story, bulles dégradé violet→bleu, « Vu »).
+- Drop 1 : fond dégradé Instagram, pastille « NOUVEAU », Rayan tourne son téléphone vers nous (`rayan/show.webm`)
+  et le logo Instagram + les DM sortent de son écran.
+- Les 3 étapes en cartes (interrupteurs Messages / JSON, zip qui tombe, liste avec « Didi ? »), Rayan qui rit.
+- Rapport aux stats propres à Instagram (vocaux, réponses en story, reels), surlignage rose.
+- Fin : WhatsApp + Instagram sous le logo, « .com » en dégradé Instagram.
