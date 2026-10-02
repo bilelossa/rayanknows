@@ -1,0 +1,41 @@
+# Rayan Knows — direction artistique des vidéos
+
+Référence validée par le fondateur : `brand/rayan-pub-fr.mp4` et `brand/rayan-pub-en.mp4` (pub 20 s, oct. 2026).
+Tout le code est dans ce dossier (`video/`), monté avec Remotion. Rendu : `npm run render:fr` / `npm run render:en`.
+
+## Format
+- Vertical 1080×1920, 30 i/s, 20 s (600 images). Une version par langue, mêmes timings (textes dans `src/copy.ts`).
+- Réseaux visés : Snapchat, TikTok, Reels, stories d'influenceurs.
+
+## Musique et rythme
+- Morceau original synthétisé en code (`music/make_music.py`), libre de droits : 120 BPM, la mineur, Am–F–C–G.
+- 1 temps = 15 images. Repères : drop 1 à 4 s (image 120), drop 2 à 12 s (360), coup final à 18 s (540).
+- Chaque entrée d'élément tombe sur un temps ; chaque drop = flash blanc (orange pour la fin) + secousse caméra.
+- Intro : un « ding » de notification par message ; montée (riser) de 2 à 4 s et de 10,5 à 12 s.
+
+## Structure (à réutiliser)
+1. Accroche 0–2 s : vrais messages WhatsApp qui pop un par temps.
+2. Question 2–4 s : typo cinétique mot par mot, mot fort en orange géant, fond qui passe au noir.
+3. Drop 1 : Rayan détouré sur fond orange qui pulse, bulles emoji en orbite, éléments qui sortent de son téléphone.
+4. Démonstration produit : composants du site reconstruits (fichier export, compteur, cartes de stats).
+5. Drop 2 : le rapport (feuille 3D, titre tapé, bulle citée, surlignage, défilement jusqu'au verdict), Rayan qui pointe.
+6. Fin : fond encre + halo orange, logo lettre par lettre, Rayan clin d'œil, bouton « Aperçu gratuit → ».
+
+## Charte
+- Couleurs : encre #111111, crème #faf7f2, orange #ff5a1f, bulles WhatsApp #ffffff / #d9fdd3, fond chat #efeae2,
+  cartes de stats violet #dccbff, pêche #ffd3b5, menthe #bff0de, beurre #fde8a8 (textes foncés assortis).
+- Typo : EB Garamond (titres, rapport, voix « éditoriale »), Inter 800–900 (chiffres, typo cinétique, UI).
+- Grain de pellicule léger + vignettage sur tout le film.
+- Ne jamais coller de capture d'écran brute : reconstruire chaque élément du site en composant pour l'animer.
+
+## Mouvement
+- Ressorts (springs) avec léger dépassement pour les entrées ; jamais d'animation linéaire.
+- Transitions : glissé rapide avec flou de mouvement, zoom à travers une page blanche, flash sur les drops.
+- Tout ce qui est « vivant » respire : pulsation sur la grosse caisse, flottement des bulles, grille de points qui défile.
+
+## Rayan animé
+- Généré avec Higgsfield : image de départ (gpt_image_2_5, fond vert #00B140, à partir de `public/rayan/avatar.webp` et
+  `accueil.webp`), puis animation kling3_0 mode std 5 s, 9:16, caméra fixe, sans son.
+- Détourage : `chromakey=0x0FB043:0.13:0.06,despill=type=green:mix=0.6:expand=0.1` → WebM VP9 avec transparence
+  (`public/rayan/*.webm`). Clips existants : surprise (téléphone), laugh, point (pointe en haut à droite), wink.
+- Le placer pour qu'il interagisse : éléments qui sortent de son téléphone, doigt qui pointe le contenu, jamais devant un texte clé.
