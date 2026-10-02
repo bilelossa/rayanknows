@@ -1,6 +1,8 @@
 import "server-only";
 import { Resend } from "resend";
+import { createHmac } from "node:crypto";
 import { messages } from "@/i18n";
+import { splitReport } from "./report-format";
 
 // Sent from the one real mailbox (support@, redirected to the founder): its Google account carries Rayan's photo in Gmail
 const FROM = process.env.RAYAN_EMAIL_FROM ?? "Rayan <support@rayanknows.com>";
@@ -42,7 +44,7 @@ export async function sendReportReady(opts: {
       <p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 18px">${escapeHtml(t.intro(opts.names))}</p>
       ${opts.pdf ? `<p style="font-size:16px;line-height:1.6;color:#111;margin:0 0 22px">${bold(t.pdfAttached)}</p>` : ""}
       <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${escapeHtml(cta)}</a>
-      <p style="font-size:13px;line-height:1.5;color:#888;margin:22px 0 0">${escapeHtml(t.linkNote)}<br><br>${escapeHtml(t.question)}</p>
+      <p style="font-size:13px;line-height:1.5;color:#888;margin:22px 0 0">${escapeHtml(t.linkNote)}<br><br>${escapeHtml(t.question)}<br><br>${escapeHtml(t.addContact)}</p>
     </div>
   </div></body></html>`;
   // Plain-text alternative: HTML-only emails score worse with spam filters
@@ -55,6 +57,8 @@ export async function sendReportReady(opts: {
     `${cta.replace(/ →$/, "")} : ${link}`,
     "",
     t.linkNote,
+    "",
+    t.addContact,
     "",
     "Rayan · rayanknows.com",
   ].join("\n");
@@ -102,9 +106,100 @@ export async function sendReviewRequest(opts: { to: string; chatId: string; acce
     subject: t.subject,
     html,
     text,
+    headers: unsubscribeHeaders(opts.to, opts.lang),
   });
   if (error) console.error("resend review request", error);
   return { id: data?.id ?? null, error: error ? `${error.name}: ${error.message}` : null };
+}
+
+// ---------- marketing emails: one-click unsubscribe (Gmail and Yahoo require it for bulk senders) ----------
+
+function unsubscribeToken(email: string) {
+  const secret = process.env.UNSUBSCRIBE_SECRET ?? process.env.SUPABASE_SECRET_KEY ?? "rayan";
+  return createHmac("sha256", secret).update(email.toLowerCase()).digest("hex").slice(0, 32);
+}
+
+export function checkUnsubscribeToken(email: string, token: string) {
+  return token.length === 32 && unsubscribeToken(email) === token;
+}
+
+export function unsubscribeUrl(email: string, lang: string) {
+  return `${siteUrl()}/api/unsubscribe?e=${encodeURIComponent(email.toLowerCase())}&t=${unsubscribeToken(email)}&l=${lang}`;
+}
+
+/** Headers that make Gmail/Yahoo show their own "Unsubscribe" button (and count in our favour) */
+export function unsubscribeHeaders(email: string, lang: string) {
+  return {
+    "List-Unsubscribe": `<${unsubscribeUrl(email, lang)}>, <mailto:${SUPPORT_EMAIL}?subject=stop>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  };
+}
+
+/** The opening of a preview, cut on a word, for the nudge email */
+function teaser(preview: string, max = 230) {
+  const { title, intro, chapters } = splitReport(preview);
+  const first =
+    (intro + "\n\n" + (chapters[0]?.text ?? ""))
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .find((p) => p && !p.startsWith(">") && !p.startsWith("#")) ?? "";
+  const plain = first.replace(/[*_`>]/g, "").replace(/\s+/g, " ").trim();
+  const cut = plain.length > max ? `${plain.slice(0, plain.lastIndexOf(" ", max))}…` : plain;
+  return { title, cut };
+}
+
+type NudgeInput = {
+  to: string;
+  chatId: string;
+  accessKey: string;
+  names: string;
+  lang: string;
+  preview: string;
+  totalMessages: number;
+};
+
+/** Saw the free preview but didn't buy: one email, a while later, that makes them want the rest */
+export async function sendPreviewNudge(opts: NudgeInput) {
+  if (!process.env.RESEND_API_KEY) return { id: null, error: "RESEND_API_KEY manquante" };
+  const { subject, html, text } = nudgeEmail(opts);
+  const { data, error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+    from: FROM,
+    to: opts.to,
+    replyTo: SUPPORT_EMAIL,
+    subject,
+    html,
+    text,
+    headers: unsubscribeHeaders(opts.to, opts.lang),
+  });
+  if (error) console.error("resend nudge", error);
+  return { id: data?.id ?? null, error: error ? `${error.name}: ${error.message}` : null };
+}
+
+export function nudgeEmail(opts: NudgeInput) {
+  const t = messages(opts.lang).nudgeEmail;
+  const intl = ({ fr: "fr-FR", en: "en-US", es: "es-ES", it: "it-IT", pt: "pt-BR", de: "de-DE" } as Record<string, string>)[opts.lang] ?? "en-US";
+  const count = opts.totalMessages.toLocaleString(intl);
+  const link = magicLink(opts.chatId, opts.accessKey);
+  const { title, cut } = teaser(opts.preview);
+  const unsub = unsubscribeUrl(opts.to, opts.lang);
+  const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
+  <div style="display:none;max-height:0;overflow:hidden">${escapeHtml(cut.slice(0, 120))}</div>
+  <div style="max-width:520px;margin:0 auto;padding:32px 20px">
+    <div style="background:#fff;border-radius:20px;padding:28px">
+      <img src="${siteUrl()}/rayan/avatar.webp" width="56" height="56" alt="Rayan" style="border-radius:50%">
+      <p style="font-size:12px;font-weight:700;letter-spacing:2px;color:#ff5a1f;margin:18px 0 6px">${escapeHtml(t.kicker)} · ${escapeHtml(opts.names)}</p>
+      <h1 style="font-family:Georgia,serif;font-weight:400;font-size:30px;line-height:1.15;margin:0 0 14px">${escapeHtml(title)}</h1>
+      <p style="font-size:16px;line-height:1.6;color:#333;margin:0 0 4px">${escapeHtml(cut)}</p>
+      <div style="height:28px;background:linear-gradient(#fff0,#fff);margin-top:-28px"></div>
+      <p style="font-size:16px;line-height:1.6;color:#444;margin:18px 0 12px">${escapeHtml(t.lead(count))}</p>
+      ${t.points.map((pt) => `<p style="font-size:15px;line-height:1.5;margin:0 0 8px">✓&nbsp; ${escapeHtml(pt)}</p>`).join("")}
+      <a href="${link}" style="display:block;margin-top:22px;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${escapeHtml(t.cta)}</a>
+      <p style="font-size:13px;line-height:1.5;color:#888;margin:16px 0 0;text-align:center">${escapeHtml(t.note)}</p>
+    </div>
+    <p style="font-size:12px;color:#999;text-align:center;margin:18px 0 0"><a href="${unsub}" style="color:#999">${escapeHtml(t.unsubscribe)}</a></p>
+  </div></body></html>`;
+  const text = [title, "", cut, "", t.lead(count), ...t.points.map((pt) => `- ${pt}`), "", `${t.cta.replace(/ →$/, "")} : ${link}`, "", t.note, "", `${t.unsubscribe} : ${unsub}`].join("\n");
+  return { subject: t.subject(opts.names), html, text };
 }
 
 /** Tells the founder something went wrong (failed report, email not sent). Never throws. */

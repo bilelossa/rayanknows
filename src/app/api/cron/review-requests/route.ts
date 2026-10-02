@@ -1,28 +1,54 @@
-import { sendReviewRequest } from "@/lib/email";
-import { listReviewRequestCandidates, markReviewRequested } from "@/lib/store";
+import { sendPreviewNudge, sendReviewRequest } from "@/lib/email";
+import { isOptedOut, listNudgeCandidates, listReviewRequestCandidates, markNudged, markReviewRequested, nudgeBlocked } from "@/lib/store";
 
-// Vercel Cron, every hour (vercel.json): asks for a review ~24 h after each report, once.
-// Vercel signs the call with CRON_SECRET; anyone else gets a 401.
+// Vercel Cron, every hour (vercel.json). Two follow-up emails, each sent at most once:
+//  - preview nudge: saw the free preview 1-48 h ago and didn't buy
+//  - review request: got the report email 24-72 h ago
+// Nobody who unsubscribed gets either. Vercel signs the call with CRON_SECRET; anyone else gets a 401.
 export const maxDuration = 120;
+
+const names = (participants: Record<string, string>) => Object.keys(participants).slice(0, 3).join(" & ");
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) return new Response("Unauthorized", { status: 401 });
-
   const now = new Date();
-  const candidates = await listReviewRequestCandidates(now);
-  let sent = 0;
+
+  let nudged = 0;
+  // A failure here (e.g. a column missing before the SQL migration) must not stop the review requests
+  const candidates = await listNudgeCandidates(now).catch((error) => {
+    console.error("nudges", error);
+    return [];
+  });
   for (const record of candidates) {
-    // Marked first: a failed send is not retried, so nobody ever gets two of these
+    const email = record.email!;
+    // Marked first: a failed send is never retried, so nobody gets two of these
+    await markNudged([record.id], now);
+    if ((await isOptedOut(email)) || (await nudgeBlocked(email, record.id))) continue;
+    const sent = await sendPreviewNudge({
+      to: email,
+      chatId: record.id,
+      accessKey: record.accessKey,
+      names: names(record.participants),
+      lang: record.lang,
+      preview: record.preview!,
+      totalMessages: record.stats.totalMessages,
+    });
+    if (!sent.error) nudged++;
+  }
+
+  let reviews = 0;
+  for (const record of await listReviewRequestCandidates(now)) {
     await markReviewRequested(record.id, now);
-    const result = await sendReviewRequest({
+    if (await isOptedOut(record.email!)) continue;
+    const sent = await sendReviewRequest({
       to: record.email!,
       chatId: record.id,
       accessKey: record.accessKey,
-      names: Object.keys(record.participants).slice(0, 3).join(" & "),
+      names: names(record.participants),
       lang: record.lang,
     });
-    if (!result.error) sent++;
+    if (!sent.error) reviews++;
   }
-  return Response.json({ candidates: candidates.length, sent });
+  return Response.json({ nudged, reviews });
 }

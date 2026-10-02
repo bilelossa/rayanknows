@@ -409,3 +409,57 @@ export async function markReviewRequested(id: string, at: Date) {
   const { error } = await db().from("chats").update({ review_requested_at: at.toISOString() }).eq("id", id);
   if (error) throw error;
 }
+
+// ---------- marketing emails ----------
+
+/** Saw the preview 1 to 48 hours ago, didn't buy, never nudged; the latest chat per email only */
+export async function listNudgeCandidates(now: Date, limit = 50): Promise<ChatRecord[]> {
+  const { data, error } = await db()
+    .from("chats")
+    .select()
+    .eq("paid", false)
+    .not("preview", "is", null)
+    .not("email", "is", null)
+    .is("nudge_sent_at", null)
+    .lte("created_at", new Date(now.getTime() - 3_600_000).toISOString())
+    .gte("created_at", new Date(now.getTime() - 48 * 3_600_000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(limit)
+    .returns<Row[]>();
+  if (error) throw error;
+  const seen = new Set<string>();
+  return (data ?? []).map(fromRow).filter((r) => {
+    const email = r.email!.toLowerCase();
+    if (seen.has(email)) return false;
+    seen.add(email);
+    return true;
+  });
+}
+
+export async function markNudged(ids: string[], at: Date) {
+  if (!ids.length) return;
+  const { error } = await db().from("chats").update({ nudge_sent_at: at.toISOString() }).in("id", ids);
+  if (error) throw error;
+}
+
+/** Emails of the same person already nudged or who already paid: no nudge for them */
+export async function nudgeBlocked(email: string, exceptId: string) {
+  const { data } = await db()
+    .from("chats")
+    .select("id")
+    .eq("email", email)
+    .neq("id", exceptId)
+    .or("paid.eq.true,nudge_sent_at.not.is.null")
+    .limit(1);
+  return !!data?.length;
+}
+
+export async function isOptedOut(email: string) {
+  const { data } = await db().from("email_optouts").select("email").eq("email", email.toLowerCase()).maybeSingle();
+  return !!data;
+}
+
+export async function optOut(email: string) {
+  const { error } = await db().from("email_optouts").upsert({ email: email.toLowerCase() });
+  if (error) throw error;
+}

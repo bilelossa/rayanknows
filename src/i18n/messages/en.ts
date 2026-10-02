@@ -338,6 +338,7 @@ export const en: Messages = {
     ctaRead: "Read my report →",
     linkNote: "This link opens your space on any device, so you can reread your reports or ask Rayan to go further. Don't forward it: it gives access to your chats.",
     question: "Got a question? Just reply to this email.",
+    addContact: "To never miss Rayan, add support@rayanknows.com to your contacts.",
   },
   reviewEmail: {
     subject: "Did Rayan get it right?",
@@ -345,6 +346,19 @@ export const en: Messages = {
     body: (names: string) => `${names} · You've read what Rayan thinks of your chat. Tell him in 30 seconds whether he nailed it… or totally missed.`,
     cta: "Leave a review →",
     once: "This is the only email we'll send you about it.",
+  },
+  nudgeEmail: {
+    subject: (names: string) => `Rayan isn't done with ${names} 👀`,
+    kicker: "YOUR PREVIEW",
+    lead: (count: string) => `You stopped right at the good part. Rayan read all ${count} of your messages, and he saved a lot for the rest:`,
+    points: ["Every chapter of your story, with your real messages", "The exact moment everything changed", "What he'd do in your shoes, no filter", "Your report as a PDF, to keep"],
+    cta: "Read the rest →",
+    note: "Your preview is waiting here, on any device.",
+    unsubscribe: "Don't want these emails? Unsubscribe",
+  },
+  unsubscribed: {
+    title: "Done.",
+    text: "You won't get reminders or announcements anymore. Your reports will still arrive.",
   },
   pdf: {
     kickerFollowUp: "Deep-dive report",

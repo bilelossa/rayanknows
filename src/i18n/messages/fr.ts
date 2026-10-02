@@ -339,6 +339,7 @@ export const fr = {
     ctaRead: "Lire mon rapport →",
     linkNote: "Ce lien ouvre ton espace sur n'importe quel appareil, pour relire tes rapports ou demander à Rayan d'aller plus loin. Ne le transfère pas : il donne accès à tes conversations.",
     question: "Une question ? Réponds simplement à cet e-mail.",
+    addContact: "Pour ne rien rater, ajoute support@rayanknows.com à tes contacts.",
   },
   reviewEmail: {
     subject: "Rayan a vu juste ?",
@@ -346,6 +347,19 @@ export const fr = {
     body: (names: string) => `${names} · Tu as lu ce que Rayan pense de votre conversation. Dis-lui en 30 secondes s'il a tapé dans le mille… ou complètement à côté.`,
     cta: "Donner mon avis →",
     once: "C'est le seul e-mail qu'on t'enverra à ce sujet.",
+  },
+  nudgeEmail: {
+    subject: (names: string) => `Rayan n'a pas fini avec ${names} 👀`,
+    kicker: "TON APERÇU",
+    lead: (count: string) => `Tu t'es arrêté·e au meilleur moment. Rayan a lu vos ${count} messages, et il en a gardé beaucoup pour la suite :`,
+    points: ["Chaque chapitre de votre histoire, avec vos vrais messages", "Le moment exact où tout a basculé", "Ce qu'il ferait à ta place, sans filtre", "Ton rapport en PDF, à garder"],
+    cta: "Lire la suite →",
+    note: "Ton aperçu t'attend ici, sur n'importe quel appareil.",
+    unsubscribe: "Tu ne veux plus recevoir ce genre d'e-mail ? Se désinscrire",
+  },
+  unsubscribed: {
+    title: "C'est noté.",
+    text: "Tu ne recevras plus d'e-mails de relance ni d'annonces. Tes rapports, eux, arriveront toujours.",
   },
   pdf: {
     kickerFollowUp: "Rapport approfondi",

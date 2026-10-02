@@ -78,3 +78,16 @@ grant select, insert, update, delete on public.reviews to service_role;
 revoke all on public.reviews from anon, authenticated;
 -- Review request email, sent once ~24 h after the report email
 alter table public.chats add column if not exists review_requested_at timestamptz;
+
+-- Follow-up email when someone saw the free preview but didn't buy (sent once)
+alter table public.chats add column if not exists nudge_sent_at timestamptz;
+-- People who unsubscribed from non-essential emails (nudges, announcements, review requests)
+create table if not exists public.email_optouts (
+  email text primary key,
+  created_at timestamptz not null default now()
+);
+alter table public.email_optouts enable row level security;
+grant select, insert, update, delete on public.email_optouts to service_role;
+revoke all on public.email_optouts from anon, authenticated;
+-- Everyone before this point already got today's announcement: no nudge for them
+update public.chats set nudge_sent_at = now() where nudge_sent_at is null;
