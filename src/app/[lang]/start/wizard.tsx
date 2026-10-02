@@ -5,7 +5,9 @@ import { Avatar, colorFor, CountUp } from "@/app/components/motion";
 import { useI18n } from "@/i18n/client";
 import type { Messages } from "@/i18n/messages";
 import { Rich } from "@/i18n/rich";
-import { ExportError, loadExport } from "@/lib/chat/load";
+import type JSZip from "jszip";
+import { instagramBundle, type InstagramThread } from "@/lib/chat/instagram";
+import { ExportError, loadExport, readUpload } from "@/lib/chat/load";
 import { computeStats, type ChatStats } from "@/lib/chat/stats";
 import { renameParticipants, suggestedName } from "@/lib/chat/rename";
 import { OFFERED_REPORT_LANGS, type ChatKind, type ParsedChat, type ReportLang } from "@/lib/chat/types";
@@ -65,6 +67,10 @@ export function Wizard() {
   const [note, setNote] = useState("");
   const [email, setEmail] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
+  /** Instagram export: conversations to pick from */
+  const [threads, setThreads] = useState<InstagramThread[] | null>(null);
+  const igZip = useRef<JSZip | null>(null);
+  const [guide, setGuide] = useState<"whatsapp" | "instagram">("whatsapp");
   const input = useRef<HTMLInputElement>(null);
 
   // Everything after the rename step sees the cleaned names
@@ -78,14 +84,41 @@ export function Wizard() {
     setError(null);
     setReading(true);
     try {
-      const parsed = await loadExport(new Uint8Array(await f.arrayBuffer()));
-      setFile(f);
-      setRawChat(parsed);
-      setNames(Object.fromEntries(Object.entries(parsed.participants).map(([alias, display]) => [alias, suggestedName(alias, display)])));
-      setMe(null);
+      const upload = await readUpload(new Uint8Array(await f.arrayBuffer()));
+      if (upload.kind === "instagram") {
+        igZip.current = upload.zip;
+        setThreads(upload.threads);
+        setRawChat(null);
+      } else {
+        setThreads(null);
+        adopt(f, upload.chat);
+      }
     } catch (e) {
       setError(e instanceof ExportError ? t.errors[e.code] : t.errors.unreadable);
       setRawChat(null);
+    }
+    setReading(false);
+  }
+
+  function adopt(f: File, parsed: ParsedChat) {
+    setFile(f);
+    setRawChat(parsed);
+    setNames(Object.fromEntries(Object.entries(parsed.participants).map(([alias, display]) => [alias, suggestedName(alias, display)])));
+    setMe(null);
+  }
+
+  /** Only the chosen Instagram conversation is uploaded, as a small JSON bundle */
+  async function pickThread(thread: InstagramThread) {
+    if (!igZip.current) return;
+    setError(null);
+    setReading(true);
+    try {
+      const json = JSON.stringify(await instagramBundle(igZip.current, thread.folder));
+      const f = new File([json], `instagram-${thread.folder}.json`, { type: "application/json" });
+      adopt(f, await loadExport(new TextEncoder().encode(json)));
+      setThreads(null);
+    } catch (e) {
+      setError(e instanceof ExportError ? t.errors[e.code] : t.errors.unreadable);
     }
     setReading(false);
   }
@@ -158,6 +191,9 @@ export function Wizard() {
         {step === 1 && (
           <>
             <h1 className="text-[1.75rem] font-semibold leading-tight">{w.importTitle}</h1>
+            {threads ? (
+              <ThreadPicker threads={threads} onPick={pickThread} onOther={() => input.current?.click()} busy={reading} />
+            ) : (
             <button
               type="button"
               onClick={() => input.current?.click()}
@@ -183,17 +219,40 @@ export function Wizard() {
                 </>
               )}
             </button>
+            )}
             <input ref={input} type="file" accept=".txt,.zip,text/plain,application/zip" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
             {error && <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-red-700">{error}</p>}
             <details className="mt-4 rounded-2xl border border-line p-4">
               <summary className="cursor-pointer font-medium">{w.howToExport}</summary>
+              <div className="mt-3 grid grid-cols-2 rounded-full bg-soft p-1 text-sm font-medium">
+                {(["whatsapp", "instagram"] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => setGuide(g)}
+                    className={`rounded-full py-2 transition ${guide === g ? "bg-white shadow-sm" : "text-muted"}`}
+                  >
+                    {w.exportTabs[g]}
+                  </button>
+                ))}
+              </div>
               <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-muted">
-                {w.exportSteps.map((stepText) => (
+                {(guide === "whatsapp" ? w.exportSteps : w.instagramSteps).map((stepText) => (
                   <li key={stepText}>
                     <Rich text={stepText} />
                   </li>
                 ))}
               </ol>
+              {guide === "instagram" && (
+                <a
+                  href={w.instagramUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-4 block rounded-2xl bg-gradient-to-r from-[#f9a03f] via-[#e1306c] to-[#833ab4] px-5 py-3.5 text-center font-medium text-white"
+                >
+                  {w.openInstagram}
+                </a>
+              )}
             </details>
           </>
         )}
@@ -347,6 +406,51 @@ export function Wizard() {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function ThreadPicker({
+  threads,
+  onPick,
+  onOther,
+  busy,
+}: {
+  threads: InstagramThread[];
+  onPick: (t: InstagramThread) => void;
+  onOther: () => void;
+  busy: boolean;
+}) {
+  const { t, intl, num } = useI18n();
+  const COLORS = ["#e1306c", "#833ab4", "#f9a03f", "#20b8a6", "#3b82f6", "#8b5cf6"];
+  return (
+    <div className="mt-6">
+      <p className="text-lg font-medium">{t.wizard.pickThread}</p>
+      <div className={`mt-4 flex max-h-[460px] flex-col gap-2 overflow-y-auto pr-1 ${busy ? "pointer-events-none opacity-60" : ""}`}>
+        {threads.slice(0, 60).map((th, i) => (
+          <button
+            key={th.folder}
+            type="button"
+            onClick={() => onPick(th)}
+            className="rise flex items-center gap-3 rounded-2xl border border-line p-3 text-left transition hover:border-ink/40"
+            style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-semibold text-white" style={{ background: COLORS[i % COLORS.length] }}>
+              {th.title.trim().charAt(0).toUpperCase() || "?"}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-lg">{th.title}</span>
+              <span className="block truncate text-sm text-muted">
+                {t.wizard.threadMeta(num(th.messages), new Date(th.lastTs).toLocaleDateString(intl, { day: "numeric", month: "short", year: "numeric" }))}
+              </span>
+            </span>
+            <span className="text-muted">›</span>
+          </button>
+        ))}
+      </div>
+      <button type="button" onClick={onOther} className="mt-3 text-sm text-muted underline">
+        {t.wizard.otherFile}
+      </button>
     </div>
   );
 }

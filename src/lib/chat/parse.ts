@@ -152,7 +152,8 @@ function toTimestamp(r: RawMessage, order: ParsedChat["dateOrder"]) {
   return Date.UTC(year, month - 1, day, hour, r.minute, r.second);
 }
 
-function buildAliases(msgs: RawMessage[]) {
+/** Short, unique aliases for the people in a chat (shared by the WhatsApp and Instagram readers) */
+export function buildAliases(msgs: { sender: string | null }[]) {
   const counts = new Map<string, number>();
   for (const m of msgs) if (m.sender) counts.set(m.sender, (counts.get(m.sender) ?? 0) + 1);
 

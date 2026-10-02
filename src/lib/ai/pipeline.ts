@@ -76,7 +76,7 @@ export type ReportInput = {
 let anthropic: Anthropic | null = null;
 const client = () => (anthropic ??= new Anthropic());
 
-const ctx = (input: ReportInput) => contextBlock({ ...input, participants: input.chat.participants });
+const ctx = (input: ReportInput) => contextBlock({ ...input, participants: input.chat.participants, source: input.chat.source });
 
 export async function generatePreview(input: ReportInput): Promise<{ text: string; usage: Usage }> {
   const sample = sampleDays(toDayBlocks(input.chat.messages), BUDGET.previewSample);

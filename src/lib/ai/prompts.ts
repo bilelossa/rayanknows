@@ -188,6 +188,7 @@ export function contextBlock(opts: {
   uploaderAlias: string | null;
   userNote: string | null;
   participants: Record<string, string>;
+  source?: "whatsapp" | "instagram";
 }) {
   const names = Object.entries(opts.participants)
     .map(([alias, name]) => (alias === name ? alias : `${alias} (${name})`))
@@ -195,6 +196,7 @@ export function contextBlock(opts: {
   return [
     `<context>`,
     `Kind of conversation: ${opts.kind}.`,
+    opts.source === "instagram" ? `These are Instagram direct messages, not WhatsApp: call them DMs or the conversation, never WhatsApp.` : "",
     KIND_GUIDE[opts.kind],
     `Participants (alias used in the transcript, then display name): ${names}.`,
     opts.uploaderAlias

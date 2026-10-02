@@ -14,6 +14,8 @@ export type ParsedChat = {
   participants: Record<string, string>;
   dateOrder: "DMY" | "MDY" | "YMD";
   skippedLines: number;
+  /** Where the export comes from (missing on chats saved before Instagram support = WhatsApp) */
+  source?: "whatsapp" | "instagram";
 };
 
 export type ChatKind = "couple" | "group" | "friend" | "family" | "work" | "other";
