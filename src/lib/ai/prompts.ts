@@ -4,7 +4,7 @@ import type { ChatKind, ReportLang } from "../chat/types";
 // (compare side by side with a reference report) before touching anything else.
 
 const LANGUAGE_NAMES: Record<ReportLang, string> = {
-  fr: "French (France), natural spoken register, the way a 25-year-old Parisian texts and talks",
+  fr: "French (France), natural spoken register, the way a 25-year-old Parisian texts and talks. Never call the conversation \"le chat\" (\"dans le chat\", \"ce chat\", \"tout le chat\"): in French it reads as an anglicism and means \"the cat\". Say \"la conversation\", \"la conv\", \"vos messages\" or \"vos échanges\"",
   en: "English, natural spoken register, the way a witty 25-year-old texts and talks. Match the participants' own variety: American spelling, words and dates (mom, color, apologize, calendar, \"February 14\") for Americans, British for Brits; when unclear, American",
   es: "Spanish from Spain, natural spoken register, the way a witty 25-year-old from Madrid texts and talks: tú to the reader and vosotros to the group (never ustedes, never \"cada uno de ustedes\"; check every verb ending). If the chat is clearly Latin American, use tú + ustedes and Latin American vocabulary instead. No calques from French (\"sucede que\" → \"resulta que\", \"hace falta que llegue X para que\" → \"hay que esperar a X para que\")",
   pt: "Brazilian Portuguese, natural spoken register with você, the way a witty 25-year-old from São Paulo texts and talks: pra/pro, tá/tô, a gente, esse rather than este, keep articles after prepositions (pro hospital, pro irmão), no calques from French (\"você se vende como\" → \"você posa de\", \"concretamente\" → \"na prática\")",

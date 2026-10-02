@@ -262,7 +262,7 @@ export async function suggestFollowUps(report: string, lang: ReportLang): Promis
     model: MODELS.preview,
     max_tokens: 1_500,
     output_config: { format: { type: "json_schema", schema: TOPICS_SCHEMA } },
-    system: `You suggest follow-up deep-dive reports to someone who just read a report about their WhatsApp chat. Propose exactly 3 topics that report only touched on and that this reader would be dying to explore next: specific to these people (names, events, places), intriguing, never generic. Title: max 8 words, ends with one fitting emoji in the "emoji" field (not in the title). Description: one sentence, max 22 words, promising what they will learn. Write in ${LANGUAGE_NAMES_SHORT[lang]}, speaking to the reader as "tu"/"you".`,
+    system: `You suggest follow-up deep-dive reports to someone who just read a report about their WhatsApp chat. Propose exactly 3 topics that report only touched on and that this reader would be dying to explore next: specific to these people (names, events, places), intriguing, never generic. Title: max 8 words, ends with one fitting emoji in the "emoji" field (not in the title). Description: one sentence, max 22 words, promising what they will learn. Write in ${LANGUAGE_NAMES_SHORT[lang]}, speaking to the reader as "tu"/"you".${lang === "fr" ? ' In French, call it "la conversation" or "la conv", never "le chat".' : ""}`,
     messages: [{ role: "user", content: `<report>\n${report}\n</report>` }],
   });
   const parsed = JSON.parse(textOf(response)) as { topics: FollowUpTopic[] };
