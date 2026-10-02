@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { folderArchive, isZipBlob, openZip, type Archive } from "./archive";
 import { isHtmlInstagramExport, isInstagramExport, listInstagramThreads, parseInstagramBundle, type InstagramBundle, type InstagramThread } from "./instagram";
 import { parseWhatsAppExport } from "./parse";
 import type { ParsedChat } from "./types";
@@ -13,22 +14,37 @@ export class ExportError extends Error {
 }
 
 /** What the person dropped: one chat (WhatsApp, or an Instagram conversation already picked), or an Instagram export to pick from */
-export type Upload = { kind: "chat"; chat: ParsedChat } | { kind: "instagram"; zip: JSZip; threads: InstagramThread[] };
+export type Upload = { kind: "chat"; chat: ParsedChat; file: File } | { kind: "instagram"; zip: Archive; threads: InstagramThread[] };
 
 const isZip = (bytes: Uint8Array) => bytes[0] === 0x50 && bytes[1] === 0x4b;
 
-/** Browser side: reads any supported file */
-export async function readUpload(bytes: Uint8Array): Promise<Upload> {
-  if (isZip(bytes)) {
-    const zip = await JSZip.loadAsync(bytes);
+/** Browser side: an unzipped export folder (only its .json files are passed in) */
+export async function readFolderUpload(files: { path: string; file: File }[]): Promise<Upload> {
+  const zip = folderArchive(files);
+  if (!isInstagramExport(zip)) throw new ExportError("notWhatsApp");
+  const threads = await listInstagramThreads(zip);
+  if (!threads.length) throw new ExportError("noConversation");
+  return { kind: "instagram", zip, threads };
+}
+
+/** Browser side: reads any supported file without loading big zips into memory */
+export async function readUpload(file: File): Promise<Upload> {
+  if (await isZipBlob(file)) {
+    const zip = await openZip(file);
     if (isHtmlInstagramExport(zip)) throw new ExportError("htmlExport");
     if (isInstagramExport(zip)) {
       const threads = await listInstagramThreads(zip);
       if (!threads.length) throw new ExportError("noConversation");
       return { kind: "instagram", zip, threads };
     }
+    // WhatsApp zip: only its .txt is read (iOS names it _chat.txt)
+    const txt = zip.names
+      .filter((n) => n.toLowerCase().endsWith(".txt") && !n.startsWith("__MACOSX"))
+      .sort((a, b) => Number(b.endsWith("_chat.txt")) - Number(a.endsWith("_chat.txt")))[0];
+    if (!txt) throw new ExportError("noTxtInZip");
+    return { kind: "chat", chat: await loadExport(new TextEncoder().encode(await zip.text(txt))), file };
   }
-  return { kind: "chat", chat: await loadExport(bytes) };
+  return { kind: "chat", chat: await loadExport(new Uint8Array(await file.arrayBuffer())), file };
 }
 
 /**

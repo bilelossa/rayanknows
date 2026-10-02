@@ -175,6 +175,7 @@ export const it: Messages = {
     pickThread: "Quale chat deve leggere Rayan?",
     threadMeta: (count: string, date: string) => `${count} messaggi · ultimo il ${date}`,
     otherFile: "Scegli un altro file",
+    pickFolder: "La tua esportazione di Instagram è una cartella? Scegli la cartella",
     exportSteps: [
       "Apri la chat su WhatsApp.",
       "iPhone: tocca il nome in alto. Android: ⋮ e poi **Altro**.",

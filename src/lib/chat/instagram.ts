@@ -1,4 +1,4 @@
-import type JSZip from "jszip";
+import type { Archive } from "./archive";
 import { buildAliases } from "./parse";
 import type { Message, ParsedChat } from "./types";
 
@@ -54,29 +54,27 @@ export function fixText(s: string) {
 
 /** Instagram's automatic lines for things we already count as media or ignore */
 const AUTO_LINE =
-  /^(.+ (sent an attachment|a envoyé une pièce jointe|ha enviado un archivo adjunto|ha inviato un allegato|enviou um anexo|hat einen anhang gesendet)\.?|you sent an attachment\.?|liked a message|a aimé un message|reacted .+ to your message|a réagi .+ à (votre|ton) message|.+ (started|a commencé) (an? )?(audio|video|vidéo|appel)?.*(call|appel).*)$/i;
+  /^(.+ (sent an attachment|a envoyé une pièce jointe|ha enviado un archivo adjunto|ha inviato un allegato|enviou um anexo|hat einen anhang gesendet)\.?|you sent an attachment\.?|liked a message|a aimé un message|reacted .+ to your message|a réagi .+ à (votre|ton) message|.+ (started|a commencé|a lancé|ha iniciado|ha avviato|iniciou|hat gestartet) (an? |un |une |uma |una |ein |eine )?(audio |video |vidéo |de )?(call|chat|appel|llamada|chiamata|chamada|videochat|anruf)( vidéo| video| de vídeo| de voz)?\.?|.+ (joined|left|a rejoint|a quitté) (the |la )?(call|chat|appel|conversation|group|groupe)\.?)$/i;
 
-export function isInstagramExport(zip: JSZip) {
-  return Object.keys(zip.files).some((f) => THREAD_FILE.test(f) || THREAD_HTML.test(f));
+export function isInstagramExport(zip: Archive) {
+  return zip.names.some((f) => THREAD_FILE.test(f) || THREAD_HTML.test(f));
 }
 
-export function isHtmlInstagramExport(zip: JSZip) {
-  const names = Object.keys(zip.files);
-  return names.some((f) => THREAD_HTML.test(f)) && !names.some((f) => THREAD_FILE.test(f));
+export function isHtmlInstagramExport(zip: Archive) {
+  return zip.names.some((f) => THREAD_HTML.test(f)) && !zip.names.some((f) => THREAD_FILE.test(f));
 }
 
-function threadFiles(zip: JSZip) {
-  const byFolder = new Map<string, JSZip.JSZipObject[]>();
-  for (const [name, file] of Object.entries(zip.files)) {
+function threadFiles(zip: Archive) {
+  const byFolder = new Map<string, string[]>();
+  for (const name of zip.names) {
     const m = THREAD_FILE.exec(name);
-    if (!m || file.dir) continue;
-    byFolder.set(m[1], [...(byFolder.get(m[1]) ?? []), file]);
+    if (m) byFolder.set(m[1], [...(byFolder.get(m[1]) ?? []), name]);
   }
   return byFolder;
 }
 
-async function readThread(files: JSZip.JSZipObject[]) {
-  const parts = await Promise.all(files.map(async (f) => JSON.parse(await f.async("string")) as IgThreadFile));
+async function readThread(zip: Archive, files: string[]) {
+  const parts = await Promise.all(files.map(async (f) => JSON.parse(await zip.text(f)) as IgThreadFile));
   return {
     title: fixText(parts[0]?.title ?? ""),
     participants: (parts[0]?.participants ?? []).map((p) => fixText(p.name)),
@@ -85,10 +83,10 @@ async function readThread(files: JSZip.JSZipObject[]) {
 }
 
 /** Conversations in the export, most active first */
-export async function listInstagramThreads(zip: JSZip): Promise<InstagramThread[]> {
+export async function listInstagramThreads(zip: Archive): Promise<InstagramThread[]> {
   const threads = await Promise.all(
     [...threadFiles(zip)].map(async ([folder, files]) => {
-      const t = await readThread(files);
+      const t = await readThread(zip, files);
       const real = t.messages.filter((m) => m.sender_name);
       return {
         folder,
@@ -104,19 +102,21 @@ export async function listInstagramThreads(zip: JSZip): Promise<InstagramThread[
 }
 
 /** Turns one conversation into the bundle that gets uploaded (runs in the browser) */
-export async function instagramBundle(zip: JSZip, folder: string): Promise<InstagramBundle> {
+export async function instagramBundle(zip: Archive, folder: string): Promise<InstagramBundle> {
   const files = threadFiles(zip).get(folder);
   if (!files) throw new Error("thread not found");
-  const t = await readThread(files);
+  const t = await readThread(zip, files);
   const messages = t.messages
     .filter((m) => m.sender_name && m.timestamp_ms && !m.call_duration)
     .map((m) => {
       const text = fixText(m.content ?? "").trim();
       const auto = AUTO_LINE.test(text);
-      const media = !!(m.photos?.length || m.videos?.length || m.audio_files?.length || m.gifs?.length || m.files?.length || m.sticker || (auto && /attach|pièce|adjunto|allegato|anexo|anhang/i.test(text)));
+      // A shared post or reel only carries its link: count it as media rather than feeding URLs to Rayan
+      const sharedOnly = !!m.share && (!text || text === m.share.link || AUTO_LINE.test(text));
+      const media = !!(m.photos?.length || m.videos?.length || m.audio_files?.length || m.gifs?.length || m.files?.length || m.sticker || sharedOnly || (auto && /attach|pièce|adjunto|allegato|anexo|anhang/i.test(text)));
       // Timestamps are UTC: shift to the person's wall clock, like WhatsApp exports are
       const ts = m.timestamp_ms! - new Date(m.timestamp_ms!).getTimezoneOffset() * 60_000;
-      return { sender: fixText(m.sender_name!), ts, text: auto ? "" : text || (m.share?.link ?? ""), media, deleted: !!m.is_unsent };
+      return { sender: fixText(m.sender_name!), ts, text: auto || sharedOnly ? "" : text, media, deleted: !!m.is_unsent };
     })
     .filter((m) => m.text || m.media || m.deleted)
     .sort((a, b) => a.ts - b.ts);

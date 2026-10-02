@@ -1,5 +1,6 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
+import { openZip } from "./archive";
 import { fixText, instagramBundle, isHtmlInstagramExport, isInstagramExport, listInstagramThreads, parseInstagramBundle } from "./instagram";
 
 // Instagram writes UTF-8 bytes as Latin-1 code points
@@ -28,7 +29,7 @@ async function exportZip() {
     "your_instagram_activity/messages/inbox/potes_456/message_1.json",
     JSON.stringify({ participants: [{ name: "A" }, { name: "B" }], title: moji("Les potes 🔥"), messages: [{ sender_name: "A", timestamp_ms: t0, content: "salut" }] }),
   );
-  return JSZip.loadAsync(await zip.generateAsync({ type: "uint8array" }));
+  return openZip(new Blob([await zip.generateAsync({ type: "blob" })]));
 }
 
 describe("instagram export", () => {
@@ -62,6 +63,6 @@ describe("instagram export", () => {
   it("spots HTML exports, which we can't read", async () => {
     const zip = new JSZip();
     zip.file("messages/inbox/x_1/message_1.html", "<html></html>");
-    expect(isHtmlInstagramExport(await JSZip.loadAsync(await zip.generateAsync({ type: "uint8array" })))).toBe(true);
+    expect(isHtmlInstagramExport(await openZip(new Blob([await zip.generateAsync({ type: "blob" })])))).toBe(true);
   });
 });

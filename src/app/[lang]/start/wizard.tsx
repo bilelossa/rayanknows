@@ -5,9 +5,9 @@ import { Avatar, colorFor, CountUp } from "@/app/components/motion";
 import { useI18n } from "@/i18n/client";
 import type { Messages } from "@/i18n/messages";
 import { Rich } from "@/i18n/rich";
-import type JSZip from "jszip";
+import type { Archive } from "@/lib/chat/archive";
 import { instagramBundle, type InstagramThread } from "@/lib/chat/instagram";
-import { ExportError, loadExport, readUpload } from "@/lib/chat/load";
+import { ExportError, loadExport, readFolderUpload, readUpload, type Upload } from "@/lib/chat/load";
 import { computeStats, type ChatStats } from "@/lib/chat/stats";
 import { renameParticipants, suggestedName } from "@/lib/chat/rename";
 import { OFFERED_REPORT_LANGS, type ChatKind, type ParsedChat, type ReportLang } from "@/lib/chat/types";
@@ -69,9 +69,11 @@ export function Wizard() {
   const [draft, setDraft] = useState<Draft | null>(null);
   /** Instagram export: conversations to pick from */
   const [threads, setThreads] = useState<InstagramThread[] | null>(null);
-  const igZip = useRef<JSZip | null>(null);
+  const igZip = useRef<Archive | null>(null);
   const [guide, setGuide] = useState<"whatsapp" | "instagram">("whatsapp");
   const input = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
 
   // Everything after the rename step sees the cleaned names
   const chat = useMemo(() => (rawChat ? renameParticipants(rawChat, names).chat : null), [rawChat, names]);
@@ -80,18 +82,34 @@ export function Wizard() {
   const order = useMemo(() => stats?.participants.map((p) => p.alias) ?? [], [stats]);
 
   async function pick(f: File | undefined) {
-    if (!f) return;
+    if (f) await load(() => readUpload(f));
+  }
+
+  /** Unzipped Instagram export (Safari on Mac unzips downloads): only its .json files matter */
+  async function pickFolder(files: { path: string; file: File }[]) {
+    if (files.length) await load(() => readFolderUpload(files.filter((x) => x.path.endsWith(".json"))));
+  }
+
+  async function onDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setDragging(false);
+    const entry = e.dataTransfer.items?.[0]?.webkitGetAsEntry?.();
+    if (entry?.isDirectory) await pickFolder(await jsonFilesIn(entry as FileSystemDirectoryEntry));
+    else await pick(e.dataTransfer.files?.[0]);
+  }
+
+  async function load(read: () => Promise<Upload>) {
     setError(null);
     setReading(true);
     try {
-      const upload = await readUpload(new Uint8Array(await f.arrayBuffer()));
+      const upload = await read();
       if (upload.kind === "instagram") {
         igZip.current = upload.zip;
         setThreads(upload.threads);
         setRawChat(null);
       } else {
         setThreads(null);
-        adopt(f, upload.chat);
+        adopt(upload.file, upload.chat);
       }
     } catch (e) {
       setError(e instanceof ExportError ? t.errors[e.code] : t.errors.unreadable);
@@ -197,7 +215,13 @@ export function Wizard() {
             <button
               type="button"
               onClick={() => input.current?.click()}
-              className={`mt-7 flex aspect-square max-h-[420px] w-full flex-col items-center justify-center rounded-3xl border-2 p-6 transition ${
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={onDrop}
+              className={`${dragging ? "scale-[1.02] border-ink" : ""} mt-7 flex aspect-square max-h-[420px] w-full flex-col items-center justify-center rounded-3xl border-2 p-6 transition ${
                 stats ? "border-[#9cc0f0] bg-[#e3eefc]" : "border-dashed border-line bg-soft"
               }`}
             >
@@ -221,6 +245,18 @@ export function Wizard() {
             </button>
             )}
             <input ref={input} type="file" accept=".txt,.zip,text/plain,application/zip" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
+            <input
+              ref={folderInput}
+              type="file"
+              className="sr-only"
+              {...{ webkitdirectory: "" }}
+              onChange={(e) => pickFolder([...(e.target.files ?? [])].map((file) => ({ path: file.webkitRelativePath || file.name, file })))}
+            />
+            {!threads && !stats && (
+              <button type="button" onClick={() => folderInput.current?.click()} className="mt-3 hidden w-full text-center text-sm text-muted underline sm:block">
+                {w.pickFolder}
+              </button>
+            )}
             {error && <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-red-700">{error}</p>}
             <details className="mt-4 rounded-2xl border border-line p-4">
               <summary className="cursor-pointer font-medium">{w.howToExport}</summary>
@@ -408,6 +444,27 @@ export function Wizard() {
       </div>
     </div>
   );
+}
+
+/** Every .json file under a dropped folder, with its path inside the folder */
+async function jsonFilesIn(dir: FileSystemDirectoryEntry): Promise<{ path: string; file: File }[]> {
+  const out: { path: string; file: File }[] = [];
+  const walk = async (d: FileSystemDirectoryEntry) => {
+    const reader = d.createReader();
+    for (;;) {
+      const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!batch.length) break;
+      for (const entry of batch) {
+        if (entry.isDirectory) await walk(entry as FileSystemDirectoryEntry);
+        else if (entry.name.endsWith(".json")) {
+          const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
+          out.push({ path: entry.fullPath, file });
+        }
+      }
+    }
+  };
+  await walk(dir);
+  return out;
 }
 
 function ThreadPicker({
