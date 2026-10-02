@@ -5,10 +5,11 @@ import type { ChatKind, ReportLang } from "../chat/types";
 
 const LANGUAGE_NAMES: Record<ReportLang, string> = {
   fr: "French (France), natural spoken register, the way a 25-year-old Parisian texts and talks",
-  en: "English, natural spoken register",
-  es: "Spanish, natural spoken register (neutral Spain/LatAm)",
-  pt: "Brazilian Portuguese, natural spoken register",
-  it: "Italian, natural spoken register",
+  en: "English, natural spoken register, the way a witty 25-year-old texts and talks (neutral between UK and US)",
+  es: "Spanish, natural spoken register with tú, the way a witty 25-year-old from Madrid texts and talks (understandable across Latin America)",
+  pt: "Brazilian Portuguese, natural spoken register with você, the way a witty 25-year-old from São Paulo texts and talks",
+  it: "Italian, natural spoken register, the way a witty 25-year-old from Milan texts and talks",
+  de: "German, natural spoken register with du, the way a witty 25-year-old from Berlin texts and talks (never stiff or formal)",
   ar: "Arabic. Use Modern Standard Arabic for structure, but quote messages exactly as written (Darija, Arabizi, French mix included)",
 };
 

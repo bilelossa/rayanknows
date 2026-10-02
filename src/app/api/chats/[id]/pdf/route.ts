@@ -9,16 +9,14 @@ export const maxDuration = 60;
 export async function GET(request: Request, ctx: RouteContext<"/api/chats/[id]/pdf">) {
   const { id } = await ctx.params;
   const record = await ownedRecord(id);
-  if (!record?.report) return new Response("Rapport introuvable.", { status: 404 });
+  if (!record?.report) return new Response("Not found", { status: 404 });
 
   const followUpId = new URL(request.url).searchParams.get("f");
   let markdown = record.report;
-  let kicker = "Rapport";
   if (followUpId) {
     const f = await getFollowUp(followUpId);
-    if (!f || f.chatId !== id || !f.report) return new Response("Rapport introuvable.", { status: 404 });
+    if (!f || f.chatId !== id || !f.report) return new Response("Not found", { status: 404 });
     markdown = f.report;
-    kicker = "Rapport approfondi";
   }
 
   const pdf = await renderReportPdf({
@@ -26,10 +24,10 @@ export async function GET(request: Request, ctx: RouteContext<"/api/chats/[id]/p
     participants: record.participants,
     uploaderAlias: record.uploaderAlias,
     lang: record.lang,
-    kicker,
+    followUp: !!followUpId,
     date: new Date(record.createdAt),
   });
-  const name = pdfFileName(record.participants, followUpId ? " (approfondi)" : "");
+  const name = pdfFileName(record.participants, record.lang, !!followUpId);
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",

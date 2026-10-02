@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Calendar } from "@/app/components/calendar";
 import { ChatThread, colorFor, CountUp, useCountUp, type BubbleItem } from "@/app/components/motion";
+import { useI18n } from "@/i18n/client";
+import { errorText } from "@/i18n/errors";
 import { isoDay } from "@/lib/chat/stats";
 import type { Message } from "@/lib/chat/types";
 import type { Draft } from "./wizard";
@@ -14,6 +16,8 @@ const SLIDES = 5;
 
 export function Story({ draft }: { draft: Draft }) {
   const router = useRouter();
+  const { t, intl, path } = useI18n();
+  const st = t.story;
   const [id, setId] = useState<string | null>(null);
   const [previewReady, setPreviewReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,14 +39,14 @@ export function Story({ draft }: { draft: Draft }) {
       form.set("names", JSON.stringify(draft.names));
       const res = await fetch("/api/chats", { method: "POST", body: form });
       const data = await res.json();
-      if (!res.ok) return setError(data.error ?? "Erreur inattendue.");
+      if (!res.ok) return setError(errorText(t, data.error));
       setId(data.id);
       const preview = await fetch(`/api/chats/${data.id}/preview`, { method: "POST" });
       // Daily free-preview limit reached: still let them through to buy the full report
-      if (!preview.ok && preview.status !== 429) return setError((await preview.json()).error ?? "Rayan n'a pas pu lire la conversation.");
+      if (!preview.ok && preview.status !== 429) return setError(errorText(t, (await preview.json()).error, "previewFailed"));
       setPreviewReady(true);
-    })().catch(() => setError("Connexion perdue. Réessaie."));
-  }, [draft]);
+    })().catch(() => setError(t.errors.connection));
+  }, [draft, t]);
 
   useEffect(() => {
     if (slide !== -1) return;
@@ -52,54 +56,55 @@ export function Story({ draft }: { draft: Draft }) {
 
   const order = useMemo(() => draft.stats.participants.map((p) => p.alias), [draft.stats]);
   const colors = (alias: string) => colorFor(alias, order);
-  const label = (alias: string) => (alias === draft.me ? "Toi" : alias);
+  const label = (alias: string) => (alias === draft.me ? t.common.me : alias);
 
   if (error) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center px-5 text-center">
         <p className="text-xl">{error}</p>
         <button type="button" onClick={() => location.reload()} className="mt-6 rounded-2xl bg-ink px-6 py-4 text-white">
-          Recommencer
+          {st.restart}
         </button>
       </main>
     );
   }
 
   if (slide === -1) return <Reading draft={draft} colors={colors} />;
+  const longDate = (ts: number) => new Date(ts).toLocaleDateString(intl, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
   const last = slide === SLIDES - 1;
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-10 flex items-center gap-4 border-b border-line bg-paper px-4 py-4">
-        <button type="button" aria-label="Retour" onClick={() => setSlide(Math.max(0, slide - 1))} className="text-2xl leading-none text-muted">
+        <button type="button" aria-label={t.common.back} onClick={() => setSlide(Math.max(0, slide - 1))} className="text-2xl leading-none text-muted">
           ←
         </button>
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-soft">
           <div className="h-full rounded-full bg-ink transition-all duration-500" style={{ width: `${((slide + 1) / SLIDES) * 100}%` }} />
         </div>
         <span className="text-sm text-muted tabular-nums">
-          {slide + 1} sur {SLIDES}
+          {t.common.stepOf(slide + 1, SLIDES)}
         </span>
       </header>
 
       <main key={slide} className="rise mx-auto w-full max-w-xl flex-1 px-5 pb-32 pt-8">
         {slide === 0 && (
           <>
-            <h1 className="text-[2rem] font-semibold leading-tight">Vos années, jour par jour.</h1>
-            <p className="mt-2 text-lg text-muted">Un carré par jour. Plus il brille, plus vous avez parlé.</p>
+            <h1 className="text-[2rem] font-semibold leading-tight">{st.calendarTitle}</h1>
+            <p className="mt-2 text-lg text-muted">{st.calendarHint}</p>
             <div className="mt-6">
               <Calendar daily={draft.stats.daily} />
             </div>
           </>
         )}
-        {slide === 1 && <Rhythm draft={draft} colors={colors} label={label} />}
+        {slide === 1 && <Rhythm draft={draft} colors={colors} label={label} longDate={longDate} />}
         {slide === 2 && (
           <>
-            <h1 className="text-[2rem] font-semibold leading-tight">Tout a commencé là.</h1>
+            <h1 className="text-[2rem] font-semibold leading-tight">{st.startedTitle}</h1>
             <div className="mt-6">
               <ChatThread
                 title={longDate(draft.chat.messages[0].ts)}
-                items={dayMessages(draft.chat.messages, "first")}
+                items={dayMessages(draft.chat.messages, "first", st.media)}
                 me={draft.me}
                 names={draft.chat.participants}
                 colors={colors}
@@ -110,11 +115,11 @@ export function Story({ draft }: { draft: Draft }) {
         )}
         {slide === 3 && (
           <>
-            <h1 className="text-[2rem] font-semibold leading-tight">Et pour l&apos;instant, ça finit là.</h1>
+            <h1 className="text-[2rem] font-semibold leading-tight">{st.endsTitle}</h1>
             <div className="mt-6">
               <ChatThread
                 title={longDate(draft.chat.messages[draft.chat.messages.length - 1].ts)}
-                items={dayMessages(draft.chat.messages, "last")}
+                items={dayMessages(draft.chat.messages, "last", st.media)}
                 me={draft.me}
                 names={draft.chat.participants}
                 colors={colors}
@@ -131,12 +136,12 @@ export function Story({ draft }: { draft: Draft }) {
           <button
             type="button"
             disabled={last && !(id && previewReady)}
-            onClick={() => (last ? router.push(`/c/${id}`) : setSlide(slide + 1))}
+            onClick={() => (last ? router.push(path(`/c/${id}`)) : setSlide(slide + 1))}
             className={`w-full rounded-2xl bg-ink px-6 py-4 text-lg font-medium text-white transition disabled:bg-[#9a9a9a] ${
               last ? "shadow-[0_10px_30px_-8px_rgba(255,90,31,0.7)]" : ""
             }`}
           >
-            {!last ? "Continuer →" : id && previewReady ? "Voir ce que Rayan en pense →" : "Rayan termine sa lecture…"}
+            {!last ? t.common.continue : id && previewReady ? st.seeVerdict : st.finishing}
           </button>
         </div>
       </div>
@@ -145,6 +150,7 @@ export function Story({ draft }: { draft: Draft }) {
 }
 
 function Reading({ draft, colors }: { draft: Draft; colors: (a: string) => string }) {
+  const { t, num } = useI18n();
   const total = draft.stats.totalMessages;
   const read = useCountUp(total, READING_MS);
   // A spread of real messages scrolls under the counter
@@ -168,9 +174,9 @@ function Reading({ draft, colors }: { draft: Draft; colors: (a: string) => strin
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 pt-8">
       <Image src="/rayan/lecture.webp" alt="" width={800} height={800} priority className="mx-auto h-36 w-36 rounded-full object-cover" />
-      <p className="mt-3 text-center text-lg text-muted">Rayan lit</p>
-      <p className="text-center text-6xl font-bold tabular-nums sm:text-7xl">{read.toLocaleString("fr-FR")}</p>
-      <p className="mt-2 text-center text-lg text-muted">sur {total.toLocaleString("fr-FR")} messages</p>
+      <p className="mt-3 text-center text-lg text-muted">{t.story.reading}</p>
+      <p className="text-center text-6xl font-bold tabular-nums sm:text-7xl">{num(read)}</p>
+      <p className="mt-2 text-center text-lg text-muted">{t.story.ofMessages(num(total))}</p>
       <div className="mx-auto mt-6 h-3 w-full max-w-md overflow-hidden rounded-full bg-soft">
         <div className="h-full rounded-full bg-[#4f8ff7]" style={{ width: `${(read / total) * 100}%` }} />
       </div>
@@ -183,7 +189,19 @@ function Reading({ draft, colors }: { draft: Draft; colors: (a: string) => strin
   );
 }
 
-function Rhythm({ draft, colors, label }: { draft: Draft; colors: (a: string) => string; label: (a: string) => string }) {
+function Rhythm({
+  draft,
+  colors,
+  label,
+  longDate,
+}: {
+  draft: Draft;
+  colors: (a: string) => string;
+  label: (a: string) => string;
+  longDate: (ts: number) => string;
+}) {
+  const { t } = useI18n();
+  const st = t.story;
   const s = draft.stats;
   const people = s.participants.slice(0, 4);
   const maxHour = Math.max(...s.hours);
@@ -191,10 +209,10 @@ function Rhythm({ draft, colors, label }: { draft: Draft; colors: (a: string) =>
   const peak = s.hours.indexOf(maxHour);
   return (
     <>
-      <h1 className="text-[2rem] font-semibold leading-tight">Votre rythme.</h1>
+      <h1 className="text-[2rem] font-semibold leading-tight">{st.rhythmTitle}</h1>
       <div className="mt-6 flex flex-col gap-3">
         <div className="rounded-3xl bg-[#dccbff] p-6 text-[#3b1f7a]">
-          <p className="text-xl font-semibold">Temps de réponse médian</p>
+          <p className="text-xl font-semibold">{st.medianReply}</p>
           <div className="mt-4 grid grid-cols-2 gap-4">
             {people.map((p) => (
               <div key={p.alias}>
@@ -203,7 +221,7 @@ function Rhythm({ draft, colors, label }: { draft: Draft; colors: (a: string) =>
                 </p>
                 <p className="mt-1">
                   <CountUp value={Math.max(1, Math.round(p.medianReplyMinutes ?? 0))} className="text-5xl font-bold" />{" "}
-                  <span className="text-lg">min</span>
+                  <span className="text-lg">{st.minutes}</span>
                 </p>
               </div>
             ))}
@@ -211,33 +229,33 @@ function Rhythm({ draft, colors, label }: { draft: Draft; colors: (a: string) =>
         </div>
         {s.busiestDay && (
           <div className="rounded-3xl bg-[#ffd3b5] p-6 text-[#6b2c00]">
-            <p className="text-xl font-semibold">Jour record</p>
+            <p className="text-xl font-semibold">{st.recordDay}</p>
             <p className="mt-3">
               <CountUp value={s.busiestDay.messages} className="text-5xl font-bold" />{" "}
-              <span>messages le {longDate(Date.parse(s.busiestDay.date))}</span>
+              <span>{st.messagesOn(longDate(Date.parse(s.busiestDay.date)))}</span>
             </p>
           </div>
         )}
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-3xl bg-[#bff0de] p-6 text-[#0f3d32]">
-            <p className="text-xl font-semibold">Série</p>
+            <p className="text-xl font-semibold">{st.streak}</p>
             <p className="mt-3">
-              <CountUp value={s.longestStreakDays} className="text-5xl font-bold" /> <span>jours</span>
+              <CountUp value={s.longestStreakDays} className="text-5xl font-bold" /> <span>{st.days}</span>
             </p>
           </div>
           <div className="rounded-3xl bg-[#ffd0dc] p-6 text-[#7a0f33]">
-            <p className="text-xl font-semibold">Plus long silence</p>
+            <p className="text-xl font-semibold">{st.longestSilence}</p>
             {s.longestSilence ? (
               <p className="mt-3">
-                <CountUp value={Math.round(s.longestSilence.days)} className="text-5xl font-bold" /> <span>jours</span>
+                <CountUp value={Math.round(s.longestSilence.days)} className="text-5xl font-bold" /> <span>{st.days}</span>
               </p>
             ) : (
-              <p className="mt-3 text-lg">Jamais plus d&apos;un jour sans vous parler.</p>
+              <p className="mt-3 text-lg">{st.neverSilent}</p>
             )}
           </div>
         </div>
         <div className="rounded-3xl bg-[#fde8a8] p-6 text-[#4a3a00]">
-          <p className="text-xl font-semibold">Par heure</p>
+          <p className="text-xl font-semibold">{st.byHour}</p>
           <div className="mt-4 flex h-28 items-end gap-[3px]">
             {s.hours.map((h, i) => (
               <div
@@ -252,13 +270,12 @@ function Rhythm({ draft, colors, label }: { draft: Draft; colors: (a: string) =>
             ))}
           </div>
           <div className="mt-2 flex justify-between text-sm opacity-70">
-            <span>00 h</span>
-            <span>06 h</span>
-            <span>12 h</span>
-            <span>18 h</span>
+            {["00", "06", "12", "18"].map((h) => (
+              <span key={h}>{st.hour(h)}</span>
+            ))}
           </div>
           <p className="mt-3 opacity-80">
-            {late} % entre 22 h et 3 h · pic à {String(peak).padStart(2, "0")} h
+            {st.lateNight(late, String(peak).padStart(2, "0"))}
           </p>
           <style>{`@keyframes barup{from{height:0}}`}</style>
         </div>
@@ -268,13 +285,14 @@ function Rhythm({ draft, colors, label }: { draft: Draft; colors: (a: string) =>
 }
 
 function Words({ draft, colors, label }: { draft: Draft; colors: (a: string) => string; label: (a: string) => string }) {
+  const { t } = useI18n();
   const people = draft.stats.participants.slice(0, 4);
   return (
     <>
-      <h1 className="text-[2rem] font-semibold leading-tight">Vos mots.</h1>
+      <h1 className="text-[2rem] font-semibold leading-tight">{t.story.wordsTitle}</h1>
       <div className="mt-6 flex flex-col gap-3">
         <div className="rounded-3xl bg-[#bff0de] p-6 text-[#0f3d32]">
-          <p className="text-xl font-semibold">Les mots qui reviennent</p>
+          <p className="text-xl font-semibold">{t.story.topWords}</p>
           <div className="mt-4 grid grid-cols-2 gap-4">
             {people.map((p) => (
               <div key={p.alias}>
@@ -291,7 +309,7 @@ function Words({ draft, colors, label }: { draft: Draft; colors: (a: string) => 
           </div>
         </div>
         <div className="rounded-3xl bg-[#fde8a8] p-6 text-[#4a3a00]">
-          <p className="text-xl font-semibold">Les emojis qui reviennent</p>
+          <p className="text-xl font-semibold">{t.story.topEmojis}</p>
           <div className="mt-4 grid grid-cols-2 gap-4">
             {people.map((p) => (
               <div key={p.alias}>
@@ -312,13 +330,9 @@ function Words({ draft, colors, label }: { draft: Draft; colors: (a: string) => 
   );
 }
 
-function dayMessages(messages: Message[], which: "first" | "last"): BubbleItem[] {
+function dayMessages(messages: Message[], which: "first" | "last", mediaLabel: string): BubbleItem[] {
   const day = isoDay(which === "first" ? messages[0].ts : messages[messages.length - 1].ts);
   const sameDay = messages.filter((m) => isoDay(m.ts) === day && (m.text || m.media));
   const pick = which === "first" ? sameDay.slice(0, 6) : sameDay.slice(-6);
-  return pick.map((m) => ({ sender: m.sender, text: m.text || "📷 média" }));
-}
-
-function longDate(ts: number) {
-  return new Date(ts).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return pick.map((m) => ({ sender: m.sender, text: m.text || mediaLabel }));
 }

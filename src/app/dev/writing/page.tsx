@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { WritingScreen } from "@/app/c/[id]/writing-screen";
+import { WritingScreen } from "@/app/[lang]/c/[id]/writing-screen";
 
 // Dev only: preview of the post-payment waiting screen
 export default function DevWriting() {

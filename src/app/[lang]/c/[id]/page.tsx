@@ -2,10 +2,11 @@ import { notFound } from "next/navigation";
 import { ownedRecord } from "@/lib/access";
 import { siteUrl } from "@/lib/email";
 import { listFollowUps } from "@/lib/store";
+import { visitor } from "@/lib/visitor";
 import { ChatView } from "./chat-view";
 
-export default async function ChatPage(props: PageProps<"/c/[id]">) {
-  const { id } = await props.params;
+export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
+  const { id, lang } = await props.params;
   const record = await ownedRecord(id);
   if (!record) notFound();
   const followUps = (await listFollowUps(id)).filter((f) => f.status !== "awaiting_payment");
@@ -20,7 +21,8 @@ export default async function ChatPage(props: PageProps<"/c/[id]">) {
         firstDate={record.stats.firstDate}
         me={record.uploaderAlias}
         lang={record.lang}
-        shareUrl={`${siteUrl()}/s/${record.shareId}`}
+        currency={(await visitor()).currency}
+        shareUrl={`${siteUrl()}/${lang}/s/${record.shareId}`}
         initial={{
           preview: record.preview,
           report: record.report,

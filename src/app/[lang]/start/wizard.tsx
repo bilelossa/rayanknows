@@ -2,29 +2,35 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Avatar, colorFor, CountUp } from "@/app/components/motion";
-import { loadExport } from "@/lib/chat/load";
+import { useI18n } from "@/i18n/client";
+import type { Messages } from "@/i18n/messages";
+import { Rich } from "@/i18n/rich";
+import { ExportError, loadExport } from "@/lib/chat/load";
 import { computeStats, type ChatStats } from "@/lib/chat/stats";
 import { renameParticipants, suggestedName } from "@/lib/chat/rename";
-import type { ChatKind, ParsedChat, ReportLang } from "@/lib/chat/types";
+import { REPORT_LANGS, type ChatKind, type ParsedChat, type ReportLang } from "@/lib/chat/types";
 import { Story } from "./story";
 
-const KINDS: { id: ChatKind; emoji: string; title: string; hint: string }[] = [
-  { id: "couple", emoji: "💌", title: "Romantique", hint: "Couple, crush, situationship, ex…" },
-  { id: "group", emoji: "😂", title: "Groupe d'amis", hint: "Les potes, la promo, le club, la team…" },
-  { id: "friend", emoji: "🫶", title: "Un·e ami·e", hint: "Meilleur·e ami·e, ami·e d'enfance…" },
-  { id: "family", emoji: "🏠", title: "Famille", hint: "Le groupe famille, ta mère, tes frères et sœurs…" },
-  { id: "work", emoji: "📋", title: "Travail / équipe", hint: "Collègues, projet, associés…" },
-  { id: "other", emoji: "🤷", title: "Autre", hint: "Colocs, voisins ou autre chose…" },
+const KINDS: { id: ChatKind; emoji: string }[] = [
+  { id: "couple", emoji: "💌" },
+  { id: "group", emoji: "😂" },
+  { id: "friend", emoji: "🫶" },
+  { id: "family", emoji: "🏠" },
+  { id: "work", emoji: "📋" },
+  { id: "other", emoji: "🤷" },
 ];
 
-const LANGS: { id: ReportLang; flag: string; label: string }[] = [
-  { id: "fr", flag: "🇫🇷", label: "Français" },
-  { id: "en", flag: "🇬🇧", label: "Anglais" },
-  { id: "es", flag: "🇪🇸", label: "Espagnol" },
-  { id: "pt", flag: "🇧🇷", label: "Portugais" },
-  { id: "it", flag: "🇮🇹", label: "Italien" },
-  { id: "ar", flag: "🇲🇦", label: "Arabe" },
-];
+const REPORT_FLAGS: Record<ReportLang, string> = { fr: "🇫🇷", en: "🇬🇧", es: "🇪🇸", pt: "🇧🇷", it: "🇮🇹", de: "🇩🇪", ar: "🇲🇦" };
+
+/** Report languages, named in the site language ("Englisch", "Inglés"…), the site's own first */
+function reportLangs(intl: string, current: ReportLang) {
+  const names = new Intl.DisplayNames([intl], { type: "language" });
+  const label = (l: ReportLang) => {
+    const name = names.of(l) ?? l;
+    return name.charAt(0).toLocaleUpperCase(intl) + name.slice(1);
+  };
+  return [current, ...REPORT_LANGS.filter((l) => l !== current)].map((id) => ({ id, flag: REPORT_FLAGS[id], label: label(id) }));
+}
 
 const STEPS = 8;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -43,6 +49,8 @@ export type Draft = {
 };
 
 export function Wizard() {
+  const { locale, t, intl } = useI18n();
+  const w = t.wizard;
   const [step, setStep] = useState(0);
   const [kind, setKind] = useState<ChatKind | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -52,7 +60,8 @@ export function Wizard() {
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [me, setMe] = useState<string | null>(null);
-  const [lang, setLang] = useState<ReportLang>("fr");
+  const [lang, setLang] = useState<ReportLang>(locale);
+  const langs = useMemo(() => reportLangs(intl, locale), [intl, locale]);
   const [note, setNote] = useState("");
   const [email, setEmail] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -75,7 +84,7 @@ export function Wizard() {
       setNames(Object.fromEntries(Object.entries(parsed.participants).map(([alias, display]) => [alias, suggestedName(alias, display)])));
       setMe(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Fichier illisible.");
+      setError(e instanceof ExportError ? t.errors[e.code] : t.errors.unreadable);
       setRawChat(null);
     }
     setReading(false);
@@ -107,7 +116,7 @@ export function Wizard() {
       <header className="sticky top-0 z-10 flex items-center gap-4 border-b border-line bg-paper px-4 py-4">
         <button
           type="button"
-          aria-label="Retour"
+          aria-label={t.common.back}
           onClick={() => (step ? setStep(step - 1) : history.back())}
           className="text-2xl leading-none text-muted"
         >
@@ -117,14 +126,14 @@ export function Wizard() {
           <div className="h-full rounded-full bg-ink transition-all duration-500" style={{ width: `${((step + 1) / STEPS) * 100}%` }} />
         </div>
         <span className="text-sm text-muted tabular-nums">
-          {step + 1} sur {STEPS}
+          {t.common.stepOf(step + 1, STEPS)}
         </span>
       </header>
 
       <main key={step} className="rise mx-auto w-full max-w-xl flex-1 px-5 pb-32 pt-8">
         {step === 0 && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">Quel type de conversation veux-tu que Rayan lise ?</h1>
+            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.kindTitle}</h1>
             <div className="mt-7 flex flex-col gap-3">
               {KINDS.map((k) => (
                 <button
@@ -137,8 +146,8 @@ export function Wizard() {
                 >
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-soft text-2xl">{k.emoji}</span>
                   <span>
-                    <span className="block text-lg font-medium">{k.title}</span>
-                    <span className="block text-muted">{k.hint}</span>
+                    <span className="block text-lg font-medium">{w.kinds[k.id].title}</span>
+                    <span className="block text-muted">{w.kinds[k.id].hint}</span>
                   </span>
                 </button>
               ))}
@@ -148,7 +157,7 @@ export function Wizard() {
 
         {step === 1 && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">Importe ta discussion WhatsApp</h1>
+            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.importTitle}</h1>
             <button
               type="button"
               onClick={() => input.current?.click()}
@@ -157,34 +166,33 @@ export function Wizard() {
               }`}
             >
               {reading ? (
-                <span className="text-lg">Lecture en privé…</span>
+                <span className="text-lg">{w.readingPrivately}</span>
               ) : stats ? (
                 <>
                   <CountUp value={stats.totalMessages} className="text-6xl font-bold text-[#1d3f7a] sm:text-7xl" />
-                  <span className="mt-2 text-xl text-[#5577a8]">messages</span>
-                  <span className={`mt-5 font-semibold ${signal(stats.totalMessages).color}`}>{signal(stats.totalMessages).label}</span>
-                  <span className="mt-auto text-sm text-[#5577a8]">Touche pour changer de conversation</span>
+                  <span className="mt-2 text-xl text-[#5577a8]">{t.common.messages}</span>
+                  <span className={`mt-5 font-semibold ${signal(stats.totalMessages, w).color}`}>{signal(stats.totalMessages, w).label}</span>
+                  <span className="mt-auto text-sm text-[#5577a8]">{w.tapToChange}</span>
                 </>
               ) : (
                 <>
                   <span className="text-5xl">📄</span>
-                  <span className="mt-4 text-xl font-medium">Choisis le fichier</span>
-                  <span className="mt-1 text-muted">.zip ou .txt exporté depuis WhatsApp</span>
-                  <span className="mt-8 text-sm text-muted">🛡️ Lu sur ton téléphone. Personne dans la conv n&apos;est prévenu.</span>
+                  <span className="mt-4 text-xl font-medium">{w.chooseFile}</span>
+                  <span className="mt-1 text-muted">{w.fileHint}</span>
+                  <span className="mt-8 text-sm text-muted">{w.privacy}</span>
                 </>
               )}
             </button>
             <input ref={input} type="file" accept=".txt,.zip,text/plain,application/zip" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
             {error && <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-red-700">{error}</p>}
             <details className="mt-4 rounded-2xl border border-line p-4">
-              <summary className="cursor-pointer font-medium">Comment exporter ma discussion ?</summary>
+              <summary className="cursor-pointer font-medium">{w.howToExport}</summary>
               <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-muted">
-                <li>Ouvre la conversation dans WhatsApp.</li>
-                <li>iPhone : touche le nom en haut. Android : ⋮ puis Plus.</li>
-                <li>
-                  Choisis <b>Exporter la discussion</b>, puis <b>Sans les médias</b>.
-                </li>
-                <li>Enregistre le fichier dans « Fichiers », puis reviens ici le choisir.</li>
+                {w.exportSteps.map((stepText) => (
+                  <li key={stepText}>
+                    <Rich text={stepText} />
+                  </li>
+                ))}
               </ol>
             </details>
           </>
@@ -192,7 +200,7 @@ export function Wizard() {
 
         {step === 2 && stats && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">Qui parle le plus</h1>
+            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.whoTalksTitle}</h1>
             <div className="mt-8 flex flex-col gap-6">
               {stats.participants.slice(0, 8).map((p, i) => (
                 <div key={p.alias}>
@@ -222,8 +230,8 @@ export function Wizard() {
 
         {step === 3 && rawStats && rawChat && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">Mets les noms au propre</h1>
-            <p className="mt-2 text-muted">Remplace les pseudos et les emojis par des prénoms simples, pour que Rayan sache qui est qui.</p>
+            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.namesTitle}</h1>
+            <p className="mt-2 text-muted">{w.namesHint}</p>
             <div className="mt-7 flex flex-col gap-3">
               {rawStats.participants.slice(0, 15).map((p) => (
                 <label key={p.alias} className="flex items-center gap-4 rounded-2xl border border-line p-3 focus-within:border-ink">
@@ -249,7 +257,7 @@ export function Wizard() {
 
         {step === 4 && stats && chat && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">Qui es-tu dans cette conversation ?</h1>
+            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.whoAreYouTitle}</h1>
             <div className="mt-7 flex flex-col gap-3">
               {stats.participants.slice(0, 12).map((p) => (
                 <button
@@ -271,10 +279,10 @@ export function Wizard() {
 
         {step === 5 && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">Choisis la langue de ton rapport</h1>
-            <p className="mt-2 text-muted">Elle peut être différente de celle de ta conversation.</p>
+            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.langTitle}</h1>
+            <p className="mt-2 text-muted">{w.langHint}</p>
             <div className="mt-7 flex flex-wrap gap-2.5">
-              {LANGS.map((l) => (
+              {langs.map((l) => (
                 <button
                   key={l.id}
                   type="button"
@@ -292,8 +300,8 @@ export function Wizard() {
 
         {step === 7 && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">Ton rapport sera envoyé ici</h1>
-            <p className="mt-2 text-muted">Pas de compte, pas de mot de passe. Juste ton e-mail pour recevoir le rapport.</p>
+            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.emailTitle}</h1>
+            <p className="mt-2 text-muted">{w.emailHint}</p>
             <label className="mt-7 flex items-center gap-3 rounded-2xl border border-line bg-soft px-4 py-4 focus-within:border-ink">
               <span className="text-xl">✉️</span>
               <input
@@ -302,7 +310,7 @@ export function Wizard() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="ton@email.com"
+                placeholder={w.emailPlaceholder}
                 className="w-full bg-transparent text-lg outline-none"
               />
             </label>
@@ -311,14 +319,14 @@ export function Wizard() {
 
         {step === 6 && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">Un truc à dire à Rayan avant qu&apos;il lise ?</h1>
-            <p className="mt-2 text-muted">Facultatif. Le contexte qu&apos;il ne peut pas deviner.</p>
+            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.noteTitle}</h1>
+            <p className="mt-2 text-muted">{w.noteHint}</p>
             <textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={500}
               rows={5}
-              placeholder="Ex : on s'est séparés en mars, je veux comprendre ce qui a coincé."
+              placeholder={w.notePlaceholder}
               className="mt-6 w-full rounded-2xl border border-line bg-soft p-4 text-lg outline-none focus:border-ink"
             />
           </>
@@ -335,7 +343,7 @@ export function Wizard() {
               step === STEPS - 1 ? "bg-ink shadow-[0_10px_30px_-8px_rgba(255,90,31,0.7)]" : "bg-ink"
             }`}
           >
-            {step === STEPS - 1 ? "✨ Créer mon rapport" : "Continuer →"}
+            {step === STEPS - 1 ? w.create : t.common.continue}
           </button>
         </div>
       </div>
@@ -343,8 +351,8 @@ export function Wizard() {
   );
 }
 
-function signal(total: number) {
-  if (total >= 2000) return { label: "📶 Signal excellent", color: "text-green-700" };
-  if (total >= 300) return { label: "📶 Bon signal", color: "text-green-700" };
-  return { label: "📶 Conversation courte, Rayan aura moins de matière", color: "text-amber-700" };
+function signal(total: number, w: Messages["wizard"]) {
+  if (total >= 2000) return { label: w.signal.excellent, color: "text-green-700" };
+  if (total >= 300) return { label: w.signal.good, color: "text-green-700" };
+  return { label: w.signal.short, color: "text-amber-700" };
 }

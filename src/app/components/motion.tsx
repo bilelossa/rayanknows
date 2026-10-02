@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useI18n } from "@/i18n/client";
 
 function prefersReducedMotion() {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -30,7 +31,8 @@ export function useCountUp(target: number, durationMs = 1400, delayMs = 0) {
 
 export function CountUp({ value, durationMs, delayMs, className }: { value: number; durationMs?: number; delayMs?: number; className?: string }) {
   const n = useCountUp(value, durationMs, delayMs);
-  return <span className={`tabular-nums ${className ?? ""}`}>{n.toLocaleString("fr-FR")}</span>;
+  const { num } = useI18n();
+  return <span className={`tabular-nums ${className ?? ""}`}>{num(n)}</span>;
 }
 
 const PALETTE = ["#20b8a6", "#3b82f6", "#e1306c", "#f59e0b", "#8b5cf6", "#10b981", "#ef4444", "#0ea5e9"];

@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ReportView } from "@/app/components/report-view";
+import { useI18n } from "@/i18n/client";
+import { errorText } from "@/i18n/errors";
 import type { FollowUpTopic } from "@/lib/ai/pipeline";
 import type { ReportLang } from "@/lib/chat/types";
-import { PRICES } from "@/lib/pricing";
+import { priceLabel, priceOf, type Currency } from "@/lib/pricing";
 import { FollowUps } from "./follow-up";
 import { WritingScreen } from "./writing-screen";
 
@@ -25,11 +27,14 @@ type Props = {
   firstDate: string;
   me: string | null;
   lang: ReportLang;
+  /** Euro zone pays in €, everyone else in $ */
+  currency: Currency;
   shareUrl: string;
   initial: LiveState;
 };
 
-export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, initial }: Props) {
+export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, currency, shareUrl, initial }: Props) {
+  const { t, intl, num } = useI18n();
   const [state, setState] = useState<LiveState>(initial);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,9 +60,10 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
       .then(async (res) => {
         const data = await res.json();
         if (res.ok) setState((s) => ({ ...s, preview: data.preview }));
-        else setError(data.error);
+        else setError(errorText(t, data.error, "previewFailed"));
       })
-      .catch(() => setError("Connexion perdue."));
+      .catch(() => setError(t.errors.connection));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per chat
   }, [id, state.preview]);
 
   async function unlock() {
@@ -66,7 +72,7 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
     const res = await fetch(`/api/chats/${id}/checkout`, { method: "POST" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(data.error ?? "Paiement indisponible.");
+      setError(errorText(t, data.error, "paymentUnavailable"));
       setPaying(false);
       return;
     }
@@ -89,32 +95,30 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
         ) : (
           <WritingScreen participants={participants} me={me} totalMessages={totalMessages} perPerson={perPerson} firstDate={firstDate} />
         )}
-        {state.reportStatus === "error" && <Retry onRetry={unlock} />}
-        {state.reportStatus === "done" && <FollowUps id={id} participants={participants} me={me} lang={lang} state={state} setState={setState} />}
+        {state.reportStatus === "error" && <Retry onRetry={unlock} text={t.chat.retryText} button={t.chat.retry} />}
+        {state.reportStatus === "done" && <FollowUps id={id} participants={participants} me={me} lang={lang} currency={currency} state={state} setState={setState} />}
       </>
     );
   }
 
   return (
     <div>
-      {!state.preview && !error && <p className="py-24 text-center text-lg text-muted">Rayan termine sa lecture…</p>}
-      {state.preview && <ReportView markdown={state.preview} participants={participants} uploaderAlias={me} lang={lang} kicker="Aperçu" />}
+      {!state.preview && !error && <p className="py-24 text-center text-lg text-muted">{t.story.finishing}</p>}
+      {state.preview && <ReportView markdown={state.preview} participants={participants} uploaderAlias={me} lang={lang} kicker={t.chat.previewKicker} />}
 
       {(state.preview || error) && (
         <div className="mt-10 rounded-3xl bg-ink p-6 text-white">
-          <p className="font-serif text-3xl leading-tight">La suite, c&apos;est là que ça devient vrai.</p>
-          <p className="mt-2 text-white/70">
-            Le rapport complet sur vos {totalMessages.toLocaleString("fr-FR")} messages, chapitre par chapitre. Paiement unique.
-          </p>
+          <p className="font-serif text-3xl leading-tight">{t.chat.paywallTitle}</p>
+          <p className="mt-2 text-white/70">{t.chat.paywallText(num(totalMessages))}</p>
           <button
             type="button"
             onClick={unlock}
             disabled={paying}
             className="mt-5 w-full rounded-2xl bg-white px-6 py-4 text-lg font-medium text-ink disabled:opacity-60"
           >
-            {paying ? "Ouverture du paiement…" : `Lire le rapport complet · ${PRICES.report.label}`}
+            {paying ? t.common.openingPayment : t.chat.unlock(priceLabel(priceOf("report", currency), intl))}
           </button>
-          <p className="mt-3 text-center text-sm text-white/50">Apple Pay, Google Pay ou carte · paiement sécurisé par Stripe</p>
+          <p className="mt-3 text-center text-sm text-white/50">{t.chat.paymentMethods}</p>
         </div>
       )}
 
@@ -123,12 +127,12 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
   );
 }
 
-function Retry({ onRetry }: { onRetry: () => void }) {
+function Retry({ onRetry, text, button }: { onRetry: () => void; text: string; button: string }) {
   return (
     <div className="mt-8 rounded-2xl bg-red-50 p-5 text-red-800">
-      <p>Rayan a eu un souci en écrivant ton rapport. Ton paiement est bien enregistré.</p>
+      <p>{text}</p>
       <button type="button" onClick={onRetry} className="mt-3 rounded-xl bg-red-800 px-4 py-2 text-white">
-        Relancer l&apos;écriture
+        {button}
       </button>
     </div>
   );

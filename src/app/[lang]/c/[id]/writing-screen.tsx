@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useI18n } from "@/i18n/client";
 
 type Props = {
   participants: Record<string, string>;
@@ -16,6 +17,8 @@ const FLOATERS = ["💬", "❤️", "😂", "🫣", "💔", "🌙", "📍", "�
 
 /** Shown between payment and the first words of the report. Long chats take a minute to read. */
 export function WritingScreen({ participants, me, totalMessages, perPerson, firstDate, followUp }: Props) {
+  const { t, intl, num } = useI18n();
+  const w = t.writing;
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const started = Date.now();
@@ -23,23 +26,22 @@ export function WritingScreen({ participants, me, totalMessages, perPerson, firs
     return () => clearInterval(t);
   }, []);
 
-  const name = (alias: string) => (alias === me ? "toi" : (participants[alias] ?? alias));
+  const name = (alias: string) => (alias === me ? w.you : (participants[alias] ?? alias));
   const others = perPerson.filter((p) => p.alias !== me);
-  const month = new Date(firstDate).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
-  const fmt = (n: number) => n.toLocaleString("fr-FR");
+  const month = new Date(firstDate).toLocaleDateString(intl, { month: "long", year: "numeric", timeZone: "UTC" });
 
   const steps = followUp
-    ? ["Rayan rouvre votre conversation…", "Il relit ce qu'il t'a déjà dit…", "Il cherche ce qu'il n'a pas encore vu…", "Il creuse ta question…", "Il commence à écrire…"]
+    ? w.followUpSteps
     : [
-        "Rayan ouvre votre conversation…",
-        `Il remonte jusqu'à vos premiers messages, en ${month}…`,
-        ...others.slice(0, 2).map((p) => `Il lit les ${fmt(p.messages)} messages de ${name(p.alias)}…`),
-        me ? `Puis les tiens. Tous.` : `Il lit chaque message, un par un…`,
-        "Il surligne les phrases qui comptent…",
-        "Il cherche le moment où tout a basculé…",
-        "Il note ce que personne n'ose dire…",
-        "Il prend une grande inspiration…",
-        "Il commence à écrire…",
+        w.steps.open,
+        w.steps.firstMessages(month),
+        ...others.slice(0, 2).map((p) => w.steps.readsOf(num(p.messages), name(p.alias))),
+        me ? w.steps.thenYours : w.steps.eachOne,
+        w.steps.highlights,
+        w.steps.turningPoint,
+        w.steps.unsaid,
+        w.steps.breath,
+        w.steps.writes,
       ];
 
   // Long chats are read in slices first, so they take longer before the first word
@@ -51,7 +53,7 @@ export function WritingScreen({ participants, me, totalMessages, perPerson, firs
     <div className="pt-4">
       <div className="relative overflow-hidden rounded-3xl">
         {/* Rayan reading, looping; the still image shows while it loads or if motion is reduced */}
-        <video autoPlay muted loop playsInline poster="/rayan/enquete.webp" className="block w-full" aria-label="Rayan lit votre conversation">
+        <video autoPlay muted loop playsInline poster="/rayan/enquete.webp" className="block w-full" aria-label={w.videoLabel}>
           <source src="/rayan/enquete.webm" type="video/webm" />
           <source src="/rayan/enquete.mp4" type="video/mp4" />
         </video>
@@ -67,7 +69,7 @@ export function WritingScreen({ participants, me, totalMessages, perPerson, firs
         ))}
       </div>
 
-      <h1 className="mt-8 text-center font-serif text-[2.2rem] leading-tight">Rayan est sur l&apos;affaire.</h1>
+      <h1 className="mt-8 text-center font-serif text-[2.2rem] leading-tight">{w.title}</h1>
       <p key={step} className="rise mt-3 min-h-[3.5rem] text-center text-lg text-muted">
         {step}
       </p>
@@ -76,13 +78,13 @@ export function WritingScreen({ participants, me, totalMessages, perPerson, firs
         <div className="h-full rounded-full bg-ink transition-[width] duration-500" style={{ width: `${progress * 100}%` }} />
       </div>
       {!followUp && (
-        <p className="mt-3 text-center text-sm text-muted tabular-nums">{fmt(totalMessages)} messages à lire, sans en sauter un seul</p>
+        <p className="mt-3 text-center text-sm text-muted tabular-nums">{w.toRead(num(totalMessages))}</p>
       )}
 
       <div className="mt-10 rounded-2xl bg-soft p-4 text-center text-muted">
-        Tu peux fermer cette page : on t&apos;envoie le rapport par e-mail dès qu&apos;il est prêt.
+        {w.closeHint}
         <br />
-        <span className="text-sm">Pense à vérifier tes spams 📬</span>
+        <span className="text-sm">{w.spamHint}</span>
       </div>
 
       <style>{`

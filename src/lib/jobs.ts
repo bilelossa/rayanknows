@@ -58,8 +58,8 @@ export async function runReport(chatId: string) {
     const s = await suggestFollowUps(text, record.lang).catch(() => null);
     if (s) await updateRecord(chatId, { suggestions: s.topics });
     if (record.email) {
-      const pdf = await pdfFor(record, text, "Rapport");
-      const sent = await sendReportReady({ to: record.email, chatId, accessKey: record.accessKey, names: names(record), pdf });
+      const pdf = await pdfFor(record, text, false);
+      const sent = await sendReportReady({ to: record.email, chatId, accessKey: record.accessKey, names: names(record), lang: record.lang, pdf });
       if (!sent.error) await updateRecord(chatId, { emailSentAt: new Date().toISOString() });
       else await sendAlert("E-mail du rapport non envoyé", `${names(record)} → ${record.email}\n${String(sent.error)}`);
     }
@@ -87,8 +87,8 @@ export async function runFollowUp(followUpId: string) {
     await updateFollowUp(followUpId, { report: text, status: "done" });
     await updateRecord(record.id, { usage: [...record.usage, ...run.notesUsage, usageOf(final)] });
     if (record.email) {
-      const pdf = await pdfFor(record, text, "Rapport approfondi", " (approfondi)");
-      const sent = await sendReportReady({ to: record.email, chatId: record.id, accessKey: record.accessKey, names: names(record), followUp: true, pdf });
+      const pdf = await pdfFor(record, text, true);
+      const sent = await sendReportReady({ to: record.email, chatId: record.id, accessKey: record.accessKey, names: names(record), lang: record.lang, followUp: true, pdf });
       if (sent.error) await sendAlert("E-mail d'approfondissement non envoyé", `${names(record)} → ${record.email}\n${String(sent.error)}`);
     }
   } catch (error) {
@@ -99,17 +99,17 @@ export async function runFollowUp(followUpId: string) {
 }
 
 /** A failed PDF must not block the email: it then goes out with the link only */
-async function pdfFor(record: ChatRecord, markdown: string, kicker: string, suffix = "") {
+async function pdfFor(record: ChatRecord, markdown: string, followUp: boolean) {
   try {
     const content = await renderReportPdf({
       markdown,
       participants: record.participants,
       uploaderAlias: record.uploaderAlias,
       lang: record.lang,
-      kicker,
+      followUp,
       date: new Date(record.createdAt),
     });
-    return { filename: pdfFileName(record.participants, suffix), content };
+    return { filename: pdfFileName(record.participants, record.lang, followUp), content };
   } catch (error) {
     console.error("pdf", record.id, error);
     return undefined;

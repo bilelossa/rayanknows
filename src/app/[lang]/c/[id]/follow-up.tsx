@@ -4,30 +4,27 @@ import Image from "next/image";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { RayanAvatar } from "@/app/components/rayan";
 import { ReportView } from "@/app/components/report-view";
+import { useI18n } from "@/i18n/client";
+import { errorText } from "@/i18n/errors";
 import type { FollowUpTopic } from "@/lib/ai/pipeline";
 import type { ReportLang } from "@/lib/chat/types";
-import { PRICES } from "@/lib/pricing";
+import { priceLabel, priceOf, type Currency } from "@/lib/pricing";
 import type { LiveState } from "./chat-view";
 import { WritingScreen } from "./writing-screen";
-
-const INSPIRATION = [
-  "Est-ce qu'elle/il m'aime vraiment autant que moi ?",
-  "Qu'est-ce que j'aurais dû dire pendant notre plus grosse dispute ?",
-  "Comment on se parlait au début, et qu'est-ce qui a changé ?",
-  "Qu'est-ce que je ne vois pas chez moi dans cette conversation ?",
-  "Est-ce qu'on a un avenir ensemble ? Sois honnête.",
-];
 
 type Props = {
   id: string;
   participants: Record<string, string>;
   me: string | null;
   lang: ReportLang;
+  currency: Currency;
   state: LiveState;
   setState: Dispatch<SetStateAction<LiveState>>;
 };
 
-export function FollowUps({ id, participants, me, lang, state, setState }: Props) {
+export function FollowUps({ id, participants, me, lang, currency, state, setState }: Props) {
+  const { t, intl } = useI18n();
+  const f = t.followUp;
   const [topics, setTopics] = useState<FollowUpTopic[]>(state.suggestions ?? []);
   const [picked, setPicked] = useState<Set<number>>(new Set([0, 1, 2]));
   const [text, setText] = useState("");
@@ -47,7 +44,7 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
   const writing = state.followUps.some((f) => f.status === "writing");
   const request = [
     ...topics.filter((_, i) => picked.has(i)).map((t) => `- ${t.title} : ${t.description}`),
-    text.trim() ? `Ce que je veux savoir, avec mes mots : ${text.trim()}` : "",
+    text.trim() ? `${f.ownWords} ${text.trim()}` : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -62,7 +59,7 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(data.error ?? "Paiement indisponible.");
+      setError(errorText(t, data.error, "paymentUnavailable"));
       setPaying(false);
       return;
     }
@@ -78,19 +75,19 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
 
   return (
     <>
-      {state.followUps.map((f, i) => (
-        <div key={f.id} className="mt-16 border-t-4 border-ink pt-10">
-          {f.report ? (
+      {state.followUps.map((fu, i) => (
+        <div key={fu.id} className="mt-16 border-t-4 border-ink pt-10">
+          {fu.report ? (
             <ReportView
-              markdown={f.report}
+              markdown={fu.report}
               participants={participants}
               uploaderAlias={me}
               lang={lang}
-              kicker={`Rapport ${i + 2}`}
-              pdfUrl={f.status === "done" ? `/api/chats/${id}/pdf?f=${f.id}` : undefined}
+              kicker={f.kicker(i + 2)}
+              pdfUrl={fu.status === "done" ? `/api/chats/${id}/pdf?f=${fu.id}` : undefined}
             />
-          ) : f.status === "error" ? (
-            <p className="rounded-2xl bg-red-50 p-5 text-red-800">Rayan a eu un souci sur ce rapport. Écris-nous, on le relance.</p>
+          ) : fu.status === "error" ? (
+            <p className="rounded-2xl bg-red-50 p-5 text-red-800">{f.error}</p>
           ) : (
             <WritingScreen participants={participants} me={me} totalMessages={0} perPerson={[]} firstDate={new Date().toISOString()} followUp />
           )}
@@ -99,12 +96,12 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
 
       {!writing && (
         <section className="mt-16 rounded-3xl border border-line bg-soft/60 p-5 sm:p-7">
-          <h2 className="text-[1.9rem] font-semibold">Continue l&apos;analyse</h2>
+          <h2 className="text-[1.9rem] font-semibold">{f.title}</h2>
           <Image src="/rayan/enquete.webp" alt="" width={1400} height={788} className="mt-5 w-full rounded-2xl" />
 
           {topics.length > 0 && (
             <>
-              <p className="mt-6 text-lg font-medium">Inclus dans le prochain rapport</p>
+              <p className="mt-6 text-lg font-medium">{f.included}</p>
               <div className="mt-3 flex flex-col gap-3">
                 {topics.map((t, i) => {
                   const on = picked.has(i);
@@ -146,22 +143,22 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
           <div className="mt-5 overflow-hidden rounded-2xl border border-line bg-white">
             <div className="flex items-center gap-3 border-b border-line p-4">
               <RayanAvatar size={40} />
-              <span className="text-lg font-medium">Écris à Rayan</span>
+              <span className="text-lg font-medium">{f.writeTo}</span>
             </div>
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
               rows={5}
               maxLength={1200}
-              placeholder="Je pense que… Tu as oublié… Je voudrais savoir si…"
+              placeholder={f.placeholder}
               className="w-full resize-none p-4 text-lg outline-none"
             />
             <button type="button" onClick={() => setShowIdeas(!showIdeas)} className="w-full border-t border-line p-3 text-muted">
-              💡 Besoin d&apos;inspiration ? {showIdeas ? "▴" : "▾"}
+              {f.needIdeas} {showIdeas ? "▴" : "▾"}
             </button>
             {showIdeas && (
               <div className="flex flex-col gap-2 border-t border-line p-3">
-                {INSPIRATION.map((idea) => (
+                {f.ideas.map((idea) => (
                   <button key={idea} type="button" onClick={() => setText(idea)} className="rounded-xl bg-soft px-3 py-2 text-left">
                     {idea}
                   </button>
@@ -176,7 +173,7 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
             onClick={create}
             className="mt-6 w-full rounded-2xl bg-ink px-6 py-4 text-lg font-medium text-white shadow-[0_10px_30px_-8px_rgba(79,143,247,0.7)] disabled:bg-[#9a9a9a]"
           >
-            {paying ? "Ouverture du paiement…" : `✨ Créer mon prochain rapport · ${PRICES.followUp.label}`}
+            {paying ? t.common.openingPayment : f.create(priceLabel(priceOf("followUp", currency), intl))}
           </button>
           {error && <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-red-700">{error}</p>}
         </section>

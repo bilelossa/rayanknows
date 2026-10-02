@@ -12,5 +12,3 @@ export function RayanAvatar({ size = 56 }: { size?: number }) {
     />
   );
 }
-
-export const RAYAN_TAGLINE = "Il a tout lu. Il a un avis sur tout. Et il te le dit en face, avec amour.";

@@ -272,6 +272,7 @@ const LANGUAGE_NAMES_SHORT: Record<ReportLang, string> = {
   es: "Spanish",
   pt: "Brazilian Portuguese",
   it: "Italian",
+  de: "German",
   ar: "Arabic",
 };
 

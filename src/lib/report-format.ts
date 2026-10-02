@@ -8,6 +8,7 @@ export const CHAPTER: Record<ReportLang, string> = {
   es: "Capítulo",
   pt: "Capítulo",
   it: "Capitolo",
+  de: "Kapitel",
   ar: "الفصل",
 };
 

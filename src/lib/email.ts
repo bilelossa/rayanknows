@@ -1,5 +1,6 @@
 import "server-only";
 import { Resend } from "resend";
+import { messages } from "@/i18n";
 
 const FROM = process.env.RAYAN_EMAIL_FROM ?? "Rayan <rayan@rayanknows.com>";
 /** The one real inbox (OVH redirect to the founder's mailbox): replies land there */
@@ -19,34 +20,40 @@ export async function sendReportReady(opts: {
   chatId: string;
   accessKey: string;
   names: string;
+  /** Report language: the email is written in it (site languages only, others get English) */
+  lang: string;
   followUp?: boolean;
   /** The report as a PDF, attached so people keep it */
   pdf?: { filename: string; content: Buffer };
 }) {
   if (!process.env.RESEND_API_KEY) return { id: null, error: "RESEND_API_KEY manquante" };
+  const t = messages(opts.lang).email;
   const link = magicLink(opts.chatId, opts.accessKey);
-  const subject = opts.followUp ? "Rayan a creusé ta question" : "Rayan a fini de lire votre conversation";
+  const subject = opts.followUp ? t.subjectFollowUp : t.subjectReady;
+  const title = opts.followUp ? t.titleFollowUp : t.titleReady;
+  const cta = opts.pdf ? t.ctaContinue : t.ctaRead;
+  const bold = (text: string) => escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
   <div style="max-width:520px;margin:0 auto;padding:32px 20px">
     <div style="background:#fff;border-radius:20px;padding:28px">
       <img src="${siteUrl()}/rayan/avatar.webp" width="56" height="56" alt="Rayan" style="border-radius:50%">
-      <h1 style="font-family:Georgia,serif;font-weight:400;font-size:28px;margin:18px 0 8px">${opts.followUp ? "Ton nouveau rapport est prêt." : "Ton rapport est prêt."}</h1>
-      <p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 18px">${escapeHtml(opts.names)} · Rayan a tout lu, et il a des choses à te dire.</p>
-      ${opts.pdf ? `<p style="font-size:16px;line-height:1.6;color:#111;margin:0 0 22px">📎 Ton rapport est <b>en pièce jointe</b>, en PDF : garde-le, il est à toi.</p>` : ""}
-      <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${opts.pdf ? "Continuer l'analyse avec Rayan →" : "Lire mon rapport →"}</a>
-      <p style="font-size:13px;line-height:1.5;color:#888;margin:22px 0 0">Ce lien ouvre ton espace sur n'importe quel appareil, pour relire tes rapports ou demander à Rayan d'aller plus loin. Ne le transfère pas : il donne accès à tes conversations.<br><br>Une question ? Réponds simplement à cet e-mail.</p>
+      <h1 style="font-family:Georgia,serif;font-weight:400;font-size:28px;margin:18px 0 8px">${escapeHtml(title)}</h1>
+      <p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 18px">${escapeHtml(t.intro(opts.names))}</p>
+      ${opts.pdf ? `<p style="font-size:16px;line-height:1.6;color:#111;margin:0 0 22px">${bold(t.pdfAttached)}</p>` : ""}
+      <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${escapeHtml(cta)}</a>
+      <p style="font-size:13px;line-height:1.5;color:#888;margin:22px 0 0">${escapeHtml(t.linkNote)}<br><br>${escapeHtml(t.question)}</p>
     </div>
   </div></body></html>`;
   // Plain-text alternative: HTML-only emails score worse with spam filters
   const text = [
-    opts.followUp ? "Ton nouveau rapport est prêt." : "Ton rapport est prêt.",
+    title,
     "",
-    `${opts.names} · Rayan a tout lu, et il a des choses à te dire.`,
-    opts.pdf ? "Ton rapport est en pièce jointe, en PDF : garde-le, il est à toi." : "",
+    t.intro(opts.names),
+    opts.pdf ? t.pdfAttached.replace(/\*\*/g, "").replace(/^📎 /, "") : "",
     "",
-    `${opts.pdf ? "Continuer l'analyse avec Rayan" : "Lire mon rapport"} : ${link}`,
+    `${cta.replace(/ →$/, "")} : ${link}`,
     "",
-    "Ce lien ouvre ton espace sur n'importe quel appareil. Ne le transfère pas : il donne accès à tes conversations.",
+    t.linkNote,
     "",
     "Rayan · rayanknows.com",
   ].join("\n");

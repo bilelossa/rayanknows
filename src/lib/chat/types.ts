@@ -18,5 +18,5 @@ export type ParsedChat = {
 
 export type ChatKind = "couple" | "group" | "friend" | "family" | "work" | "other";
 
-export const REPORT_LANGS = ["fr", "en", "es", "pt", "it", "ar"] as const;
+export const REPORT_LANGS = ["fr", "en", "es", "pt", "it", "de", "ar"] as const;
 export type ReportLang = (typeof REPORT_LANGS)[number];

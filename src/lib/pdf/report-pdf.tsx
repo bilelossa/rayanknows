@@ -2,6 +2,7 @@ import "server-only";
 import path from "node:path";
 import { Document, Font, Image, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
+import { intlOf, messages } from "@/i18n";
 import type { ReportLang } from "../chat/types";
 import { CHAPTER, segment, splitReport, type Bubble } from "../report-format";
 
@@ -131,8 +132,9 @@ export type PdfInput = {
   markdown: string;
   participants: Record<string, string>;
   uploaderAlias: string | null;
+  /** The PDF's labels follow the report language (English for languages the site doesn't have) */
   lang: ReportLang;
-  kicker: string;
+  followUp: boolean;
   date: Date;
 };
 
@@ -142,13 +144,15 @@ export async function renderReportPdf(input: PdfInput): Promise<Buffer> {
   const order = Object.keys(input.participants);
   const names = order.slice(0, 4).join(" & ");
   const me = input.uploaderAlias && input.participants[input.uploaderAlias] ? input.uploaderAlias : null;
-  const date = input.date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  const t = messages(input.lang);
+  const kicker = input.followUp ? t.pdf.kickerFollowUp : t.report.kicker;
+  const date = input.date.toLocaleDateString(intlOf(input.lang), { day: "numeric", month: "long", year: "numeric" });
 
   const doc = (
-    <Document title={title || "Rapport Rayan"} author="Rayan Knows" creator="rayanknows.com">
+    <Document title={title || "Rayan"} author="Rayan Knows" creator="rayanknows.com">
       <Page size="A4" style={s.cover}>
         <View>
-          <Text style={s.kicker}>{`RAYAN · ${input.kicker.toUpperCase()}`}</Text>
+          <Text style={s.kicker}>{`RAYAN · ${kicker.toUpperCase()}`}</Text>
           <Text style={s.coverTitle}>{title}</Text>
           <Text style={s.coverNames}>{names}</Text>
           <View style={s.rayanCard}>
@@ -157,7 +161,7 @@ export async function renderReportPdf(input: PdfInput): Promise<Buffer> {
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 11, fontWeight: 600 }}>Rayan</Text>
               <Text style={{ fontSize: 9.5, color: "#bdbdbd", marginTop: 2 }}>
-                Il a tout lu. Il a un avis sur tout. Et il te le dit en face, avec amour.
+                {t.report.tagline}
               </Text>
             </View>
           </View>
@@ -187,7 +191,8 @@ export async function renderReportPdf(input: PdfInput): Promise<Buffer> {
   return renderToBuffer(doc);
 }
 
-export function pdfFileName(participants: Record<string, string>, suffix = "") {
+export function pdfFileName(participants: Record<string, string>, lang: string, followUp = false) {
+  const suffix = followUp ? messages(lang).pdf.fileSuffix : "";
   const names = Object.keys(participants).slice(0, 3).join(" & ");
   return `Rayan - ${names}${suffix}.pdf`.replace(/[\\/:*?"<>|]/g, "");
 }

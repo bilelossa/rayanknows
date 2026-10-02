@@ -3,7 +3,8 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ChatThread, colorFor } from "@/app/components/motion";
-import { RAYAN_TAGLINE, RayanAvatar } from "@/app/components/rayan";
+import { RayanAvatar } from "@/app/components/rayan";
+import { useI18n } from "@/i18n/client";
 import type { ReportLang } from "@/lib/chat/types";
 import { CHAPTER, segment, splitReport } from "@/lib/report-format";
 
@@ -21,7 +22,8 @@ type Props = {
   pdfUrl?: string;
 };
 
-export function ReportView({ markdown, participants, uploaderAlias, lang, kicker = "Rapport", shareUrl, pdfUrl }: Props) {
+export function ReportView({ markdown, participants, uploaderAlias, lang, kicker, shareUrl, pdfUrl }: Props) {
+  const { t } = useI18n();
   const { title, intro, chapters } = splitReport(markdown);
 
   const order = Object.keys(participants);
@@ -44,7 +46,7 @@ export function ReportView({ markdown, participants, uploaderAlias, lang, kicker
   return (
     <article dir={lang === "ar" ? "rtl" : "ltr"}>
       <p className="text-center text-sm text-muted">
-        <span className="font-semibold text-ink">{kicker}</span>
+        <span className="font-semibold text-ink">{kicker ?? t.report.kicker}</span>
         {names && <span> · {names}</span>}
       </p>
       {title && <h1 className="mt-8 font-serif text-[2.3rem] leading-[1.05] sm:text-[2.8rem]">{title}</h1>}
@@ -53,17 +55,17 @@ export function ReportView({ markdown, participants, uploaderAlias, lang, kicker
         <RayanAvatar size={52} />
         <div>
           <p className="font-medium">Rayan</p>
-          <p className="text-muted">{RAYAN_TAGLINE}</p>
+          <p className="text-muted">{t.report.tagline}</p>
         </div>
       </div>
       {(pdfUrl || shareUrl) && (
         <div className="mt-3 flex gap-2">
           {pdfUrl && (
             <a href={pdfUrl} className="flex-1 rounded-2xl bg-ink px-4 py-3.5 text-center text-lg text-white">
-              ⤓ Télécharger le PDF
+              {t.report.downloadPdf}
             </a>
           )}
-          {shareUrl && <ShareButton url={shareUrl} />}
+          {shareUrl && <ShareButton url={shareUrl} title={t.report.shareTitle} label={t.report.share} />}
         </div>
       )}
 
@@ -82,18 +84,18 @@ export function ReportView({ markdown, participants, uploaderAlias, lang, kicker
   );
 }
 
-function ShareButton({ url }: { url: string }) {
+function ShareButton({ url, title, label }: { url: string; title: string; label: string }) {
   return (
     <button
       type="button"
       onClick={() => {
-        const data = { title: "Ce que Rayan pense de nous", url };
+        const data = { title, url };
         if (navigator.share) navigator.share(data).catch(() => {});
         else navigator.clipboard?.writeText(url);
       }}
       className="flex-1 rounded-2xl border border-line px-4 py-3.5 text-lg"
     >
-      ⇪ Partager le rapport
+      {label}
     </button>
   );
 }
