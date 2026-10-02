@@ -158,7 +158,7 @@ export const pt: Messages = {
       other: { title: "Outro", hint: "Quem divide casa, vizinhos ou outra coisa…" },
     },
     importTitle: "Importe sua conversa",
-    readingPrivately: "Lendo com total privacidade…",
+    readingPrivately: "Lendo com total privacidade",
     tapToChange: "Toque para trocar de conversa",
     chooseFile: "Escolher o arquivo",
     fileHint: ".zip exportado do WhatsApp ou do Instagram",

@@ -159,7 +159,7 @@ export const fr = {
       other: { title: "Autre", hint: "Colocs, voisins ou autre chose…" },
     },
     importTitle: "Importe ta conversation",
-    readingPrivately: "Lecture en privé…",
+    readingPrivately: "Lecture en privé",
     tapToChange: "Touche pour changer de conversation",
     chooseFile: "Choisis le fichier",
     fileHint: ".zip exporté depuis WhatsApp ou Instagram",

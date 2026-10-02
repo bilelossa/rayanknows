@@ -158,7 +158,7 @@ export const it: Messages = {
       other: { title: "Altro", hint: "Coinquilini, vicini o altro ancora…" },
     },
     importTitle: "Importa la tua chat",
-    readingPrivately: "Lettura in privato…",
+    readingPrivately: "Lettura in privato",
     tapToChange: "Tocca per cambiare chat",
     chooseFile: "Scegli il file",
     fileHint: ".zip esportato da WhatsApp o Instagram",

@@ -235,7 +235,7 @@ export function Wizard() {
               }`}
             >
               {reading ? (
-                <span className="text-lg">{w.readingPrivately}</span>
+                <ReadingFile label={w.readingPrivately} />
               ) : stats ? (
                 <>
                   <CountUp value={stats.totalMessages} className="text-6xl font-bold text-[#1d3f7a] sm:text-7xl" />
@@ -452,6 +452,31 @@ export function Wizard() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** While a (possibly huge) export is being opened: a file sliding through a scanner */
+function ReadingFile({ label }: { label: string }) {
+  return (
+    <span className="flex flex-col items-center">
+      <span className="relative flex h-28 w-24 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#9cc0f0] bg-white text-5xl shadow-[0_18px_40px_-18px_rgba(29,63,122,0.45)]">
+        <span className="reading-bob">📄</span>
+        <span aria-hidden className="reading-scan absolute inset-x-0 h-1 bg-[#4f8ff7] shadow-[0_0_18px_6px_rgba(79,143,247,0.45)]" />
+      </span>
+      <span className="mt-6 text-lg text-[#1d3f7a]">
+        {label}
+        <span className="reading-dots" aria-hidden />
+      </span>
+      <style>{`
+        .reading-scan { animation: reading-scan 1.3s ease-in-out infinite alternate }
+        @keyframes reading-scan { from { top: 8% } to { top: 88% } }
+        .reading-bob { animation: reading-bob 1.6s ease-in-out infinite }
+        @keyframes reading-bob { 50% { transform: translateY(-4px) rotate(-3deg) } }
+        .reading-dots::after { content: ""; animation: reading-dots 1.2s steps(4) infinite }
+        @keyframes reading-dots { 0% { content: "" } 25% { content: "." } 50% { content: ".." } 75% { content: "..." } }
+        @media (prefers-reduced-motion: reduce) { .reading-scan, .reading-bob, .reading-dots::after { animation: none } }
+      `}</style>
+    </span>
   );
 }
 

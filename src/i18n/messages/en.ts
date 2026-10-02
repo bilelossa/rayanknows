@@ -158,7 +158,7 @@ export const en: Messages = {
       other: { title: "Other", hint: "Roommates, the building chat or something else…" },
     },
     importTitle: "Import your chat",
-    readingPrivately: "Reading privately…",
+    readingPrivately: "Reading privately",
     tapToChange: "Tap to pick a different chat",
     chooseFile: "Choose the file",
     fileHint: ".zip exported from WhatsApp or Instagram",

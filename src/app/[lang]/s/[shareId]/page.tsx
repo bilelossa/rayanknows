@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReportView } from "@/app/components/report-view";
+import { SiteHeader } from "@/app/components/site-header";
 import { messages, siteLocale } from "@/i18n";
 import { splitReport } from "@/lib/report-format";
 import { getRecordByShareId } from "@/lib/store";
@@ -26,6 +27,8 @@ export default async function SharedReport(props: PageProps<"/[lang]/s/[shareId]
   if (!record?.report || record.reportStatus !== "done") notFound();
 
   return (
+    <>
+    <SiteHeader locale={locale} />
     <main className="mx-auto w-full max-w-xl px-5 pb-20 pt-8">
       <ReportView markdown={record.report} participants={record.participants} uploaderAlias={record.uploaderAlias} lang={record.lang} />
       <div className="mt-14 rounded-3xl bg-ink p-6 text-center text-white">
@@ -35,5 +38,6 @@ export default async function SharedReport(props: PageProps<"/[lang]/s/[shareId]
         </Link>
       </div>
     </main>
+    </>
   );
 }

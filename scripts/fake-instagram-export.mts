@@ -19,9 +19,9 @@ const thread = (participants: string[], messages: object[], title = participants
 
 const zip = new JSZip();
 const box = "your_instagram_activity/messages";
-zip.file(`${box}/inbox/yanis_9981/message_1.json`, thread(["Yanis", "Inès"], chatter("Yanis", "Inès", 60)));
+zip.file(`${box}/inbox/yanis_9981/message_1.json`, thread(["Yanis", "Inès"], chatter("Yanis", "Inès", 160)));
 zip.file(`${box}/inbox/yanis_9982/message_1.json`, thread(["Yanis", "Inès"], chatter("Yanis", "Inès", 12, start + 90 * 86_400_000)));
-zip.file(`${box}/inbox/utilisateurinstagram_5521/message_1.json`, thread(["Utilisateur Instagram", "Inès"], chatter("Inès", "Utilisateur Instagram", 45, Date.UTC(2024, 1, 3, 18))));
+zip.file(`${box}/inbox/utilisateurinstagram_5521/message_1.json`, thread(["Utilisateur Instagram", "Inès"], chatter("Inès", "Utilisateur Instagram", 130, Date.UTC(2024, 1, 3, 18))));
 zip.file(`${box}/inbox/lespotes_123/message_1.json`, thread(["Sam", "Inès", "Lou"], [{ sender_name: "Sam", timestamp_ms: start, content: "on sort ?" }], moji("Les potes 🔥")));
 zip.file(`${box}/inbox/lou_777/message_1.json`, thread(["Lou", "Inès"], chatter("Lou", "Inès", 30, Date.UTC(2025, 8, 1))));
 zip.file(`${box}/message_requests/inconnu_4242/message_1.json`, thread(["Inconnu", "Inès"], [{ sender_name: "Inconnu", timestamp_ms: start, content: "salut, on se connaît ?" }]));

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { ownedRecord } from "@/lib/access";
 import { siteUrl } from "@/lib/email";
 import { getReviewForChat, listFollowUps } from "@/lib/store";
+import { SiteHeader } from "@/app/components/site-header";
 import { ChatView } from "./chat-view";
 
 export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
@@ -11,6 +12,8 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
   const followUps = (await listFollowUps(id)).filter((f) => f.status !== "awaiting_payment");
 
   return (
+    <>
+    <SiteHeader locale={lang} />
     <main className="mx-auto w-full max-w-xl px-5 pb-20 pt-8">
       <ChatView
         id={record.id}
@@ -31,5 +34,6 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
         }}
       />
     </main>
+    </>
   );
 }
