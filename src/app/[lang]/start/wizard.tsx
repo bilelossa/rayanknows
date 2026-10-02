@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/client";
 import type { Messages } from "@/i18n/messages";
 import { Rich } from "@/i18n/rich";
 import type { Archive } from "@/lib/chat/archive";
-import { instagramBundle, type InstagramThread } from "@/lib/chat/instagram";
+import { instagramBundle, MIN_MESSAGES, ownerAlias, type InstagramThread } from "@/lib/chat/instagram";
 import { ExportError, loadExport, readFolderUpload, readUpload, type Upload } from "@/lib/chat/load";
 import { computeStats, type ChatStats } from "@/lib/chat/stats";
 import { renameParticipants, suggestedName } from "@/lib/chat/rename";
@@ -70,6 +70,9 @@ export function Wizard() {
   /** Instagram export: conversations to pick from */
   const [threads, setThreads] = useState<InstagramThread[] | null>(null);
   const igZip = useRef<Archive | null>(null);
+  /** The Instagram account holder, then their alias once a conversation is picked (pre-selected in "who are you") */
+  const igOwner = useRef<string | null>(null);
+  const ownerRaw = useRef<string | null>(null);
   const [guide, setGuide] = useState<"whatsapp" | "instagram">("whatsapp");
   const input = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -105,6 +108,7 @@ export function Wizard() {
       const upload = await read();
       if (upload.kind === "instagram") {
         igZip.current = upload.zip;
+        igOwner.current = upload.owner;
         setThreads(upload.threads);
         setRawChat(null);
       } else {
@@ -123,6 +127,7 @@ export function Wizard() {
     setRawChat(parsed);
     setNames(Object.fromEntries(Object.entries(parsed.participants).map(([alias, display]) => [alias, suggestedName(alias, display)])));
     setMe(null);
+    ownerRaw.current = null;
   }
 
   /** Only the chosen Instagram conversation is uploaded, as a small JSON bundle */
@@ -131,9 +136,11 @@ export function Wizard() {
     setError(null);
     setReading(true);
     try {
-      const json = JSON.stringify(await instagramBundle(igZip.current, thread.folder));
-      const f = new File([json], `instagram-${thread.folder}.json`, { type: "application/json" });
-      adopt(f, await loadExport(new TextEncoder().encode(json)));
+      const json = JSON.stringify(await instagramBundle(igZip.current, thread));
+      const f = new File([json], `instagram-${thread.folders[0].split("/").pop()}.json`, { type: "application/json" });
+      const parsed = await loadExport(new TextEncoder().encode(json));
+      adopt(f, parsed);
+      ownerRaw.current = ownerAlias(parsed, igOwner.current);
       setThreads(null);
     } catch (e) {
       setError(e instanceof ExportError ? t.errors[e.code] : t.errors.unreadable);
@@ -145,8 +152,10 @@ export function Wizard() {
 
   const canContinue = [!!kind, !!stats, true, true, !!me && !!stats?.participants.some((p) => p.alias === me), true, true, EMAIL.test(email.trim())][step];
   const next = () => {
-    // Names may have changed: forget a "me" that no longer exists
-    if (step === 3 && me && !stats?.participants.some((p) => p.alias === me)) setMe(null);
+    // Names may have changed: forget a "me" that no longer exists, and pre-select the Instagram account holder
+    if (step === 3 && !(me && stats?.participants.some((p) => p.alias === me))) {
+      setMe(ownerRaw.current && rawChat ? (renameParticipants(rawChat, names).aliasMap[ownerRaw.current] ?? null) : null);
+    }
     if (step === STEPS - 2 && !email) {
       // Prefill the email step from a previous visit
       try {
@@ -479,34 +488,75 @@ function ThreadPicker({
   busy: boolean;
 }) {
   const { t, intl, num } = useI18n();
+  const w = t.wizard;
+  const [query, setQuery] = useState("");
   const COLORS = ["#e1306c", "#833ab4", "#f9a03f", "#20b8a6", "#3b82f6", "#8b5cf6"];
+  const q = query.trim().toLocaleLowerCase(intl);
+  const shown = threads.filter((th) => !q || [th.title, ...th.participants].some((n) => n.toLocaleLowerCase(intl).includes(q)));
+  const ready = shown.filter((th) => th.messages >= MIN_MESSAGES);
+  const short = shown.filter((th) => th.messages < MIN_MESSAGES);
+  // "Instagram User" (deleted accounts) or namesakes: their last message tells them apart
+  const sameTitle = new Map<string, number>();
+  for (const th of threads) sameTitle.set(th.title, (sameTitle.get(th.title) ?? 0) + 1);
+  const month = (ts: number) => new Date(ts).toLocaleDateString(intl, { month: "short", year: "numeric" });
+  const period = (th: InstagramThread) =>
+    month(th.firstTs) === month(th.lastTs)
+      ? new Date(th.lastTs).toLocaleDateString(intl, { day: "numeric", month: "short", year: "numeric" })
+      : `${month(th.firstTs)} – ${month(th.lastTs)}`;
+
+  const row = (th: InstagramThread, i: number, tooShort: boolean) => (
+    <button
+      key={th.id}
+      type="button"
+      disabled={tooShort}
+      onClick={() => onPick(th)}
+      className={`flex items-center gap-3 rounded-2xl border border-line p-3 text-left transition ${tooShort ? "opacity-50" : "rise hover:border-ink/40"}`}
+      style={tooShort ? undefined : { animationDelay: `${Math.min(i, 10) * 40}ms` }}
+    >
+      <span
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-semibold text-white"
+        style={{ background: th.unknown || tooShort ? "#9a9a9a" : COLORS[i % COLORS.length] }}
+      >
+        {th.unknown ? "?" : th.title.trim().charAt(0).toUpperCase() || "?"}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-lg">{th.title}</span>
+        {(th.unknown || th.request) && (
+          <span className="block truncate text-xs font-medium text-muted">{th.unknown ? w.unknownAccount : w.messageRequest}</span>
+        )}
+        <span className="block truncate text-sm text-muted">{w.threadMeta(th.messages, num(th.messages), period(th))}</span>
+        {th.snippet && (th.unknown || (sameTitle.get(th.title) ?? 0) > 1) && (
+          <span className="block truncate text-sm italic text-muted">“{th.snippet.text}”</span>
+        )}
+      </span>
+      {!tooShort && <span className="text-muted">›</span>}
+    </button>
+  );
+
   return (
     <div className="mt-6">
-      <p className="text-lg font-medium">{t.wizard.pickThread}</p>
+      <p className="text-lg font-medium">{w.pickThread}</p>
+      {threads.length > 8 && (
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={w.searchThreads}
+          className="mt-3 w-full rounded-2xl border border-line bg-soft px-4 py-3 outline-none focus:border-ink"
+        />
+      )}
+      {ready.some((th) => th.unknown) && <p className="mt-3 text-sm text-muted">{w.unknownHint}</p>}
       <div className={`mt-4 flex max-h-[460px] flex-col gap-2 overflow-y-auto pr-1 ${busy ? "pointer-events-none opacity-60" : ""}`}>
-        {threads.slice(0, 60).map((th, i) => (
-          <button
-            key={th.folder}
-            type="button"
-            onClick={() => onPick(th)}
-            className="rise flex items-center gap-3 rounded-2xl border border-line p-3 text-left transition hover:border-ink/40"
-            style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-semibold text-white" style={{ background: COLORS[i % COLORS.length] }}>
-              {th.title.trim().charAt(0).toUpperCase() || "?"}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-lg">{th.title}</span>
-              <span className="block truncate text-sm text-muted">
-                {t.wizard.threadMeta(num(th.messages), new Date(th.lastTs).toLocaleDateString(intl, { day: "numeric", month: "short", year: "numeric" }))}
-              </span>
-            </span>
-            <span className="text-muted">›</span>
-          </button>
-        ))}
+        {ready.map((th, i) => row(th, i, false))}
+        {short.length > 0 && (
+          <details open={!ready.length} className="rounded-2xl p-1">
+            <summary className="cursor-pointer py-2 text-sm text-muted">{w.shortThreads(num(short.length))}</summary>
+            <div className="mt-1 flex flex-col gap-2">{short.map((th, i) => row(th, i, true))}</div>
+          </details>
+        )}
       </div>
       <button type="button" onClick={onOther} className="mt-3 text-sm text-muted underline">
-        {t.wizard.otherFile}
+        {w.otherFile}
       </button>
     </div>
   );

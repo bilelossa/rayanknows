@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { folderArchive, isZipBlob, openZip, type Archive } from "./archive";
-import { isHtmlInstagramExport, isInstagramExport, listInstagramThreads, parseInstagramBundle, type InstagramBundle, type InstagramThread } from "./instagram";
+import { isHtmlInstagramExport, isInstagramExport, listInstagramThreads, parseInstagramBundle, type InstagramBundle, type InstagramExport } from "./instagram";
 import { parseWhatsAppExport } from "./parse";
 import type { ParsedChat } from "./types";
 
@@ -14,7 +14,7 @@ export class ExportError extends Error {
 }
 
 /** What the person dropped: one chat (WhatsApp, or an Instagram conversation already picked), or an Instagram export to pick from */
-export type Upload = { kind: "chat"; chat: ParsedChat; file: File } | { kind: "instagram"; zip: Archive; threads: InstagramThread[] };
+export type Upload = { kind: "chat"; chat: ParsedChat; file: File } | ({ kind: "instagram"; zip: Archive } & InstagramExport);
 
 const isZip = (bytes: Uint8Array) => bytes[0] === 0x50 && bytes[1] === 0x4b;
 
@@ -22,9 +22,9 @@ const isZip = (bytes: Uint8Array) => bytes[0] === 0x50 && bytes[1] === 0x4b;
 export async function readFolderUpload(files: { path: string; file: File }[]): Promise<Upload> {
   const zip = folderArchive(files);
   if (!isInstagramExport(zip)) throw new ExportError("notWhatsApp");
-  const threads = await listInstagramThreads(zip);
-  if (!threads.length) throw new ExportError("noConversation");
-  return { kind: "instagram", zip, threads };
+  const found = await listInstagramThreads(zip);
+  if (!found.threads.length) throw new ExportError("noConversation");
+  return { kind: "instagram", zip, ...found };
 }
 
 /** Browser side: reads any supported file without loading big zips into memory */
@@ -33,9 +33,9 @@ export async function readUpload(file: File): Promise<Upload> {
     const zip = await openZip(file);
     if (isHtmlInstagramExport(zip)) throw new ExportError("htmlExport");
     if (isInstagramExport(zip)) {
-      const threads = await listInstagramThreads(zip);
-      if (!threads.length) throw new ExportError("noConversation");
-      return { kind: "instagram", zip, threads };
+      const found = await listInstagramThreads(zip);
+      if (!found.threads.length) throw new ExportError("noConversation");
+      return { kind: "instagram", zip, ...found };
     }
     // WhatsApp zip: only its .txt is read (iOS names it _chat.txt)
     const txt = zip.names

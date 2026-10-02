@@ -173,7 +173,12 @@ export const pt: Messages = {
     instagramUrl: "https://accountscenter.instagram.com/info_and_permissions/dyi/",
     openInstagram: "Abrir a exportação do Instagram →",
     pickThread: "Qual conversa o Rayan deve ler?",
-    threadMeta: (count: string, date: string) => `${count} mensagens · última em ${date}`,
+    threadMeta: (n: number, count: string, period: string) => `${count} ${n === 1 ? "mensagem" : "mensagens"} · ${period}`,
+    searchThreads: "Buscar um nome",
+    unknownAccount: "Conta excluída ou indisponível",
+    messageRequest: "Solicitação de mensagem",
+    shortThreads: (count: string) => `Mais ${count}, curtas demais para analisar (menos de 20 mensagens)`,
+    unknownHint: "O Instagram esconde o nome de contas excluídas e de quem bloqueou você. As datas e a última mensagem ajudam você a reconhecer a conversa.",
     otherFile: "Escolher outro arquivo",
     pickFolder: "Sua exportação do Instagram é uma pasta? Escolha a pasta",
     exportSteps: [

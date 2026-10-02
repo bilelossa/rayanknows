@@ -173,7 +173,12 @@ export const de: Messages = {
     instagramUrl: "https://accountscenter.instagram.com/info_and_permissions/dyi/",
     openInstagram: "Instagram-Export öffnen →",
     pickThread: "Welchen Chat soll Rayan lesen?",
-    threadMeta: (count: string, date: string) => `${count} Nachrichten · zuletzt am ${date}`,
+    threadMeta: (n: number, count: string, period: string) => `${count} ${n === 1 ? "Nachricht" : "Nachrichten"} · ${period}`,
+    searchThreads: "Namen suchen",
+    unknownAccount: "Gelöschtes oder nicht verfügbares Konto",
+    messageRequest: "Nachrichtenanfrage",
+    shortThreads: (count: string) => `${count} weitere, zu kurz für eine Analyse (unter 20 Nachrichten)`,
+    unknownHint: "Instagram verbirgt den Namen gelöschter Konten und von Leuten, die dich blockiert haben. Die Daten und ihre letzte Nachricht helfen dir, sie zu erkennen.",
     otherFile: "Andere Datei wählen",
     pickFolder: "Dein Instagram-Export ist ein Ordner? Wähl den Ordner aus",
     exportSteps: [

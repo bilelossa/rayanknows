@@ -174,7 +174,12 @@ export const fr = {
     instagramUrl: "https://accountscenter.instagram.com/info_and_permissions/dyi/",
     openInstagram: "Ouvrir l'export Instagram →",
     pickThread: "Quelle conversation Rayan doit lire ?",
-    threadMeta: (count: string, date: string) => `${count} messages · dernier le ${date}`,
+    threadMeta: (n: number, count: string, period: string) => `${count} ${n === 1 ? "message" : "messages"} · ${period}`,
+    searchThreads: "Chercher un nom",
+    unknownAccount: "Compte supprimé ou indisponible",
+    messageRequest: "Demande de message",
+    shortThreads: (count: string) => `${count} autres, trop courtes à analyser (moins de 20 messages)`,
+    unknownHint: "Instagram cache le nom des comptes supprimés et des personnes qui t’ont bloqué. Les dates et leur dernier message t’aident à les reconnaître.",
     otherFile: "Choisir un autre fichier",
     pickFolder: "Ton export Instagram est un dossier ? Choisis le dossier",
     exportSteps: [
