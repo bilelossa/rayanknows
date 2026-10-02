@@ -115,7 +115,7 @@ export const pt: Messages = {
     },
     {
       q: "Em que idioma vem o relatório?",
-      a: "Você escolhe: francês, inglês, espanhol, italiano, português, alemão ou árabe. Sua conversa pode estar em qualquer idioma, o Rayan sempre cita as mensagens do jeito que foram escritas.",
+      a: "Você escolhe: francês, inglês, espanhol, italiano, português ou alemão. Sua conversa pode estar em qualquer idioma, o Rayan sempre cita as mensagens do jeito que foram escritas.",
     },
     {
       q: "Posso fazer outras perguntas pro Rayan?",

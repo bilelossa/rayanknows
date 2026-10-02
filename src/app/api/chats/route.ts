@@ -1,7 +1,7 @@
 import { ExportError, loadExport, MAX_UPLOAD_BYTES } from "@/lib/chat/load";
 import { renameParticipants } from "@/lib/chat/rename";
 import { computeStats } from "@/lib/chat/stats";
-import { REPORT_LANGS, type ChatKind, type ReportLang } from "@/lib/chat/types";
+import { OFFERED_REPORT_LANGS, type ChatKind, type ReportLang } from "@/lib/chat/types";
 import { ipHash, uploadAllowed } from "@/lib/abuse";
 import { ensureSession } from "@/lib/session";
 import { createRecord } from "@/lib/store";
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
 
   if (!(file instanceof File)) return Response.json({ error: "noFile" }, { status: 400 });
   if (file.size > MAX_UPLOAD_BYTES) return Response.json({ error: "tooBig" }, { status: 413 });
-  if (!KINDS.includes(kind) || !REPORT_LANGS.includes(lang)) return Response.json({ error: "badParams" }, { status: 400 });
+  if (!KINDS.includes(kind) || !OFFERED_REPORT_LANGS.includes(lang)) return Response.json({ error: "badParams" }, { status: 400 });
   const ip = await ipHash();
   if (!(await uploadAllowed(ip))) return Response.json({ error: "tooManyUploads" }, { status: 429 });
 

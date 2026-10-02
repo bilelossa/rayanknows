@@ -116,7 +116,7 @@ export const fr = {
     },
     {
       q: "Dans quelle langue est le rapport ?",
-      a: "Tu choisis : français, anglais, espagnol, italien, portugais, allemand ou arabe. Ta conversation peut être dans n'importe quelle langue, Rayan cite toujours les messages tels qu'ils ont été écrits.",
+      a: "Tu choisis : français, anglais, espagnol, italien, portugais ou allemand. Ta conversation peut être dans n'importe quelle langue, Rayan cite toujours les messages tels qu'ils ont été écrits.",
     },
     {
       q: "Je peux poser d'autres questions à Rayan ?",

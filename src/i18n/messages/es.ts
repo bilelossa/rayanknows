@@ -115,7 +115,7 @@ export const es: Messages = {
     },
     {
       q: "¿En qué idioma está el informe?",
-      a: "Tú eliges: francés, inglés, español, italiano, portugués, alemán o árabe. Tu conversación puede estar en cualquier idioma: Rayan siempre cita los mensajes tal y como se escribieron.",
+      a: "Tú eliges: francés, inglés, español, italiano, portugués o alemán. Tu conversación puede estar en cualquier idioma: Rayan siempre cita los mensajes tal y como se escribieron.",
     },
     {
       q: "¿Puedo hacerle más preguntas a Rayan?",

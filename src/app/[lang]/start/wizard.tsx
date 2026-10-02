@@ -8,7 +8,7 @@ import { Rich } from "@/i18n/rich";
 import { ExportError, loadExport } from "@/lib/chat/load";
 import { computeStats, type ChatStats } from "@/lib/chat/stats";
 import { renameParticipants, suggestedName } from "@/lib/chat/rename";
-import { REPORT_LANGS, type ChatKind, type ParsedChat, type ReportLang } from "@/lib/chat/types";
+import { OFFERED_REPORT_LANGS, type ChatKind, type ParsedChat, type ReportLang } from "@/lib/chat/types";
 import { Story } from "./story";
 
 const KINDS: { id: ChatKind; emoji: string }[] = [
@@ -29,7 +29,7 @@ function reportLangs(intl: string, current: ReportLang) {
     const name = names.of(l) ?? l;
     return name.charAt(0).toLocaleUpperCase(intl) + name.slice(1);
   };
-  return [current, ...REPORT_LANGS.filter((l) => l !== current)].map((id) => ({ id, flag: REPORT_FLAGS[id], label: label(id) }));
+  return [current, ...OFFERED_REPORT_LANGS.filter((l) => l !== current)].map((id) => ({ id, flag: REPORT_FLAGS[id], label: label(id) }));
 }
 
 const STEPS = 8;
