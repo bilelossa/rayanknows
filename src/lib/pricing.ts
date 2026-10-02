@@ -24,12 +24,3 @@ export function currencyFor(country: string | null | undefined): Currency {
 export function priceOf(product: Product, currency: Currency) {
   return { amount: AMOUNTS[currency][product], currency };
 }
-
-/** "12,99 €", "€12.99", "US$14.99", "US$ 14,99"… (dollars always say US$, so nobody mistakes them for R$ or CA$) */
-export function priceLabel(price: { amount: number; currency: string }, intl: string) {
-  return (price.amount / 100).toLocaleString(intl, {
-    style: "currency",
-    currency: price.currency.toUpperCase(),
-    currencyDisplay: price.currency === "eur" ? "narrowSymbol" : "symbol",
-  });
-}

@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { ownedRecord } from "@/lib/access";
 import { siteUrl } from "@/lib/email";
 import { getReviewForChat, listFollowUps } from "@/lib/store";
-import { visitor } from "@/lib/visitor";
 import { ChatView } from "./chat-view";
 
 export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
@@ -21,7 +20,6 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
         firstDate={record.stats.firstDate}
         me={record.uploaderAlias}
         lang={record.lang}
-        currency={(await visitor()).currency}
         reviewed={!!(await getReviewForChat(record.id).catch(() => null))}
         shareUrl={`${siteUrl()}/${lang}/s/${record.shareId}`}
         initial={{

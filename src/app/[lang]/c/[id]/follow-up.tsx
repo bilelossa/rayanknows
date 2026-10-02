@@ -8,7 +8,6 @@ import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/errors";
 import type { FollowUpTopic } from "@/lib/ai/pipeline";
 import type { ReportLang } from "@/lib/chat/types";
-import { priceLabel, priceOf, type Currency } from "@/lib/pricing";
 import type { LiveState } from "./chat-view";
 import { WritingScreen } from "./writing-screen";
 
@@ -17,13 +16,12 @@ type Props = {
   participants: Record<string, string>;
   me: string | null;
   lang: ReportLang;
-  currency: Currency;
   state: LiveState;
   setState: Dispatch<SetStateAction<LiveState>>;
 };
 
-export function FollowUps({ id, participants, me, lang, currency, state, setState }: Props) {
-  const { t, intl } = useI18n();
+export function FollowUps({ id, participants, me, lang, state, setState }: Props) {
+  const { t } = useI18n();
   const f = t.followUp;
   const [topics, setTopics] = useState<FollowUpTopic[]>(state.suggestions ?? []);
   const [picked, setPicked] = useState<Set<number>>(new Set([0, 1, 2]));
@@ -173,7 +171,7 @@ export function FollowUps({ id, participants, me, lang, currency, state, setStat
             onClick={create}
             className="mt-6 w-full rounded-2xl bg-ink px-6 py-4 text-lg font-medium text-white shadow-[0_10px_30px_-8px_rgba(79,143,247,0.7)] disabled:bg-[#9a9a9a]"
           >
-            {paying ? t.common.openingPayment : f.create(priceLabel(priceOf("followUp", currency), intl))}
+            {paying ? t.common.openingPayment : f.create}
           </button>
           {error && <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-red-700">{error}</p>}
         </section>

@@ -6,7 +6,6 @@ import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/errors";
 import type { FollowUpTopic } from "@/lib/ai/pipeline";
 import type { ReportLang } from "@/lib/chat/types";
-import type { Currency } from "@/lib/pricing";
 import { FollowUps } from "./follow-up";
 import { ReviewForm } from "./review-form";
 import { WritingScreen } from "./writing-screen";
@@ -28,15 +27,13 @@ type Props = {
   firstDate: string;
   me: string | null;
   lang: ReportLang;
-  /** Euro zone pays in €, everyone else in $ */
-  currency: Currency;
   shareUrl: string;
   /** The customer already left a review for this chat */
   reviewed: boolean;
   initial: LiveState;
 };
 
-export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, currency, shareUrl, reviewed, initial }: Props) {
+export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, reviewed, initial }: Props) {
   const { t, num } = useI18n();
   const [state, setState] = useState<LiveState>(initial);
   const [paying, setPaying] = useState(false);
@@ -99,7 +96,7 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
           <WritingScreen participants={participants} me={me} totalMessages={totalMessages} perPerson={perPerson} firstDate={firstDate} />
         )}
         {state.reportStatus === "error" && <Retry onRetry={unlock} text={t.chat.retryText} button={t.chat.retry} />}
-        {state.reportStatus === "done" && <FollowUps id={id} participants={participants} me={me} lang={lang} currency={currency} state={state} setState={setState} />}
+        {state.reportStatus === "done" && <FollowUps id={id} participants={participants} me={me} lang={lang} state={state} setState={setState} />}
         {state.reportStatus === "done" && <ReviewForm id={id} alreadySent={reviewed} />}
       </>
     );

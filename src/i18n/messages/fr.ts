@@ -251,7 +251,7 @@ export const fr = {
       "Est-ce qu'on a un avenir ensemble ? Sois honnête.",
     ],
     ownWords: "Ce que je veux savoir, avec mes mots :",
-    create: (price: string) => `✨ Créer mon prochain rapport · ${price}`,
+    create: "✨ Créer mon prochain rapport",
   },
   writing: {
     title: "Rayan est sur l'affaire.",

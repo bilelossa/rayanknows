@@ -250,7 +250,7 @@ export const en: Messages = {
       "Do we have a future together? Be honest.",
     ],
     ownWords: "What I want to know, in my own words:",
-    create: (price: string) => `✨ Create my next report · ${price}`,
+    create: "✨ Create my next report",
   },
   writing: {
     title: "Rayan's on the case.",
