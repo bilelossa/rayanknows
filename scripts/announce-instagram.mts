@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { Resend } from "resend";
 
 const SITE = "https://rayanknows.com";
-const FROM = "Rayan <rayan@rayanknows.com>";
+const FROM = "Rayan <support@rayanknows.com>";
 const SUPPORT = "support@rayanknows.com";
 
 const COPY = {

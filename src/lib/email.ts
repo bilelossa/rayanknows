@@ -2,7 +2,8 @@ import "server-only";
 import { Resend } from "resend";
 import { messages } from "@/i18n";
 
-const FROM = process.env.RAYAN_EMAIL_FROM ?? "Rayan <rayan@rayanknows.com>";
+// Sent from the one real mailbox (support@, redirected to the founder): its Google account carries Rayan's photo in Gmail
+const FROM = process.env.RAYAN_EMAIL_FROM ?? "Rayan <support@rayanknows.com>";
 /** The one real inbox (OVH redirect to the founder's mailbox): replies land there */
 export const SUPPORT_EMAIL = "support@rayanknows.com";
 
