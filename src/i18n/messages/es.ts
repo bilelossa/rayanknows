@@ -93,6 +93,17 @@ export const es: Messages = {
     reviewsTitle: "Le dejaron leer su chat",
     faqTitle: "Preguntas frecuentes",
     finalTitle: "¿Y qué diría Rayan de tu chat?",
+    why: {
+      title: "No es una IA que te da la razón.",
+      otherLabel: "Una IA cualquiera",
+      otherQuote: "Tienes toda la razón, el problema es claramente él 💯",
+      rayanQuote: "Él tiene su parte de culpa. Tú también: el 12 de marzo fuiste tú quien colgó.",
+      points: [
+        { icon: "⚖️", title: "No se casa con nadie", text: "Lee a los dos y a cada uno le da su parte de verdad, a ti también." },
+        { icon: "📖", title: "Lo lee todo", text: "La conversación de principio a fin, no solo los últimos mensajes." },
+        { icon: "🔒", title: "Leído en privado", text: "Nunca compartido, nunca vendido, nunca usado para entrenar a la IA." },
+      ],
+    },
   },
   faq: [
     {

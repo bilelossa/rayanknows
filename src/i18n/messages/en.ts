@@ -93,6 +93,17 @@ export const en: Messages = {
     reviewsTitle: "They let Rayan read their chat",
     faqTitle: "FAQ",
     finalTitle: "So what would Rayan say about your chat?",
+    why: {
+      title: "Not an AI that just tells you you're right.",
+      otherLabel: "A typical AI",
+      otherQuote: "You're totally right, he's clearly the problem 💯",
+      rayanQuote: "He's not innocent. Neither are you: on March 12, you're the one who hung up.",
+      points: [
+        { icon: "⚖️", title: "He doesn't take sides", text: "He reads both sides and gives everyone their share of the truth, you included." },
+        { icon: "📖", title: "He reads everything", text: "The conversation from start to finish, not just the last few messages." },
+        { icon: "🔒", title: "Read in private", text: "Never shared, never sold, never used to train AI." },
+      ],
+    },
   },
   faq: [
     {

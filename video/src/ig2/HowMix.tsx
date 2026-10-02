@@ -78,6 +78,42 @@ export function HowMix({ t, locale }: { t: MixCopy; locale: string }) {
         ) : null;
       })}
 
+      {/* Privacy, while the file drops in */}
+      {frame >= 298 && (
+        <div
+          style={{
+            position: "absolute",
+            left: 60,
+            top: 1420,
+            width: 470,
+            padding: "26px 30px",
+            borderRadius: 36,
+            background: C.ink,
+            color: "#fff",
+            fontFamily: sans,
+            boxShadow: "0 24px 50px -20px rgba(0,0,0,0.5)",
+            transform: `scale(${spring({ frame: frame - 298, fps, config: { damping: 9, stiffness: 220, mass: 0.6 } })}) rotate(-3deg)`,
+            transformOrigin: "left center",
+          }}
+        >
+          <div style={{ fontSize: 56 }}>🔒</div>
+          {t.privacy.map((line, i) => (
+            <div
+              key={line}
+              style={{
+                fontSize: i === 0 ? 40 : 34,
+                fontWeight: i === 0 ? 800 : 600,
+                opacity: interpolate(frame, [302 + i * 6, 310 + i * 6], [0, 1], clamp),
+                color: i === 0 ? "#fff" : "rgba(255,255,255,0.75)",
+                marginTop: 4,
+              }}
+            >
+              {i ? `· ${line}` : line}
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Rayan laughing at "Didi ?" */}
       <Sequence from={326} layout="none">
         <div

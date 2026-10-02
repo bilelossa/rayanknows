@@ -94,6 +94,17 @@ export const fr = {
     reviewsTitle: "Ils ont fait lire leur conv",
     faqTitle: "Questions fréquentes",
     finalTitle: "Et toi, qu'est-ce que Rayan dirait de ta conv ?",
+    why: {
+      title: "Pas une IA qui te donne raison.",
+      otherLabel: "Une IA classique",
+      otherQuote: "Tu as totalement raison, c'est clairement lui le problème 💯",
+      rayanQuote: "Il a ses torts. Toi aussi : le 12 mars, c'est toi qui as raccroché.",
+      points: [
+        { icon: "⚖️", title: "Il ne prend pas parti", text: "Il lit les deux côtés et donne sa part de vérité à chacun, toi compris." },
+        { icon: "📖", title: "Il lit tout", text: "La conversation du début à la fin, pas juste les derniers messages." },
+        { icon: "🔒", title: "Lu en privé", text: "Jamais partagé, jamais vendu, jamais utilisé pour entraîner l'IA." },
+      ],
+    },
   },
   faq: [
     {

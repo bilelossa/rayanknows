@@ -93,6 +93,17 @@ export const de: Messages = {
     reviewsTitle: "Sie haben Rayan ihren Chat lesen lassen",
     faqTitle: "Häufige Fragen",
     finalTitle: "Und was würde Rayan über deinen Chat sagen?",
+    why: {
+      title: "Keine KI, die dir nach dem Mund redet.",
+      otherLabel: "Eine normale KI",
+      otherQuote: "Du hast völlig recht, er ist eindeutig das Problem 💯",
+      rayanQuote: "Er hat seine Fehler. Du auch: Am 12. März hast du aufgelegt.",
+      points: [
+        { icon: "⚖️", title: "Er ergreift keine Partei", text: "Er liest beide Seiten und sagt jedem seinen Teil der Wahrheit, dir auch." },
+        { icon: "📖", title: "Er liest alles", text: "Den Chat von Anfang bis Ende, nicht nur die letzten Nachrichten." },
+        { icon: "🔒", title: "Privat gelesen", text: "Nie geteilt, nie verkauft, nie zum Trainieren von KI genutzt." },
+      ],
+    },
   },
   faq: [
     {

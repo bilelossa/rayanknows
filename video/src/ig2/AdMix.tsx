@@ -25,7 +25,7 @@ export function AdMix({ lang }: { lang: Lang }) {
   const frame = useCurrentFrame();
   return (
     <AbsoluteFill style={{ background: "#111" }}>
-      <Shake at={[DROP1, 180, DROP2, FINAL]}>
+      <Shake at={[DROP1, 180, DROP2, 468, FINAL]}>
         <Window from={0} to={DROP1 + 1}>
           <HookMix t={t} />
         </Window>

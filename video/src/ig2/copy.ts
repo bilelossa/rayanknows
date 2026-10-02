@@ -24,7 +24,7 @@ export const MIX_COPY = {
     igLine: ["Et maintenant,", "tes DM", "Instagram."],
     steps: [
       { title: "Exporte ta conv", sub: "WhatsApp ou Instagram" },
-      { title: "Dépose le fichier", sub: "Il reste sur ton téléphone" },
+      { title: "Dépose le fichier", sub: "Lu en privé, jamais partagé" },
       { title: "Rayan lit tout", sub: "Chaque message, un par un" },
     ],
     exportRows: [
@@ -33,6 +33,9 @@ export const MIX_COPY = {
     ],
     files: { wa: "Léa.txt", ig: "instagram.zip" },
     read: "messages lus",
+    privacy: ["Lu en privé", "jamais partagé", "jamais vendu"],
+    stamp: "Il ne prend pas parti",
+    stampSub: "Il lit les deux côtés.",
     kicker: "RAYAN · RAPPORT",
     title: "« Ah donc c'est ma faute ? »",
     stats: [
@@ -71,7 +74,7 @@ export const MIX_COPY = {
     igLine: ["And now,", "your Insta", "DMs."],
     steps: [
       { title: "Export your chat", sub: "WhatsApp or Instagram" },
-      { title: "Drop the file", sub: "It stays on your phone" },
+      { title: "Drop the file", sub: "Read privately, never shared" },
       { title: "Rayan reads it all", sub: "Every single message" },
     ],
     exportRows: [
@@ -80,6 +83,9 @@ export const MIX_COPY = {
     ],
     files: { wa: "Emma.txt", ig: "instagram.zip" },
     read: "messages read",
+    privacy: ["Read privately", "never shared", "never sold"],
+    stamp: "He doesn't take sides",
+    stampSub: "He reads both sides.",
     kicker: "RAYAN · REPORT",
     title: "\"Oh so it's my fault?\"",
     stats: [

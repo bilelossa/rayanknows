@@ -93,6 +93,17 @@ export const pt: Messages = {
     reviewsTitle: "Eles deixaram o Rayan ler a conversa",
     faqTitle: "Perguntas frequentes",
     finalTitle: "E da sua conversa, o que o Rayan diria?",
+    why: {
+      title: "Não é uma IA que te dá razão.",
+      otherLabel: "Uma IA comum",
+      otherQuote: "Você tem toda a razão, o problema é claramente ele 💯",
+      rayanQuote: "Ele tem a parte dele. Você também: no dia 12 de março, quem desligou foi você.",
+      points: [
+        { icon: "⚖️", title: "Ele não toma partido", text: "Lê os dois lados e dá a cada um a sua parte da verdade, incluindo você." },
+        { icon: "📖", title: "Ele lê tudo", text: "A conversa do começo ao fim, não só as últimas mensagens." },
+        { icon: "🔒", title: "Leitura privada", text: "Nunca compartilhada, nunca vendida, nunca usada para treinar IA." },
+      ],
+    },
   },
   faq: [
     {

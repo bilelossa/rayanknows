@@ -128,6 +128,31 @@ export function ReportMix({ t, locale }: { t: MixCopy; locale: string }) {
         </div>
       </div>
 
+      {/* Impartial: a stamp slammed on the report as the balanced line gets highlighted */}
+      {frame >= 468 && (
+        <div
+          style={{
+            position: "absolute",
+            left: 400,
+            top: 1310,
+            maxWidth: 600,
+            padding: "22px 30px",
+            border: `7px solid ${C.accent}`,
+            borderRadius: 28,
+            background: "rgba(255,255,255,0.94)",
+            color: C.accent,
+            fontFamily: sans,
+            textAlign: "center",
+            transform: `scale(${interpolate(spring({ frame: frame - 468, fps, config: { damping: 10, stiffness: 260, mass: 0.7 } }), [0, 1], [2.4, 1])}) rotate(-9deg)`,
+            opacity: interpolate(frame, [468, 471, FINAL - 12, FINAL - 4], [0, 1, 1, 0], clamp),
+            boxShadow: "0 20px 50px -20px rgba(255,90,31,0.6)",
+          }}
+        >
+          <div style={{ fontSize: 40, fontWeight: 900, letterSpacing: 1, textTransform: "uppercase", lineHeight: 1.08 }}>⚖️ {t.stamp}</div>
+          <div style={{ fontSize: 30, fontWeight: 600, color: C.ink, marginTop: 8 }}>{t.stampSub}</div>
+        </div>
+      )}
+
       {/* Floating actions */}
       {[
         { label: "⤓ PDF", at: 552, x: 700, y: 80, dark: true },

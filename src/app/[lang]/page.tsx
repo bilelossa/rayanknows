@@ -9,6 +9,7 @@ import { Faq } from "./landing/faq";
 import { InstagramIcon } from "./landing/demo";
 import { HeroArt, Marquee } from "./landing/hero-art";
 import { Testimonials } from "./landing/testimonials";
+import { Why } from "./landing/why";
 
 /** The reviews section only appears once there are enough real, approved reviews */
 const MIN_REVIEWS = 3;
@@ -74,6 +75,10 @@ export default async function Home(props: PageProps<"/[lang]">) {
 
         <section className="home-rise mt-10" style={{ animationDelay: "520ms" }}>
           <Demo />
+        </section>
+
+        <section className="mt-20">
+          <Why />
         </section>
 
         {ordered.length >= MIN_REVIEWS && (
