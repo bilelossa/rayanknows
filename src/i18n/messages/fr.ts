@@ -300,6 +300,13 @@ export const fr = {
     linkNote: "Ce lien ouvre ton espace sur n'importe quel appareil, pour relire tes rapports ou demander à Rayan d'aller plus loin. Ne le transfère pas : il donne accès à tes conversations.",
     question: "Une question ? Réponds simplement à cet e-mail.",
   },
+  reviewEmail: {
+    subject: "Rayan a vu juste ?",
+    title: "Alors, Rayan a vu juste ?",
+    body: (names: string) => `${names} · Tu as lu ce que Rayan pense de votre conversation. Dis-lui en 30 secondes s'il a tapé dans le mille… ou complètement à côté.`,
+    cta: "Donner mon avis →",
+    once: "C'est le seul e-mail qu'on t'enverra à ce sujet.",
+  },
   pdf: {
     kickerFollowUp: "Rapport approfondi",
     fileSuffix: " (approfondi)",

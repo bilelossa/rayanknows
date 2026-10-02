@@ -299,6 +299,13 @@ export const de: Messages = {
     linkNote: "Mit diesem Link kommst du auf jedem Gerät in deinen Bereich, um deine Reports nochmal zu lesen oder Rayan tiefer graben zu lassen. Leite ihn nicht weiter: Er öffnet den Zugang zu deinen Chats.",
     question: "Fragen? Antworte einfach auf diese E-Mail.",
   },
+  reviewEmail: {
+    subject: "Hat Rayan richtig gelegen?",
+    title: "Und, hat Rayan richtig gelegen?",
+    body: (names: string) => `${names} · Du hast gelesen, was Rayan über euren Chat denkt. Sag ihm in 30 Sekunden, ob er voll ins Schwarze getroffen hat… oder total daneben lag.`,
+    cta: "Bewertung abgeben →",
+    once: "Das ist die einzige E-Mail, die wir dir dazu schicken.",
+  },
   pdf: {
     kickerFollowUp: "Vertiefter Report",
     fileSuffix: " (vertieft)",

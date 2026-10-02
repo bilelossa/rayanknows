@@ -388,3 +388,24 @@ export async function setReviewApproved(id: string, approved: boolean) {
   const { error } = await db().from("reviews").update({ approved }).eq("id", id);
   if (error) throw error;
 }
+
+/** Reports emailed 24 to 72 hours ago, never asked for a review and without one yet */
+export async function listReviewRequestCandidates(now: Date, limit = 50): Promise<ChatRecord[]> {
+  const { data, error } = await db()
+    .from("chats")
+    .select("*, reviews(id)")
+    .eq("report_status", "done")
+    .not("email", "is", null)
+    .is("review_requested_at", null)
+    .lte("email_sent_at", new Date(now.getTime() - 24 * 3_600_000).toISOString())
+    .gte("email_sent_at", new Date(now.getTime() - 72 * 3_600_000).toISOString())
+    .limit(limit)
+    .returns<(Row & { reviews: { id: string }[] | { id: string } | null })[]>();
+  if (error) throw error;
+  return (data ?? []).filter((r) => !r.reviews || (Array.isArray(r.reviews) && !r.reviews.length)).map(fromRow);
+}
+
+export async function markReviewRequested(id: string, at: Date) {
+  const { error } = await db().from("chats").update({ review_requested_at: at.toISOString() }).eq("id", id);
+  if (error) throw error;
+}

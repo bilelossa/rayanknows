@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { siteLocale } from "@/i18n";
 import { setSession } from "@/lib/session";
 import { getRecord } from "@/lib/store";
 
@@ -8,5 +9,7 @@ export async function GET(request: Request) {
   const record = await getRecord(url.searchParams.get("c") ?? "");
   if (!record || url.searchParams.get("k") !== record.accessKey) redirect("/");
   await setSession(record.ownerSession);
-  redirect(`/c/${record.id}`);
+  // "&to=review" (review request email) lands directly on the review form
+  const anchor = url.searchParams.get("to") === "review" ? "#review" : "";
+  redirect(`/${siteLocale(record.lang)}/c/${record.id}${anchor}`);
 }

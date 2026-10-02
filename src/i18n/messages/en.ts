@@ -299,6 +299,13 @@ export const en: Messages = {
     linkNote: "This link opens your space on any device, so you can reread your reports or ask Rayan to go further. Don't forward it: it gives access to your chats.",
     question: "Got a question? Just reply to this email.",
   },
+  reviewEmail: {
+    subject: "Did Rayan get it right?",
+    title: "So, did Rayan get it right?",
+    body: (names: string) => `${names} · You've read what Rayan thinks of your chat. Tell him in 30 seconds whether he nailed it… or totally missed.`,
+    cta: "Leave a review →",
+    once: "This is the only email we'll send you about it.",
+  },
   pdf: {
     kickerFollowUp: "Deep-dive report",
     fileSuffix: " (deep dive)",

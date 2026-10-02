@@ -299,6 +299,13 @@ export const es: Messages = {
     linkNote: "Este enlace abre tu espacio en cualquier dispositivo, para releer tus informes o pedirle a Rayan que vaya más allá. No lo reenvíes: da acceso a tus conversaciones.",
     question: "¿Alguna pregunta? Responde a este e-mail.",
   },
+  reviewEmail: {
+    subject: "¿Rayan dio en el clavo?",
+    title: "¿Y bien, Rayan dio en el clavo?",
+    body: (names: string) => `${names} · Ya has leído lo que Rayan piensa de vuestro chat. Dile en 30 segundos si acertó de lleno… o si no dio ni una.`,
+    cta: "Dejar mi opinión →",
+    once: "Es el único email que te enviaremos sobre esto.",
+  },
   pdf: {
     kickerFollowUp: "Informe a fondo",
     fileSuffix: " (a fondo)",

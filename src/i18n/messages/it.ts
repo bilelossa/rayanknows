@@ -300,6 +300,13 @@ export const it: Messages = {
     linkNote: "Questo link apre il tuo spazio da qualsiasi dispositivo, per rileggere i tuoi report o chiedere a Rayan di andare più a fondo. Non inoltrarlo: dà accesso alle tue chat.",
     question: "Domande? Rispondi semplicemente a questa email.",
   },
+  reviewEmail: {
+    subject: "Rayan ci ha preso?",
+    title: "Allora, Rayan ci ha preso?",
+    body: (names: string) => `${names} · Hai letto cosa pensa Rayan della vostra chat. Digli in 30 secondi se ha fatto centro… o se ha preso un granchio.`,
+    cta: "Lascia una recensione →",
+    once: "È l'unica email che ti manderemo su questo.",
+  },
   pdf: {
     kickerFollowUp: "Report approfondito",
     fileSuffix: " (approfondito)",

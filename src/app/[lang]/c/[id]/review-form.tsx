@@ -15,7 +15,11 @@ export function ReviewForm({ id, alreadySent }: { id: string; alreadySent: boole
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">(alreadySent ? "sent" : "idle");
 
   if (state === "sent") {
-    return <p className="rise mt-12 rounded-3xl bg-soft p-6 text-center text-lg">{r.thanks}</p>;
+    return (
+      <p id="review" className="rise mt-12 rounded-3xl bg-soft p-6 text-center text-lg">
+        {r.thanks}
+      </p>
+    );
   }
 
   async function send() {
@@ -30,7 +34,7 @@ export function ReviewForm({ id, alreadySent }: { id: string; alreadySent: boole
 
   const ready = rating > 0 && text.trim().length >= 3 && name.trim().length > 0;
   return (
-    <section className="mt-12 rounded-3xl border border-line p-5 sm:p-7">
+    <section id="review" className="mt-12 scroll-mt-6 rounded-3xl border border-line p-5 sm:p-7">
       <h2 className="text-[1.6rem] font-semibold">{r.formTitle}</h2>
       <p className="mt-1 text-muted">{r.formHint}</p>
 

@@ -76,6 +76,36 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
 
+/** One-time "did Rayan get it right?" email, ~24 h after the report, linking straight to the review form */
+export async function sendReviewRequest(opts: { to: string; chatId: string; accessKey: string; names: string; lang: string }) {
+  if (!process.env.RESEND_API_KEY) return { id: null, error: "RESEND_API_KEY manquante" };
+  const t = messages(opts.lang).reviewEmail;
+  const link = `${magicLink(opts.chatId, opts.accessKey)}&to=review`;
+  const stars = [1, 2, 3, 4, 5].map(() => "★").join("");
+  const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
+  <div style="max-width:520px;margin:0 auto;padding:32px 20px">
+    <div style="background:#fff;border-radius:20px;padding:28px">
+      <img src="${siteUrl()}/rayan/avatar.webp" width="56" height="56" alt="Rayan" style="border-radius:50%">
+      <h1 style="font-family:Georgia,serif;font-weight:400;font-size:28px;margin:18px 0 8px">${escapeHtml(t.title)}</h1>
+      <p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 18px">${escapeHtml(t.body(opts.names))}</p>
+      <p style="font-size:34px;letter-spacing:6px;color:#f5a623;margin:0 0 18px;text-align:center">${stars}</p>
+      <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${escapeHtml(t.cta)}</a>
+      <p style="font-size:13px;line-height:1.5;color:#888;margin:22px 0 0">${escapeHtml(t.once)}</p>
+    </div>
+  </div></body></html>`;
+  const text = [t.title, "", t.body(opts.names), "", `${t.cta.replace(/ →$/, "")} : ${link}`, "", t.once, "", "Rayan · rayanknows.com"].join("\n");
+  const { data, error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+    from: FROM,
+    to: opts.to,
+    replyTo: SUPPORT_EMAIL,
+    subject: t.subject,
+    html,
+    text,
+  });
+  if (error) console.error("resend review request", error);
+  return { id: data?.id ?? null, error: error ? `${error.name}: ${error.message}` : null };
+}
+
 /** Tells the founder something went wrong (failed report, email not sent). Never throws. */
 export async function sendAlert(subject: string, details: string) {
   try {

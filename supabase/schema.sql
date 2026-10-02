@@ -76,3 +76,5 @@ create table if not exists public.reviews (
 alter table public.reviews enable row level security;
 grant select, insert, update, delete on public.reviews to service_role;
 revoke all on public.reviews from anon, authenticated;
+-- Review request email, sent once ~24 h after the report email
+alter table public.chats add column if not exists review_requested_at timestamptz;

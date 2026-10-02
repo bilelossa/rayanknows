@@ -299,6 +299,13 @@ export const pt: Messages = {
     linkNote: "Este link abre o seu espaço em qualquer aparelho, para reler seus relatórios ou pedir pro Rayan ir mais fundo. Não encaminhe: ele dá acesso às suas conversas.",
     question: "Alguma dúvida? É só responder este e-mail.",
   },
+  reviewEmail: {
+    subject: "O Rayan acertou?",
+    title: "E aí, o Rayan acertou?",
+    body: (names: string) => `${names} · Você leu o que o Rayan acha da conversa de vocês. Conta pra ele em 30 segundos se ele acertou em cheio… ou errou feio.`,
+    cta: "Deixar minha avaliação →",
+    once: "É o único e-mail que vamos te mandar sobre isso.",
+  },
   pdf: {
     kickerFollowUp: "Relatório aprofundado",
     fileSuffix: " (aprofundado)",
