@@ -1,5 +1,6 @@
 import "server-only";
 import { streamReport, suggestFollowUps, usageOf, type ReportInput } from "./ai/pipeline";
+import { fixQuotes } from "./ai/quotes";
 import { sendAlert, sendReportReady } from "./email";
 import { pdfFileName, renderReportPdf } from "./pdf/report-pdf";
 import { getFollowUp, getRecord, listFollowUps, loadChat, updateFollowUp, updateRecord, type ChatRecord } from "./store";
@@ -46,9 +47,12 @@ export async function runReport(chatId: string) {
   const record = await getRecord(chatId);
   if (!record) return;
   try {
-    const run = await streamReport(await inputFor(record), { notes: record.notes ?? undefined });
+    const input = await inputFor(record);
+    const run = await streamReport(input, { notes: record.notes ?? undefined });
     if (run.notes) await updateRecord(chatId, { notes: run.notes });
-    const { text, final } = await writeWithFlush(run, (partial) => updateRecord(chatId, { report: partial }));
+    const written = await writeWithFlush(run, (partial) => updateRecord(chatId, { report: partial }));
+    const final = written.final;
+    const text = checked(written.text, input, chatId);
     await updateRecord(chatId, {
       report: text,
       reportStatus: "done",
@@ -78,12 +82,15 @@ export async function runFollowUp(followUpId: string) {
   if (!record?.report) return;
   try {
     const earlier = (await listFollowUps(record.id)).filter((f) => f.id !== followUpId && f.report).map((f) => f.report!);
-    const run = await streamReport(await inputFor(record), {
+    const input = await inputFor(record);
+    const run = await streamReport(input, {
       notes: record.notes ?? undefined,
       followUp: { request: followUp.request, previousReports: [record.report, ...earlier] },
     });
     if (run.notes && !record.notes) await updateRecord(record.id, { notes: run.notes });
-    const { text, final } = await writeWithFlush(run, (partial) => updateFollowUp(followUpId, { report: partial }));
+    const written = await writeWithFlush(run, (partial) => updateFollowUp(followUpId, { report: partial }));
+    const final = written.final;
+    const text = checked(written.text, input, followUpId);
     await updateFollowUp(followUpId, { report: text, status: "done" });
     await updateRecord(record.id, { usage: [...record.usage, ...run.notesUsage, usageOf(final)] });
     if (record.email) {
@@ -118,6 +125,13 @@ async function pdfFor(record: ChatRecord, markdown: string, followUp: boolean) {
 
 function names(record: ChatRecord) {
   return Object.keys(record.participants).slice(0, 3).join(" & ");
+}
+
+/** Every quote checked against the chat before the report is final (see ai/quotes.ts) */
+function checked(text: string, input: ReportInput, id: string) {
+  const fix = fixQuotes(text, input.chat);
+  if (fix.replaced || fix.dropped || fix.unquoted) console.log("quotes", id, { replaced: fix.replaced, dropped: fix.dropped, unquoted: fix.unquoted });
+  return fix.text;
 }
 
 function describe(error: unknown) {

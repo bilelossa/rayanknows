@@ -78,7 +78,7 @@ describe("instagram export", () => {
     const zip = await exportZip();
     expect(isInstagramExport(zip)).toBe(true);
     expect(isHtmlInstagramExport(zip)).toBe(false);
-    const { threads } = await listInstagramThreads(zip);
+    const { threads } = await listInstagramThreads(zip, { all: true });
     // The wizard greys out conversations under MIN_MESSAGES instead of hiding them
     expect(threads.map((t) => [t.id, t.messages])).toEqual([
       ["inbox/yanis_123", 5],
@@ -139,14 +139,14 @@ describe("instagram export", () => {
       ["Moi Test", "ptit chat ce soir ?", false],
       ["Moi Test", "https://example.com/lien", false],
     ]);
-    const { threads } = await listInstagramThreads(zip);
+    const { threads } = await listInstagramThreads(zip, { all: true });
     expect(threads[0].messages).toBe(bundle.messages.length);
   });
 
   it("never offers a conversation that drops under the floor once cleaned", async () => {
     const calls = Array.from({ length: 3 }, (_, i): Msg => ({ sender_name: "Lou", timestamp_ms: t0 - (i + 1) * MIN, content: "Audio call ended", call_duration: 30 }));
     const zip = archive({ "inbox/lou_1/message_1.json": { participants: ["Lou", "Moi"], messages: [...chatter("Lou", "Moi", MIN_MESSAGES - 1), ...calls] } });
-    const { threads } = await listInstagramThreads(zip);
+    const { threads } = await listInstagramThreads(zip, { all: true });
     expect(threads[0].messages).toBe(MIN_MESSAGES - 1);
   });
 
@@ -157,7 +157,7 @@ describe("instagram export", () => {
       "inbox/loumoisam_3/message_1.json": { participants: ["Lou", "Moi", "Sam"], title: "Lou, Moi, Sam", messages: chatter("Sam", "Lou", 22) },
       "inbox/potes_4/message_1.json": { participants: ["Lou", "Moi", "Sam"], title: "Les potes", messages: chatter("Moi", "Lou", 21) },
     });
-    const { threads, owner } = await listInstagramThreads(zip);
+    const { threads, owner } = await listInstagramThreads(zip, { all: true });
     expect(owner).toBe("Moi");
     expect(threads.map((t) => [t.title, t.group])).toEqual([
       ["Lou", false],
@@ -176,7 +176,7 @@ describe("instagram export", () => {
         messages: [...chatter("Lou", "Moi", 30), { sender_name: "Moi", timestamp_ms: t0 + 40 * MIN, content: "Vous avez envoyé une pièce jointe." }],
       },
     });
-    expect((await listInstagramThreads(zip)).owner).toBe("Moi");
+    expect((await listInstagramThreads(zip, { all: true })).owner).toBe("Moi");
   });
 
   it("reads message requests and merges two threads with the same person", async () => {
@@ -190,7 +190,7 @@ describe("instagram export", () => {
       "message_requests/inconnu_4/message_1.json": { participants: ["Inconnu", "Moi"], messages: [{ sender_name: "Inconnu", timestamp_ms: t0, content: "salut" }] },
     });
     expect(isInstagramExport(archive({ "message_requests/x_1/message_1.json": "{}" }))).toBe(true);
-    const { threads } = await listInstagramThreads(zip);
+    const { threads } = await listInstagramThreads(zip, { all: true });
     expect(threads.map((t) => [t.id, t.messages, t.request])).toEqual([
       ["inbox/lou_1+inbox/lou_2", 40, false],
       ["inbox/sam_3", 3, false],
@@ -216,7 +216,7 @@ describe("instagram export", () => {
       },
       "inbox/lou_3/message_1.json": { participants: ["Lou", "Moi"], messages: chatter("Lou", "Moi", 30) },
     });
-    const { threads, owner } = await listInstagramThreads(zip);
+    const { threads, owner } = await listInstagramThreads(zip, { all: true });
     expect(owner).toBe("Moi");
     const unknown = threads.filter((t) => t.unknown);
     expect(unknown.map((t) => [t.title, t.messages, t.snippet?.text])).toEqual([
@@ -244,5 +244,34 @@ describe("instagram export", () => {
     const zip = new JSZip();
     zip.file("messages/inbox/x_1/message_1.html", "<html></html>");
     expect(isHtmlInstagramExport(await openZip(new Blob([await zip.generateAsync({ type: "blob" })])))).toBe(true);
+  });
+
+  it("only offers accepted conversations long enough for a report", async () => {
+    const zip = archive({
+      "inbox/long_1/message_1.json": { participants: ["Sam", "Bilel"], messages: chatter("Sam", "Bilel", MIN_MESSAGES) },
+      "inbox/short_2/message_1.json": { participants: ["Lou", "Bilel"], messages: chatter("Lou", "Bilel", MIN_MESSAGES - 1) },
+      "message_requests/spam_3/message_1.json": { participants: ["Spam", "Bilel"], messages: chatter("Spam", "Bilel", MIN_MESSAGES + 50) },
+    });
+    const { threads } = await listInstagramThreads(zip);
+    expect(threads.map((t) => t.title)).toEqual(["Sam"]);
+  });
+
+  it("names a hidden account after the first name the holder keeps using", async () => {
+    const lines = ["salut Sarah", "Sarah, t'es où ?", "merci Sarah !", "ok", "bonne nuit Sarah"];
+    const messages = Array.from({ length: MIN_MESSAGES + 20 }, (_, i): Msg => ({
+      sender_name: i % 2 ? "Utilisateur Instagram" : "Bilel",
+      timestamp_ms: t0 + i * MIN,
+      content: i % 2 ? `réponse ${i}` : lines[(i / 2) % lines.length],
+    }));
+    const zip = archive({
+      "inbox/utilisateurinstagram_1/message_1.json": { participants: ["Utilisateur Instagram", "Bilel"], messages },
+      "inbox/other_2/message_1.json": { participants: ["Sam", "Bilel"], messages: chatter("Sam", "Bilel", MIN_MESSAGES) },
+    });
+    const { threads } = await listInstagramThreads(zip);
+    const hidden = threads.find((t) => t.unknown)!;
+    expect(hidden.guessedName).toBe("Sarah");
+    expect(hidden.title).toBe("Sarah ?");
+    const chat = parseInstagramBundle(await instagramBundle(zip, hidden));
+    expect(Object.values(chat.participants).sort()).toEqual(["Bilel", "Sarah"]);
   });
 });

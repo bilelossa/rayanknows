@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { folderArchive, isZipBlob, openZip, type Archive } from "./archive";
-import { isHtmlInstagramExport, isInstagramExport, listInstagramThreads, parseInstagramBundle, type InstagramBundle, type InstagramExport } from "./instagram";
+import { MIN_MESSAGES, isHtmlInstagramExport, isInstagramExport, listInstagramThreads, parseInstagramBundle, type InstagramBundle, type InstagramExport } from "./instagram";
 import { parseWhatsAppExport } from "./parse";
 import type { ParsedChat } from "./types";
 
@@ -8,7 +8,7 @@ export const MAX_UPLOAD_BYTES = 60 * 1024 * 1024;
 
 /** `message` is a key of the translated errors (messages.errors) */
 export class ExportError extends Error {
-  constructor(public code: "noTxtInZip" | "notWhatsApp" | "htmlExport" | "noConversation") {
+  constructor(public code: "noTxtInZip" | "notWhatsApp" | "htmlExport" | "noConversation" | "tooShort") {
     super(code);
   }
 }
@@ -66,9 +66,9 @@ export async function loadExport(bytes: Uint8Array): Promise<ParsedChat> {
   }
 
   const chat = text.trimStart().startsWith("{") ? fromBundle(text) : parseWhatsAppExport(text);
-  if (chat.messages.length < 20) {
-    throw new ExportError("notWhatsApp");
-  }
+  // A handful of lines: not a chat export at all. Under 100 messages: real, but too thin for a report
+  if (chat.messages.length < 5) throw new ExportError("notWhatsApp");
+  if (chat.messages.length < MIN_MESSAGES) throw new ExportError("tooShort");
   return chat;
 }
 

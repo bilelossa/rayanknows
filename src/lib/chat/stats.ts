@@ -73,7 +73,7 @@ const STOPWORDS_BY_LANG = {
     "jz gerade grad sehr ganz gar halt eben eh einfach echt also okay ok oki gut immer mehr viel alles alle etwas wieder man gibt " +
     "geht gehen machen mach macht sagen sagt weiß glaub glaube denke komm komme kommt gibt's geht's hab's wie's heute vllt gesagt natürlich wegen gleich bisschen",
 } as const;
-const STOPWORDS = new Set(Object.values(STOPWORDS_BY_LANG).join(" ").split(/\s+/));
+export const STOPWORDS = new Set(Object.values(STOPWORDS_BY_LANG).join(" ").split(/\s+/));
 // Laughter is counted separately (laughs); it would otherwise top every list ("jajajaja", "kkkkk", "ahahah")
 const LAUGH_WORD = /^(?:mdr+|ptdr+|xptdr|lol+|lmao+|lmfao+|a?h[ah]{2,}|h?[ei]h[eih]+|(?=(?:[^j]*j){2})[jaesiou]{4,}|k{3,}|(?:rs){2,}|xd+)$/;
 

@@ -3,6 +3,7 @@ import { chunkDays, joinDays, sampleDays, toDayBlocks, type DayBlock } from "../
 import type { ChatStats } from "../chat/stats";
 import type { ChatKind, ParsedChat, ReportLang } from "../chat/types";
 import { NOTES_SYSTEM_PROMPT, contextBlock, previewSystemPrompt, reportSystemPrompt } from "./prompts";
+import { fixQuotes } from "./quotes";
 import { styleBlock } from "./style";
 
 // Pipeline (cost model in README):
@@ -14,9 +15,10 @@ import { styleBlock } from "./style";
 export const MODELS = {
   writer: process.env.RAYAN_WRITER_MODEL ?? "claude-opus-5-5",
   reader: process.env.RAYAN_READER_MODEL ?? "claude-haiku-4-5",
-  preview: process.env.RAYAN_PREVIEW_MODEL ?? "claude-haiku-4-5",
-  /** Haiku's previews are good in French but clumsy elsewhere (grammar, English words): the judge scored Sonnet 9/8/8 vs 6/5/5 */
-  previewOther: process.env.RAYAN_PREVIEW_MODEL_OTHER ?? "claude-sonnet-5-5",
+  /** Free preview, every language: Haiku mixed up who's who and invented facts (judge 2/10 vs Sonnet's far better) */
+  preview: process.env.RAYAN_PREVIEW_MODEL ?? "claude-sonnet-5-5",
+  /** Small side tasks (follow-up topic ideas) */
+  small: process.env.RAYAN_SMALL_MODEL ?? "claude-haiku-4-5",
 };
 
 // In real tokens (see estimateTokens). Before the recalibration these were ~30 % larger than
@@ -97,7 +99,7 @@ export async function generatePreview(input: ReportInput): Promise<{ text: strin
       ].join("\n\n"),
     },
   ];
-  const model = input.lang === "fr" ? MODELS.preview : MODELS.previewOther;
+  const model = MODELS.preview;
   const ask = () => client().messages.create({ model, max_tokens: 2_000, system: previewSystemPrompt(input.lang), messages });
 
   // The preview model only sees a sample, so it tends to invent counts ("88 fois"):
@@ -119,7 +121,7 @@ export async function generatePreview(input: ReportInput): Promise<{ text: strin
     usage.push(usageOf(response));
   }
   const total = usage.reduce((a, u) => ({ ...a, input: a.input + u.input, output: a.output + u.output, costUsd: a.costUsd + u.costUsd }));
-  return { text, usage: total };
+  return { text: fixQuotes(text, input.chat).text, usage: total };
 }
 
 /** Numbers in the text that don't appear in the stats (years, times, dates and tiny numbers are ignored). */
@@ -265,7 +267,7 @@ const TOPICS_SCHEMA = {
 /** Three personalised deep-dive ideas shown under a finished report (cheap model). */
 export async function suggestFollowUps(report: string, lang: ReportLang): Promise<{ topics: FollowUpTopic[]; usage: Usage }> {
   const response = await client().messages.create({
-    model: MODELS.preview,
+    model: MODELS.small,
     max_tokens: 1_500,
     output_config: { format: { type: "json_schema", schema: TOPICS_SCHEMA } },
     system: `You suggest follow-up deep-dive reports to someone who just read a report about their WhatsApp chat. Propose exactly 3 topics that report only touched on and that this reader would be dying to explore next: specific to these people (names, events, places), intriguing, never generic. Title: max 8 words, ends with one fitting emoji in the "emoji" field (not in the title). Description: one sentence, max 22 words, promising what they will learn. Write in ${LANGUAGE_NAMES_SHORT[lang]}, speaking to the reader as "tu"/"you".${lang === "fr" ? ' In French, call it "la conversation" or "la conv", never "le chat".' : ""}`,

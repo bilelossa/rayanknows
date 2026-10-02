@@ -1,4 +1,5 @@
 import type { Archive } from "./archive";
+import { guessName } from "./guess-name";
 import { buildAliases } from "./parse";
 import type { Message, ParsedChat } from "./types";
 
@@ -40,6 +41,8 @@ export type InstagramThread = {
   request: boolean;
   /** The other account was deleted, deactivated or blocked you: Instagram replaces its name with "Instagram User" */
   unknown: boolean;
+  /** For such an account: the first name the holder keeps calling them, when one clearly stands out */
+  guessedName?: string;
   /** For conversations that are hard to tell apart: the latest text written by the other side */
   snippet?: { sender: string; text: string };
 };
@@ -58,8 +61,8 @@ export type InstagramBundle = {
   messages: { sender: string; ts: number; text: string; media: boolean; deleted: boolean }[];
 };
 
-/** Under this a conversation can't be analysed (same floor as WhatsApp exports, checked again by loadExport) */
-export const MIN_MESSAGES = 20;
+/** Under this Rayan doesn't have enough to write a report worth paying for (same floor as WhatsApp, checked again by loadExport) */
+export const MIN_MESSAGES = 100;
 
 const BOXES = "inbox|message_requests|filtered_threads|archived_threads|e2ee_cutover";
 const THREAD_FILE = new RegExp(`(?:^|/)messages/((?:${BOXES})/[^/]+)/message_(\\d+)\\.json$`);
@@ -231,8 +234,11 @@ function mergeKey(t: ReadThread, owner: string | null) {
 
 const snippetOf = (text: string) => (text.length > 90 ? `${text.slice(0, 88).trimEnd()}…` : text);
 
-/** Conversations in the export (analysable ones and the too-short ones), most active first */
-export async function listInstagramThreads(zip: Archive): Promise<InstagramExport> {
+/**
+ * Conversations worth reading in the export, most active first. `all` also returns message
+ * requests and conversations under MIN_MESSAGES (for tests and diagnostics; the site never shows them).
+ */
+export async function listInstagramThreads(zip: Archive, opts: { all?: boolean } = {}): Promise<InstagramExport> {
   const { read, owner } = await readAll(zip);
 
   const groups = new Map<string, ReadThread[]>();
@@ -255,6 +261,12 @@ export async function listInstagramThreads(zip: Archive): Promise<InstagramExpor
     // Deleted accounts sometimes leave their @username in call lines
     const handle = unknown && others.length === 1 ? parts.map((p) => p.callers.get(others[0])).find(Boolean) : undefined;
     if (handle) title = `${title} (@${handle})`;
+    // Otherwise: the first name the holder keeps calling them ("salut Sarah", "merci Sarah")
+    const guessedName =
+      unknown && !group && owner && !handle
+        ? (guessName(messages.filter((m) => m.sender === owner).map((m) => m.text), [owner]) ?? undefined)
+        : undefined;
+    if (guessedName) title = `${guessedName} ?`;
     const fromOthers = messages.filter((m) => m.text && m.sender !== owner);
     const last = fromOthers.at(-1) ?? messages.filter((m) => m.text).at(-1);
     return {
@@ -268,13 +280,16 @@ export async function listInstagramThreads(zip: Archive): Promise<InstagramExpor
       group,
       request: parts.every((p) => REQUEST_BOX.test(p.folder)),
       unknown,
+      guessedName,
       snippet: last ? { sender: last.sender, text: snippetOf(last.text.replace(/\s+/g, " ")) } : undefined,
     };
   });
 
+  // Message requests (never accepted) and conversations too short to analyse aren't offered
+  const offered = opts.all ? threads : threads.filter((t) => !t.request && t.messages >= MIN_MESSAGES);
   // Stable order: most messages first, then most recent, then by name
-  threads.sort((a, b) => b.messages - a.messages || b.lastTs - a.lastTs || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
-  return { threads, owner };
+  offered.sort((a, b) => b.messages - a.messages || b.lastTs - a.lastTs || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+  return { threads: offered, owner };
 }
 
 /** Messages of one or several threads of the same conversation, oldest first, without duplicates */
@@ -291,16 +306,22 @@ function mergeMessages(parts: ReadThread[]) {
 }
 
 /** Turns one conversation into the bundle that gets uploaded (runs in the browser) */
-export async function instagramBundle(zip: Archive, thread: string | Pick<InstagramThread, "folders" | "title">): Promise<InstagramBundle> {
+export async function instagramBundle(
+  zip: Archive,
+  thread: string | Pick<InstagramThread, "folders" | "title" | "guessedName">,
+): Promise<InstagramBundle> {
   const all = threadFiles(zip);
   const wanted = typeof thread === "string" ? thread.split("+") : thread.folders;
   // Also accepts a bare folder name ("name_123") for convenience
   const folders = wanted.map((w) => (all.has(w) ? w : [...all.keys()].find((k) => k.endsWith(`/${w}`))));
   if (!folders.length || folders.some((f) => !f)) throw new Error("thread not found");
   const parts = await Promise.all(folders.map((f) => readThread(zip, f!, all.get(f!)!)));
-  const messages = mergeMessages(parts).map(({ sender, ts, text, media, deleted }) => ({ sender, ts, text, media, deleted }));
+  // A hidden account gets the guessed first name (the person can still correct it in the names step)
+  const guessed = typeof thread === "string" ? undefined : thread.guessedName;
+  const rename = (name: string) => (guessed && UNKNOWN_USER.test(name) ? guessed : name);
+  const messages = mergeMessages(parts).map(({ sender, ts, text, media, deleted }) => ({ sender: rename(sender), ts, text, media, deleted }));
   const title = typeof thread === "string" ? parts[0].title : thread.title;
-  return { source: "instagram", title, participants: parts[0].participants, messages };
+  return { source: "instagram", title, participants: parts[0].participants.map(rename), messages };
 }
 
 /** Bundle -> the same ParsedChat as a WhatsApp export (runs in the browser and on the server) */

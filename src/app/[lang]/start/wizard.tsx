@@ -522,7 +522,7 @@ function ThreadPicker({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-lg">{th.title}</span>
         {(th.unknown || th.request) && (
-          <span className="block truncate text-xs font-medium text-muted">{th.unknown ? w.unknownAccount : w.messageRequest}</span>
+          <span className="block truncate text-xs font-medium text-muted">{th.unknown ? (th.guessedName ? w.guessedName : w.unknownAccount) : w.messageRequest}</span>
         )}
         <span className="block truncate text-sm text-muted">{w.threadMeta(th.messages, num(th.messages), period(th))}</span>
         {th.snippet && (th.unknown || (sameTitle.get(th.title) ?? 0) > 1) && (
