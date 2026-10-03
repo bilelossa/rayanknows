@@ -6,7 +6,7 @@ import { useCountUp } from "@/app/components/motion";
 import { RayanClip, type Clip } from "@/app/components/rayan-clip";
 import { useI18n } from "@/i18n/client";
 
-// "How it works": a phone running the three steps on a loop (share the export to Rayan,
+// "How it works": a phone running the three steps on a loop (pick the export from Downloads,
 // Rayan reads with his magnifier, the verdict lands), with Rayan standing next to it and
 // reacting to each step. Numbered tabs underneath fill up like a timer and can be tapped.
 
@@ -106,48 +106,51 @@ export function Demo() {
   );
 }
 
-// ---------- step 1: the export is shared to Rayan ----------
+// ---------- step 1: the export is picked from Downloads ----------
 
 function Share({ still = false }: { still?: boolean }) {
   const { t, num } = useI18n();
   const l = t.landing;
   const count = useCountUp(still ? 0 : 1498, 1500, 2700);
-  const apps = [
-    { name: "Messages", bg: "#34c759", glyph: "💬" },
-    { name: "Mail", bg: "#1a8cff", glyph: "✉️" },
-    { name: "Rayan", rayan: true },
-    { name: "Notes", bg: "#ffd60a", glyph: "📝" },
+  const files = [
+    { icon: <WhatsAppIcon className="h-8 w-8 shrink-0" />, name: l.fileName, kind: l.fileKind, pick: true },
+    { icon: <InstagramIcon className="h-8 w-8 shrink-0" />, name: l.instaFileName, kind: l.instaFileKind },
+    { icon: <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#e5e5ea] text-[15px]">📄</span>, name: "IMG_2041.pdf", kind: "PDF" },
   ];
   return (
-    <div className={`absolute inset-0 bg-chat ${still ? "demo-still" : ""}`}>
-      {/* The chat behind, dimmed while the share sheet is up */}
-      <div className="flex flex-col gap-1.5 px-3 pt-12">
-        {l.chat.slice(0, 7).map((m, i) => (
-          <div key={i} className={`flex ${m.me ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[80%] rounded-2xl px-2.5 py-1 text-[12px] shadow-[0_1px_1px_rgba(0,0,0,0.08)] ${m.me ? "rounded-tr-md bg-bubble-me" : "rounded-tl-md bg-white"}`}>{m.text}</div>
-          </div>
-        ))}
+    <div className={`absolute inset-0 bg-white ${still ? "demo-still" : ""}`}>
+      {/* Rayan's upload page, as on the site */}
+      <div className="flex h-full flex-col px-4 pt-11">
+        <div className="flex items-center gap-2">
+          <Image src="/rayan/avatar.webp" alt="" width={24} height={24} className="h-6 w-6 rounded-full object-cover" />
+          <span className="font-serif text-[15px]">Rayan</span>
+        </div>
+        <div className="pick-zone relative mt-4 flex flex-1 flex-col items-center justify-center rounded-3xl border-2 border-dashed border-ink/15 bg-[radial-gradient(circle_at_50%_40%,#fff3ec,#f7f5f3_70%)] mb-6">
+          <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-3xl shadow-[0_10px_24px_-12px_rgba(0,0,0,0.4)]">
+            📄
+            <span className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-[12px] font-bold text-white ring-2 ring-[#fff3ec]">↑</span>
+          </span>
+          <span className="mt-3 text-[14px] font-semibold">{t.wizard.chooseFile}</span>
+          <span className="pick-press absolute inset-0 rounded-3xl bg-accent/10" />
+        </div>
       </div>
       <div className="share-dim absolute inset-0 bg-black/35" />
 
-      <div className="share-sheet absolute inset-x-0 bottom-0 rounded-t-[26px] bg-[#f2f2f7] px-3 pb-5 pt-2">
+      {/* The phone's file picker, opened on Downloads */}
+      <div className="share-sheet absolute inset-x-0 bottom-0 rounded-t-[26px] bg-[#f2f2f7] px-3 pb-6 pt-2">
         <div className="mx-auto h-1 w-9 rounded-full bg-black/20" />
-        <div className="mt-3 flex items-center gap-2.5 rounded-2xl bg-white p-2.5">
-          <WhatsAppIcon className="h-9 w-9 shrink-0" />
-          <div className="min-w-0">
-            <p className="truncate text-[13px] font-semibold">{l.fileName}</p>
-            <p className="text-[11px] text-muted">{l.fileKind}</p>
-          </div>
-        </div>
-        <p className="mt-3 px-1 text-[11px] font-medium text-muted">{l.shareTo}</p>
-        <div className="mt-2 grid grid-cols-4 gap-1">
-          {apps.map((a) => (
-            <div key={a.name} className="flex flex-col items-center gap-1">
-              <span className={`relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-[14px] text-xl ${a.rayan ? "share-target" : ""}`} style={{ background: a.bg ?? "#fff" }}>
-                {a.rayan ? <Image src="/rayan/avatar.webp" alt="" width={48} height={48} className="h-full w-full object-cover" /> : a.glyph}
-                {a.rayan && <span className="share-tap absolute inset-0 rounded-[14px] bg-white/70" />}
-              </span>
-              <span className={`text-[10px] ${a.rayan ? "font-semibold" : "text-muted"}`}>{a.name}</span>
+        <p className="mt-3 flex items-center gap-1.5 px-1 text-[14px] font-semibold">
+          <span className="text-[#1a8cff]">📁</span> {l.downloads}
+        </p>
+        <div className="mt-2 overflow-hidden rounded-2xl bg-white">
+          {files.map((f, i) => (
+            <div key={f.name} className={`relative flex items-center gap-2.5 px-2.5 py-2 ${i ? "border-t border-black/5" : ""}`}>
+              {f.pick && <span className="share-tap absolute inset-0 bg-accent/15" />}
+              {f.icon}
+              <div className="relative min-w-0">
+                <p className="truncate text-[12.5px] font-semibold">{f.name}</p>
+                <p className="text-[10.5px] text-muted">{f.kind}</p>
+              </div>
             </div>
           ))}
         </div>
@@ -333,19 +336,22 @@ const DEMO_CSS = `
 
 /* step 1 */
 .share-dim { animation: share-dim 4.6s ease both }
-@keyframes share-dim { 0%, 8% { opacity: 0 } 16%, 100% { opacity: 1 } }
+@keyframes share-dim { 0%, 13% { opacity: 0 } 20%, 100% { opacity: 1 } }
 .share-sheet { animation: share-sheet 4.6s cubic-bezier(.2,.9,.25,1) both }
-@keyframes share-sheet { 0%, 8% { transform: translateY(105%) } 20%, 46% { transform: none } 56%, 100% { transform: translateY(105%) } }
-.share-target { animation: share-target 4.6s ease both }
-@keyframes share-target { 0%, 26% { box-shadow: 0 0 0 0 rgba(255,90,31,0) } 32%, 44% { box-shadow: 0 0 0 4px rgba(255,90,31,.9) } 100% { box-shadow: 0 0 0 4px rgba(255,90,31,.9) } }
+@keyframes share-sheet { 0%, 13% { transform: translateY(105%) } 24%, 47% { transform: none } 56%, 100% { transform: translateY(105%) } }
+.pick-press { opacity: 0; animation: pick-press 4.6s ease both }
+@keyframes pick-press { 0%, 7% { opacity: 0 } 10% { opacity: 1 } 16%, 100% { opacity: 0 } }
+.pick-zone { animation: pick-zone 4.6s ease both }
+@keyframes pick-zone { 0%, 7% { transform: none } 10% { transform: scale(.97) } 14%, 100% { transform: none } }
 .share-tap { opacity: 0; animation: share-tap 4.6s ease both }
-@keyframes share-tap { 0%, 38% { opacity: 0; transform: scale(.4) } 41% { opacity: 1; transform: scale(1) } 48%, 100% { opacity: 0; transform: scale(1.2) } }
+@keyframes share-tap { 0%, 36% { opacity: 0 } 39%, 46% { opacity: 1 } 52%, 100% { opacity: 0 } }
 .share-land { animation: share-land 4.6s cubic-bezier(.2,.9,.3,1) both }
 @keyframes share-land { 0%, 52% { opacity: 0; transform: scale(1.08) } 60%, 100% { opacity: 1; transform: none } }
 .share-ring { stroke-dasharray: 1; stroke-dashoffset: 1; animation: share-ring 4.6s cubic-bezier(.4,0,.2,1) both }
 @keyframes share-ring { 0%, 58% { stroke-dashoffset: 1 } 92%, 100% { stroke-dashoffset: 0 } }
-.demo-still .share-dim, .demo-still .share-sheet, .demo-still .share-land, .demo-still .share-tap, .demo-still .share-target { animation: none }
-.demo-still .share-dim { opacity: 1 }
+.demo-still .share-dim, .demo-still .share-sheet, .demo-still .share-land, .demo-still .share-tap, .demo-still .pick-press, .demo-still .pick-zone { animation: none }
+.demo-still .share-dim, .demo-still .share-sheet { opacity: 0 }
+.demo-still .share-sheet { transform: translateY(105%) }
 .demo-still .share-land { opacity: 0 }
 
 /* step 2 */

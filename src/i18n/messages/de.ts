@@ -97,7 +97,7 @@ export const de: Messages = {
     howKicker: "So funktioniert's",
     howTitle: "Drei Schritte. Zwei Minuten.",
     stepTabs: ["Hochladen", "Rayan liest", "Das Urteil"],
-    shareTo: "Teilen mit",
+    downloads: "Downloads",
     keyMoment: "Der Schlüsselmoment",
     firstWriter: "Schreibt zuerst",
     verdict: "Urteil",

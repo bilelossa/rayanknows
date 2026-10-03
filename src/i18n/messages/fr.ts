@@ -98,7 +98,7 @@ export const fr = {
     howKicker: "Comment ça marche",
     howTitle: "Trois étapes. Deux minutes.",
     stepTabs: ["Dépose", "Rayan lit", "Le verdict"],
-    shareTo: "Partager avec",
+    downloads: "Téléchargements",
     keyMoment: "Le moment clé",
     firstWriter: "Écrit en premier",
     verdict: "Verdict",
