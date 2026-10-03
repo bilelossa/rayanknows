@@ -280,9 +280,10 @@ export function Rhythm({ draft, colors, label }: { draft: Draft; colors: (a: str
   const { t } = useI18n();
   const st = t.story;
   const s = draft.stats;
-  const people = s.participants.slice(0, 4);
-  // Chats saved before the per-second median only have minutes
-  const times = people.map((p) => Math.max(1, p.medianReplySeconds ?? Math.round((p.medianReplyMinutes ?? 0) * 60)));
+  // Reply time when the other one reaches out after a silence: live back-and-forth would make everyone "a few seconds"
+  const racers = s.participants.slice(0, 4).filter((p) => p.medianRelaunchReplySeconds !== null);
+  const people = racers.length ? racers : s.participants.slice(0, 4);
+  const times = people.map((p) => Math.max(1, p.medianRelaunchReplySeconds ?? p.medianReplySeconds ?? Math.round((p.medianReplyMinutes ?? 0) * 60)));
   const fastest = Math.min(...times);
   const maxHour = Math.max(...s.hours, 1);
   const late = Math.round(((s.hours[22] + s.hours[23] + s.hours[0] + s.hours[1] + s.hours[2]) / s.totalMessages) * 100);
@@ -295,6 +296,7 @@ export function Rhythm({ draft, colors, label }: { draft: Draft; colors: (a: str
         {/* Reply race: the quickest to answer runs the furthest */}
         <div className="rounded-[28px] border border-line bg-white p-5">
           <p className="text-[13px] font-semibold uppercase tracking-[0.18em] text-muted">{st.medianReply}</p>
+          <p className="mt-1 text-[13px] text-muted">{st.replyHint}</p>
           <div className="mt-4 flex flex-col gap-3">
             {people.map((p, i) => {
               // 1 for the fastest, closer to 0 the slower

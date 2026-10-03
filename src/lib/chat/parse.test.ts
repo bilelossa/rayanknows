@@ -243,3 +243,29 @@ describe("bursts", async () => {
     ]);
   });
 });
+
+describe("reply time after a silence", () => {
+  it("ignores live back-and-forth and measures answers to reach-outs", () => {
+    const t = Date.UTC(2024, 0, 1, 10);
+    const MIN = 60_000;
+    const msg = (sender: string, at: number) => ({ ts: t + at, sender, text: "x", media: false, deleted: false });
+    const stats = computeStats({
+      participants: { A: "A", B: "B" },
+      dateOrder: "DMY",
+      skippedLines: 0,
+      messages: [
+        msg("A", 0),
+        msg("B", 10_000), // live: 10 s
+        msg("A", 20_000),
+        msg("A", 120 * MIN), // A reaches out after ~2 h of silence
+        msg("B", 140 * MIN), // B answers in 20 min
+        msg("B", 300 * MIN), // B reaches out
+        msg("A", 305 * MIN), // A answers in 5 min
+      ],
+    });
+    const by = Object.fromEntries(stats.participants.map((p) => [p.alias, p]));
+    expect(by.B.medianRelaunchReplySeconds).toBe(1200);
+    expect(by.A.medianRelaunchReplySeconds).toBe(300);
+    expect(by.B.medianReplySeconds).toBeLessThan(1200);
+  });
+});

@@ -8,6 +8,9 @@ const DAY = 24 * HOUR;
 const NEW_CONVERSATION_GAP = 6 * HOUR;
 /** Replies slower than this aren't counted as "replies" */
 const MAX_REPLY_DELAY = 12 * HOUR;
+/** A message after this much silence is someone reaching out, not a live back-and-forth */
+const RELAUNCH_GAP = 30 * 60_000;
+const MAX_RELAUNCH_REPLY = 48 * HOUR;
 
 const EMOJI = /\p{Extended_Pictographic}\ufe0f?(\u200d\p{Extended_Pictographic}\ufe0f?)*/gu;
 const LAUGH =
@@ -90,6 +93,8 @@ export type ParticipantStats = {
   medianReplyMinutes: number | null;
   /** Same median, to the second: in lively chats most replies take seconds, not minutes */
   medianReplySeconds: number | null;
+  /** Median time to answer when someone else writes after 30 min of silence (live back-and-forth left out) */
+  medianRelaunchReplySeconds: number | null;
   questions: number;
   laughs: number;
   loveWords: number;
@@ -130,15 +135,19 @@ export function computeStats(chat: ParsedChat): ChatStats {
   const aliases = Object.keys(chat.participants);
   const per = new Map<string, ParticipantStats>();
   const replyDelays = new Map<string, number[]>();
+  const relaunchDelays = new Map<string, number[]>();
+  /** person -> when someone else reached out to them and they haven't answered yet */
+  const waiting = new Map<string, number>();
   const emojiCounts = new Map<string, Map<string, number>>();
   const wordCounts = new Map<string, Map<string, number>>();
   for (const a of aliases) {
     per.set(a, {
       alias: a, messages: 0, share: 0, words: 0, avgWords: 0, media: 0, deleted: 0,
-      conversationsStarted: 0, medianReplyMinutes: null, medianReplySeconds: null, questions: 0, laughs: 0,
+      conversationsStarted: 0, medianReplyMinutes: null, medianReplySeconds: null, medianRelaunchReplySeconds: null, questions: 0, laughs: 0,
       loveWords: 0, apologies: 0, topEmojis: [], topWords: [], hours: Array(24).fill(0),
     });
     replyDelays.set(a, []);
+    relaunchDelays.set(a, []);
     emojiCounts.set(a, new Map());
     wordCounts.set(a, new Map());
   }
@@ -184,6 +193,16 @@ export function computeStats(chat: ParsedChat): ChatStats {
     if (prev && prev.sender !== m.sender && m.ts - prev.ts <= MAX_REPLY_DELAY) {
       replyDelays.get(m.sender)!.push(m.ts - prev.ts);
     }
+    // Answering someone who reached out after a silence (only the first message after it counts)
+    const since = waiting.get(m.sender);
+    if (since !== undefined) {
+      if (m.ts - since <= MAX_RELAUNCH_REPLY) relaunchDelays.get(m.sender)!.push(m.ts - since);
+      waiting.delete(m.sender);
+    }
+    if (prev && m.ts - prev.ts >= RELAUNCH_GAP) {
+      // A reach-out nobody answered within 48 h is dropped; the newer one starts the clock again
+      for (const a of aliases) if (a !== m.sender && (!waiting.has(a) || m.ts - waiting.get(a)! > MAX_RELAUNCH_REPLY)) waiting.set(a, m.ts);
+    }
     if (prev) {
       const gap = m.ts - prev.ts;
       if (!longestSilence || gap / DAY > longestSilence.days) {
@@ -201,6 +220,8 @@ export function computeStats(chat: ParsedChat): ChatStats {
     p.medianReplyMinutes = median(replyDelays.get(p.alias)!.map((ms) => ms / 60_000));
     const seconds = median(replyDelays.get(p.alias)!.map((ms) => ms / 1000));
     p.medianReplySeconds = seconds === null ? null : Math.round(seconds);
+    const relaunch = median(relaunchDelays.get(p.alias)!.map((ms) => ms / 1000));
+    p.medianRelaunchReplySeconds = relaunch === null ? null : Math.round(relaunch);
     p.topEmojis = top(emojiCounts.get(p.alias)!, 5);
     p.topWords = top(wordCounts.get(p.alias)!, 10);
     for (const [k, v] of emojiCounts.get(p.alias)!) bump(merged.emojis, k, v);
