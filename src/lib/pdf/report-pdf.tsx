@@ -57,12 +57,22 @@ const s = StyleSheet.create({
   rule: { borderTopWidth: 0.6, borderTopColor: "#e2e2e2", marginTop: 10 },
   thread: { backgroundColor: "#efeae2", borderRadius: 12, padding: 9, marginVertical: 8 },
   bubble: { maxWidth: "82%", borderRadius: 9, paddingVertical: 5, paddingHorizontal: 8, marginVertical: 2 },
+  igThread: { backgroundColor: "#ffffff", borderWidth: 0.6, borderColor: "#e6e6e6", borderRadius: 12, padding: 10, marginVertical: 8 },
+  igBubble: { borderRadius: 11, paddingVertical: 5, paddingHorizontal: 9 },
   footer: { position: "absolute", bottom: 28, left: 56, right: 56, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: MUTED },
 });
 
 /** The PDF emoji images only cover single emojis: drop skin tones and ZWJ suffixes (🧍🏻‍♀️ → 🧍) */
 function simplifyEmoji(text: string) {
-  return text.replace(/[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?|\uFE0F/gu, "");
+  return (
+    text
+      .replace(/[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?/gu, "")
+      // Symbols like ❤ ☺ ✌ are only treated as emojis (and drawn as images) with the U+FE0F selector:
+      // without it they fall back to the text font, which has no glyph for them
+      .replace(/(?![\u00A9\u00AE\u2122])(\p{Extended_Pictographic})(?!\uFE0F)/gu, (c) => (/\p{Emoji_Presentation}/u.test(c) ? c : `${c}\uFE0F`))
+      // Two emoji images back to back break react-pdf's line layout (the line lands on the next one): space them
+      .replace(/(\p{Extended_Pictographic}\uFE0F?)(?=\p{Extended_Pictographic})/gu, "$1 ")
+  );
 }
 
 /** **bold**, *italic* and _italic_ inside a line */
@@ -100,7 +110,10 @@ function Prose({ text }: { text: string }) {
   );
 }
 
-function Thread({ items, me, names, order }: { items: Bubble[]; me: string | null; names: Record<string, string>; order: string[] }) {
+type Look = "whatsapp" | "instagram";
+
+function Thread({ items, me, names, order, look }: { items: Bubble[]; me: string | null; names: Record<string, string>; order: string[]; look: Look }) {
+  if (look === "instagram") return <InstagramThread items={items} me={me} names={names} order={order} />;
   return (
     <View style={s.thread} wrap={false}>
       {items.map((b, j) => {
@@ -118,11 +131,46 @@ function Thread({ items, me, names, order }: { items: Bubble[]; me: string | nul
   );
 }
 
-function Body({ text, me, names, order }: { text: string; me: string | null; names: Record<string, string>; order: string[] }) {
+/** Instagram DMs: white, grey bubbles with the sender's round initial, yours in Instagram's purple */
+function InstagramThread({ items, me, names, order }: { items: Bubble[]; me: string | null; names: Record<string, string>; order: string[] }) {
+  const group = order.length > 2;
+  return (
+    <View style={s.igThread} wrap={false}>
+      {items.map((b, j) => {
+        const mine = !!b.sender && b.sender === me;
+        const first = items[j - 1]?.sender !== b.sender;
+        const last = items[j + 1]?.sender !== b.sender;
+        const name = b.sender ? (names[b.sender] ?? b.sender) : "";
+        const color = PALETTE[Math.max(0, order.indexOf(b.sender ?? "")) % PALETTE.length];
+        return (
+          <View key={j} style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: mine ? "flex-end" : "flex-start", marginTop: first && j ? 6 : 1.5 }}>
+            {!mine && (
+              <View style={{ width: 18, marginRight: 5 }}>
+                {last && b.sender ? (
+                  <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: color, alignItems: "center", justifyContent: "center" }}>
+                    <Text style={{ fontSize: 7, fontWeight: 600, color: "#ffffff" }}>{name.charAt(0).toUpperCase()}</Text>
+                  </View>
+                ) : null}
+              </View>
+            )}
+            <View style={{ maxWidth: "78%" }}>
+              {!mine && group && first ? <Text style={{ fontSize: 7, color: MUTED, marginLeft: 8, marginBottom: 1.5 }}>{name}</Text> : null}
+              <View style={[s.igBubble, { backgroundColor: mine ? "#7a4cf5" : "#efefef" }]}>
+                <Text style={{ fontSize: 10, lineHeight: 1.4, color: mine ? "#ffffff" : INK }}>{simplifyEmoji(b.text)}</Text>
+              </View>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function Body({ text, me, names, order, look }: { text: string; me: string | null; names: Record<string, string>; order: string[]; look: Look }) {
   return (
     <>
       {segment(text).map((seg, i) =>
-        seg.kind === "md" ? <Prose key={i} text={seg.text} /> : <Thread key={i} items={seg.items} me={me} names={names} order={order} />,
+        seg.kind === "md" ? <Prose key={i} text={seg.text} /> : <Thread key={i} items={seg.items} me={me} names={names} order={order} look={look} />,
       )}
     </>
   );
@@ -136,6 +184,8 @@ export type PdfInput = {
   lang: ReportLang;
   followUp: boolean;
   date: Date;
+  /** Quoted messages drawn like the app the chat came from */
+  look?: Look;
 };
 
 export async function renderReportPdf(input: PdfInput): Promise<Buffer> {
@@ -170,7 +220,7 @@ export async function renderReportPdf(input: PdfInput): Promise<Buffer> {
       </Page>
 
       <Page size="A4" style={s.page} wrap>
-        {intro.trim() ? <Body text={intro} me={me} names={input.participants} order={order} /> : null}
+        {intro.trim() ? <Body text={intro} me={me} names={input.participants} order={order} look={input.look ?? "whatsapp"} /> : null}
         {chapters.map((c, i) => (
           <View key={i}>
             <View wrap={false} minPresenceAhead={140}>
@@ -178,7 +228,7 @@ export async function renderReportPdf(input: PdfInput): Promise<Buffer> {
               <Text style={s.chapterLabel}>{`${CHAPTER[input.lang].toUpperCase()} ${i + 1}`}</Text>
               <Text style={s.chapterTitle}>{inline(c.title)}</Text>
             </View>
-            <Body text={c.text} me={me} names={input.participants} order={order} />
+            <Body text={c.text} me={me} names={input.participants} order={order} look={input.look ?? "whatsapp"} />
           </View>
         ))}
         <View style={s.footer} fixed>

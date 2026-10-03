@@ -115,6 +115,7 @@ async function pdfFor(record: ChatRecord, markdown: string, followUp: boolean) {
       lang: record.lang,
       followUp,
       date: new Date(record.createdAt),
+      look: record.stats.source === "instagram" ? "instagram" : "whatsapp",
     });
     return { filename: pdfFileName(record.participants, record.lang, followUp), content };
   } catch (error) {

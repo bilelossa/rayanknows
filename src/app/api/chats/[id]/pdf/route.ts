@@ -26,6 +26,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/chats/[id]/p
     lang: record.lang,
     followUp: !!followUpId,
     date: new Date(record.createdAt),
+    look: record.stats.source === "instagram" ? "instagram" : "whatsapp",
   });
   const name = pdfFileName(record.participants, record.lang, !!followUpId);
   return new Response(new Uint8Array(pdf), {
