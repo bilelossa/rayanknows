@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/errors";
 import type { FollowUpTopic } from "@/lib/ai/pipeline";
 import type { ReportLang } from "@/lib/chat/types";
+import { track } from "@/lib/pixel";
 import type { LiveState } from "./chat-view";
 import { WritingScreen } from "./writing-screen";
 
@@ -63,6 +64,7 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
       return;
     }
     if (data.url) {
+      track("InitiateCheckout", { content_name: "followup" });
       window.location.href = data.url;
       return;
     }

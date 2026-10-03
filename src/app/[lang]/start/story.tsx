@@ -8,6 +8,7 @@ import { ChatThread, colorFor, CountUp, useCountUp, type BubbleItem } from "@/ap
 import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/errors";
 import { isoDay } from "@/lib/chat/stats";
+import { track } from "@/lib/pixel";
 import type { Message } from "@/lib/chat/types";
 import type { Draft } from "./wizard";
 
@@ -41,6 +42,7 @@ export function Story({ draft }: { draft: Draft }) {
       const data = await res.json();
       if (!res.ok) return setError(errorText(t, data.error));
       setId(data.id);
+      track("Lead", { content_category: draft.kind }, data.id);
       const preview = await fetch(`/api/chats/${data.id}/preview`, { method: "POST" });
       // Daily free-preview limit reached: still let them through to buy the full report
       if (!preview.ok && preview.status !== 429) return setError(errorText(t, (await preview.json()).error, "previewFailed"));
