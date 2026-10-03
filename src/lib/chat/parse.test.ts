@@ -165,6 +165,7 @@ describe("stats and compaction", () => {
     expect(karim.messages).toBe(140);
     expect(karim.conversationsStarted).toBe(28);
     expect(karim.medianReplyMinutes).toBe(60);
+    expect(karim.medianReplySeconds).toBe(3600);
     expect(karim.topEmojis[0]).toEqual(["😂", 140]);
     expect(karim.loveWords).toBe(140);
   });

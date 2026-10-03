@@ -264,6 +264,7 @@ export const fr = {
     lateNight: (share: number, peak: string) => `${share} % entre 22 h et 3 h · pic à ${peak} h`,
     startedTitle: "Le tout premier jour.",
     endsTitle: "Le dernier en date.",
+    endsHintInstagram: "C'est le dernier message présent dans ton export Instagram.",
     wordsTitle: "Vos mots à vous.",
     topWords: "Les mots qui reviennent",
     topEmojis: "Les emojis qui reviennent",

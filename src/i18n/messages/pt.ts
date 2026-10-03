@@ -263,6 +263,7 @@ export const pt: Messages = {
     lateNight: (share: number, peak: string) => `${share}% entre 22h e 3h · pico às ${peak}h`,
     startedTitle: "O primeiríssimo dia.",
     endsTitle: "O mais recente.",
+    endsHintInstagram: "É a última mensagem que está na sua exportação do Instagram.",
     wordsTitle: "As palavras de vocês.",
     topWords: "As palavras que mais aparecem",
     topEmojis: "Os emojis que mais aparecem",

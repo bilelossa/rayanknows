@@ -294,7 +294,8 @@ export async function listInstagramThreads(zip: Archive, opts: { all?: boolean }
 
 /** Messages of one or several threads of the same conversation, oldest first, without duplicates */
 function mergeMessages(parts: ReadThread[]) {
-  if (parts.length === 1) return parts[0].messages;
+  // Files are newest first, but never trust that blindly: the first and last messages are shown before paying
+  if (parts.length === 1) return [...parts[0].messages].sort((a, b) => a.utc - b.utc);
   const seen = new Set<string>();
   const all = parts.flatMap((p) => p.messages).filter((m) => {
     const key = `${m.utc}\u0000${m.sender}\u0000${m.text}\u0000${m.media}`;

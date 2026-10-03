@@ -88,6 +88,8 @@ export type ParticipantStats = {
   /** Times this person broke a silence of 6h+ */
   conversationsStarted: number;
   medianReplyMinutes: number | null;
+  /** Same median, to the second: in lively chats most replies take seconds, not minutes */
+  medianReplySeconds: number | null;
   questions: number;
   laughs: number;
   loveWords: number;
@@ -133,7 +135,7 @@ export function computeStats(chat: ParsedChat): ChatStats {
   for (const a of aliases) {
     per.set(a, {
       alias: a, messages: 0, share: 0, words: 0, avgWords: 0, media: 0, deleted: 0,
-      conversationsStarted: 0, medianReplyMinutes: null, questions: 0, laughs: 0,
+      conversationsStarted: 0, medianReplyMinutes: null, medianReplySeconds: null, questions: 0, laughs: 0,
       loveWords: 0, apologies: 0, topEmojis: [], topWords: [], hours: Array(24).fill(0),
     });
     replyDelays.set(a, []);
@@ -197,6 +199,8 @@ export function computeStats(chat: ParsedChat): ChatStats {
     p.share = round(p.messages / total, 3);
     p.avgWords = p.messages ? round(p.words / p.messages, 1) : 0;
     p.medianReplyMinutes = median(replyDelays.get(p.alias)!.map((ms) => ms / 60_000));
+    const seconds = median(replyDelays.get(p.alias)!.map((ms) => ms / 1000));
+    p.medianReplySeconds = seconds === null ? null : Math.round(seconds);
     p.topEmojis = top(emojiCounts.get(p.alias)!, 5);
     p.topWords = top(wordCounts.get(p.alias)!, 10);
     for (const [k, v] of emojiCounts.get(p.alias)!) bump(merged.emojis, k, v);

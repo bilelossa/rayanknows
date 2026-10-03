@@ -264,6 +264,7 @@ export const it: Messages = {
       `${share}% tra le 22 e le 3 · picco ${peak === "1" ? "all'1" : `alle ${peak}`}`,
     startedTitle: "Il primissimo giorno.",
     endsTitle: "L'ultimo, per ora.",
+    endsHintInstagram: "È l'ultimo messaggio presente nella tua esportazione di Instagram.",
     wordsTitle: "Le vostre parole.",
     topWords: "Le parole che tornano",
     topEmojis: "Le emoji che tornano",

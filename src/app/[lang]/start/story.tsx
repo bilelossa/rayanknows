@@ -89,7 +89,9 @@ export function Story({ draft }: { draft: Draft }) {
         {slide === 1 && <Rhythm draft={draft} colors={colors} label={label} />}
         {(slide === 2 || slide === 3) && (
           <>
-            <RayanSays>{slide === 2 ? st.startedTitle : st.endsTitle}</RayanSays>
+            <RayanSays hint={slide === 3 && draft.chat.source === "instagram" ? st.endsHintInstagram : undefined}>
+              {slide === 2 ? st.startedTitle : st.endsTitle}
+            </RayanSays>
             <FlowAnswers className="mt-7">
               <DayFrame
                 date={longDate(slide === 2 ? draft.chat.messages[0].ts : draft.chat.messages[draft.chat.messages.length - 1].ts)}
@@ -261,12 +263,26 @@ export function Waves({ daily, busiest, longDate }: { daily: Record<string, numb
   );
 }
 
+/** A reply time in the unit that makes sense: "9 s", "4 min", "2 h", counting up */
+function Duration({ seconds, delayMs }: { seconds: number; delayMs: number }) {
+  const { intl } = useI18n();
+  const [unit, value] = seconds < 60 ? (["second", seconds] as const) : seconds < 3600 ? (["minute", Math.round(seconds / 60)] as const) : (["hour", Math.round(seconds / 360) / 10] as const);
+  const shown = useCountUp(Math.round(value * 10), 1400, delayMs) / 10;
+  const parts = new Intl.NumberFormat(intl, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: 1 }).formatToParts(shown);
+  return (
+    <span className="whitespace-nowrap text-[14px]">
+      {parts.map((p, i) => (p.type === "integer" || p.type === "decimal" || p.type === "fraction" ? <b key={i}>{p.value}</b> : <span key={i}>{p.value}</span>))}
+    </span>
+  );
+}
+
 export function Rhythm({ draft, colors, label }: { draft: Draft; colors: (a: string) => string; label: (a: string) => string }) {
   const { t } = useI18n();
   const st = t.story;
   const s = draft.stats;
   const people = s.participants.slice(0, 4);
-  const times = people.map((p) => Math.max(1, Math.round(p.medianReplyMinutes ?? 0)));
+  // Chats saved before the per-second median only have minutes
+  const times = people.map((p) => Math.max(1, p.medianReplySeconds ?? Math.round((p.medianReplyMinutes ?? 0) * 60)));
   const fastest = Math.min(...times);
   const maxHour = Math.max(...s.hours, 1);
   const late = Math.round(((s.hours[22] + s.hours[23] + s.hours[0] + s.hours[1] + s.hours[2]) / s.totalMessages) * 100);
@@ -295,12 +311,7 @@ export function Rhythm({ draft, colors, label }: { draft: Draft; colors: (a: str
                     >
                       {label(p.alias).charAt(0).toUpperCase()}
                     </span>
-                    <span className="whitespace-nowrap text-[14px]">
-                      <b>
-                        <CountUp value={times[i]} delayMs={500 + i * 150} />
-                      </b>{" "}
-                      {st.minutes}
-                    </span>
+                    <Duration seconds={times[i]} delayMs={500 + i * 150} />
                   </span>
                 </div>
               );
