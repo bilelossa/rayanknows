@@ -387,10 +387,8 @@ export const fr = {
     followUp: "Rayan Knows · Rapport approfondi",
   },
   consent: {
-    title: "Cookies",
-    text: "On utilise un cookie de Meta pour mesurer nos pubs Facebook et Instagram. Tes conversations ne sont jamais partagées.",
-    accept: "Accepter",
-    refuse: "Refuser",
+    refuse: "Refuser les cookies publicitaires",
+    refused: "Cookies publicitaires refusés",
   },
 };
 

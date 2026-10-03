@@ -4,13 +4,13 @@ import { LOCALE_COOKIE, siteLocale } from "@/i18n";
 import { CONSENT_COOKIE, type AdsContext } from "./meta";
 import { currencyFor } from "./pricing";
 
-/** Where the visitor pays from (Vercel geolocation), the site language they use and, if they accepted ad cookies, what Meta needs to attribute the sale */
+/** Where the visitor pays from (Vercel geolocation), the site language they use and, unless they refused ad cookies, what Meta needs to attribute the sale */
 export async function visitor() {
   const h = await headers();
   const c = await cookies();
   const country = h.get("x-vercel-ip-country");
   const ads: AdsContext | null =
-    c.get(CONSENT_COOKIE)?.value === "yes"
+    c.get(CONSENT_COOKIE)?.value !== "no"
       ? {
           fbp: c.get("_fbp")?.value,
           fbc: c.get("_fbc")?.value,

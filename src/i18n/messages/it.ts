@@ -387,9 +387,7 @@ export const it: Messages = {
     followUp: "Rayan Knows · Report approfondito",
   },
   consent: {
-    title: "Cookie",
-    text: "Usiamo un cookie di Meta per misurare i nostri annunci su Facebook e Instagram. Le tue chat non vengono mai condivise.",
-    accept: "Accetta",
-    refuse: "Rifiuta",
+    refuse: "Rifiuta i cookie pubblicitari",
+    refused: "Cookie pubblicitari rifiutati",
   },
 };

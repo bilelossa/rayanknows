@@ -5,9 +5,9 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { PIXEL_ID } from "@/lib/pixel";
 
-// Ad cookies need consent (EU): the Meta pixel only loads after "Accept", and the choice is kept
-// 13 months (CNIL maximum). Refusing is as easy as accepting. The server reads the same cookie
-// before sending the purchase to Meta (lib/meta.ts).
+// Founder's decision (Oct 2026): no consent banner. The Meta pixel loads for everyone unless the
+// visitor refused through the footer link (rk_consent=no, kept 13 months). The server reads the
+// same cookie before sending a purchase to Meta (lib/meta.ts, lib/visitor.ts).
 
 const COOKIE = "rk_consent";
 const THIRTEEN_MONTHS = 60 * 60 * 24 * 395;
@@ -19,16 +19,16 @@ function readConsent(): Consent {
   return (v as "yes" | "no" | undefined) ?? null;
 }
 
-// The cookie is the source of truth; the banner re-reads it when the choice is made
+// The cookie is the source of truth; components re-read it when the visitor refuses
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-function choose(value: "yes" | "no") {
+function refuse() {
   const secure = location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${COOKIE}=${value}; Max-Age=${THIRTEEN_MONTHS}; Path=/; SameSite=Lax${secure}`;
+  document.cookie = `${COOKIE}=no; Max-Age=${THIRTEEN_MONTHS}; Path=/; SameSite=Lax${secure}`;
   listeners.forEach((l) => l());
 }
 
@@ -51,30 +51,29 @@ function loadPixel(id: string) {
 }
 
 export function MetaPixel() {
-  const { t } = useI18n();
   const pathname = usePathname();
-  // undefined on the server: nothing shows until the browser has read the cookie
+  // undefined on the server: the pixel only starts once the browser has read the cookie
   const consent = useSyncExternalStore<Consent | undefined>(subscribe, readConsent, () => undefined);
 
   // One PageView per page, client-side navigations included
   useEffect(() => {
-    if (consent !== "yes" || !PIXEL_ID) return;
+    if (consent === undefined || consent === "no" || !PIXEL_ID) return;
     loadPixel(PIXEL_ID);
     window.fbq!("track", "PageView");
   }, [consent, pathname]);
 
-  if (!PIXEL_ID || consent !== null) return null;
+  return null;
+}
+
+/** Footer link: refusing stops the pixel from the next page on and keeps purchases off Meta */
+export function RefuseAdCookies() {
+  const { t } = useI18n();
+  const consent = useSyncExternalStore<Consent | undefined>(subscribe, readConsent, () => undefined);
+  if (!PIXEL_ID || consent === undefined) return null;
+  if (consent === "no") return <span>{t.consent.refused}</span>;
   return (
-    <div role="dialog" aria-label={t.consent.title} className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-2xl border border-line bg-card p-4 shadow-xl sm:inset-x-auto sm:right-4 sm:bottom-4">
-      <p className="text-sm leading-relaxed text-ink">{t.consent.text}</p>
-      <div className="mt-3 flex gap-2">
-        <button type="button" onClick={() => choose("no")} className="flex-1 rounded-xl border border-ink px-4 py-2.5 text-sm font-semibold">
-          {t.consent.refuse}
-        </button>
-        <button type="button" onClick={() => choose("yes")} className="flex-1 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white">
-          {t.consent.accept}
-        </button>
-      </div>
-    </div>
+    <button type="button" onClick={() => { refuse(); location.reload(); }} className="underline">
+      {t.consent.refuse}
+    </button>
   );
 }

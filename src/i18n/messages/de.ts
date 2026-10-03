@@ -386,9 +386,7 @@ export const de: Messages = {
     followUp: "Rayan Knows · Vertiefter Report",
   },
   consent: {
-    title: "Cookies",
-    text: "Wir nutzen ein Meta-Cookie, um unsere Facebook- und Instagram-Werbung zu messen. Deine Chats werden nie weitergegeben.",
-    accept: "Akzeptieren",
-    refuse: "Ablehnen",
+    refuse: "Werbe-Cookies ablehnen",
+    refused: "Werbe-Cookies abgelehnt",
   },
 };

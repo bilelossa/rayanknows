@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 // Meta Conversions API: the purchase is sent from the server (ad blockers and Safari can't drop it),
-// only for buyers who accepted ad cookies on the site. Nothing about the chat itself is ever sent.
+// except for buyers who refused ad cookies on the site. Nothing about the chat itself is ever sent.
 // Env: NEXT_PUBLIC_META_PIXEL_ID (also used by the browser pixel), META_CAPI_TOKEN
 // (Events Manager → the pixel → Settings → Conversions API → Generate access token),
 // optional META_TEST_EVENT_CODE to see events live in Events Manager → Test events.

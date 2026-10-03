@@ -48,7 +48,7 @@ export async function createCheckout(
     locale: STRIPE_LOCALE[opts.locale],
     // Lets friends, family and creators use 100 % codes created in Stripe
     allow_promotion_codes: true,
-    // Stripe drops undefined values; ads is only set when the buyer accepted ad cookies
+    // Stripe drops undefined values; ads is empty when the buyer refused ad cookies
     metadata: { ...purchase, locale: opts.locale, country: opts.country ?? "", ads: opts.ads ? JSON.stringify(opts.ads) : "" },
     success_url: `${siteUrl()}/api/checkout/return?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${siteUrl()}/${opts.locale}/c/${purchase.chatId}`,
