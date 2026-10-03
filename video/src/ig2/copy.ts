@@ -102,6 +102,58 @@ export const MIX_COPY = {
     newLine: "New: your Instagram DMs",
     cta: "Free preview →",
   },
+  es: {
+    other: "Lucía",
+    waDay: "Martes",
+    wa: [
+      { me: false, text: "ah o sea que es mi culpa?" },
+      { me: true, text: "yo nunca dije eso" },
+      { me: false, text: "lo dices sin decirlo" },
+      { me: true, text: "nunca nos entendemos" },
+    ],
+    handle: "lucia.gmz",
+    active: "Activa hace 3 min",
+    igDay: "Miércoles",
+    ig: [
+      { me: false, text: "tu historia de anoche era para mí?" },
+      { me: true, text: "contigo todo es complicado" },
+    ],
+    seen: "Visto",
+    waLine: ["Rayan lee", "tus chats", "de WhatsApp."],
+    badge: "NUEVO",
+    igLine: ["Y ahora,", "tus DM", "de Instagram."],
+    steps: [
+      { title: "Exporta tu chat", sub: "WhatsApp o Instagram" },
+      { title: "Sube el archivo", sub: "Lectura privada, nunca compartido" },
+      { title: "Rayan lo lee todo", sub: "Cada mensaje, uno por uno" },
+    ],
+    exportRows: [
+      { app: "wa", label: "Exportar chat" },
+      { app: "ig", label: "Descargar tu información" },
+    ],
+    files: { wa: "Lucía.txt", ig: "instagram.zip" },
+    read: "mensajes leídos",
+    privacy: ["Lectura privada", "nunca compartido", "nunca vendido"],
+    stamp: "No toma partido",
+    stampSub: "Lee a los dos.",
+    kicker: "RAYAN · INFORME",
+    title: "«¿O sea que es mi culpa?»",
+    stats: [
+      { value: 64, suffix: " %", label: "de los mensajes son tuyos" },
+      { value: 41, label: "«perdón» de tu parte" },
+      { value: 9, suffix: " días", label: "silencio más largo" },
+    ],
+    chapter: "CAPÍTULO",
+    chapters: ["Un diálogo de sordos", "Lo que sigue en pie"],
+    quote: "nunca nos entendemos",
+    highlight: "No discuten para ganar. Discuten para que el otro los escuche.",
+    verdict: "Se quieren. Solo que no hablan el mismo idioma.",
+    endLine: ["WhatsApp o Instagram.", "Rayan sabe."],
+    newLine: "Nuevo: tus DM de Instagram",
+    cta: "Vista previa gratis →",
+  },
 };
+
+export type MixLang = keyof typeof MIX_COPY;
 
 export type MixCopy = (typeof MIX_COPY)["fr"];

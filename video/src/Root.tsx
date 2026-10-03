@@ -13,6 +13,7 @@ export function Root() {
       <Composition id="AdIGEN" component={AdIG} durationInFrames={DURATION} fps={FPS} width={1080} height={1920} defaultProps={{ lang: "en" as const }} />
       <Composition id="AdMixFR" component={AdMix} durationInFrames={MIX_DURATION} fps={FPS} width={1080} height={1920} defaultProps={{ lang: "fr" as const }} />
       <Composition id="AdMixEN" component={AdMix} durationInFrames={MIX_DURATION} fps={FPS} width={1080} height={1920} defaultProps={{ lang: "en" as const }} />
+      <Composition id="AdMixES" component={AdMix} durationInFrames={MIX_DURATION} fps={FPS} width={1080} height={1920} defaultProps={{ lang: "es" as const }} />
     </>
   );
 }

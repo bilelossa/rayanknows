@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
 import { AbsoluteFill, Audio, staticFile, useCurrentFrame } from "remotion";
-import type { Lang } from "../copy";
 import { Flash, Grain, Shake } from "../kit";
 import { DROP1, DROP2} from "../theme";
 import { MIX_FINAL as FINAL } from "./timing";
-import { MIX_COPY } from "./copy";
+import { MIX_COPY, type MixLang } from "./copy";
 import { EndMix } from "./EndMix";
 import { HookMix } from "./HookMix";
 import { HowMix } from "./HowMix";
@@ -19,9 +18,11 @@ function Window({ from, to, children }: { from: number; to: number; children: Re
   return frame >= from && frame < to ? <AbsoluteFill>{children}</AbsoluteFill> : null;
 }
 
-export function AdMix({ lang }: { lang: Lang }) {
+const LOCALES: Record<MixLang, string> = { fr: "fr-FR", en: "en-US", es: "es-MX" };
+
+export function AdMix({ lang }: { lang: MixLang }) {
   const t = MIX_COPY[lang];
-  const locale = lang === "fr" ? "fr-FR" : "en-US";
+  const locale = LOCALES[lang];
   const frame = useCurrentFrame();
   return (
     <AbsoluteFill style={{ background: "#111" }}>
