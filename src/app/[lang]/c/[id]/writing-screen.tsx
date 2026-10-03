@@ -47,7 +47,9 @@ export function WritingScreen({ participants, me, totalMessages, perPerson, firs
   // Long chats are read in slices first, so they take longer before the first word
   const expected = followUp ? 25 : totalMessages > 15_000 ? 110 : 35;
   const progress = Math.min(0.96, 1 - Math.exp(-elapsed / (expected / 2.2)));
-  const step = steps[Math.min(steps.length - 1, Math.floor((elapsed / expected) * steps.length))];
+  const current = Math.min(steps.length - 1, Math.floor((elapsed / expected) * steps.length));
+  // A short window of the checklist: the last two done, the current one, the next one
+  const from = Math.max(0, current - 2);
 
   return (
     <div className="pt-4">
@@ -70,12 +72,34 @@ export function WritingScreen({ participants, me, totalMessages, perPerson, firs
       </div>
 
       <h1 className="mt-8 text-center font-serif text-[2.2rem] leading-tight">{w.title}</h1>
-      <p key={step} className="rise mt-3 min-h-[3.5rem] text-center text-lg text-muted">
-        {step}
-      </p>
 
-      <div className="mx-auto mt-4 h-2 max-w-sm overflow-hidden rounded-full bg-soft">
-        <div className="h-full rounded-full bg-ink transition-[width] duration-500" style={{ width: `${progress * 100}%` }} />
+      <ol className="mx-auto mt-5 flex max-w-sm flex-col gap-2" aria-live="polite">
+        {steps.slice(from, current + 2).map((label, j) => {
+          const i = from + j;
+          const done = i < current;
+          const now = i === current;
+          return (
+            <li
+              key={i}
+              className={`rise flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all duration-500 ${
+                now ? "bg-white shadow-[0_12px_30px_-16px_rgba(0,0,0,0.35)] ring-1 ring-line" : done ? "opacity-55" : "opacity-30"
+              }`}
+            >
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm ${
+                  done ? "bg-accent text-white" : now ? "border-2 border-accent/30 border-t-accent writing-spin" : "border-2 border-line"
+                }`}
+              >
+                {done ? "✓" : ""}
+              </span>
+              <span className={now ? "font-medium" : ""}>{label}</span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="relative mx-auto mt-6 h-2.5 max-w-sm overflow-hidden rounded-full bg-soft">
+        <div className="writing-bar h-full rounded-full transition-[width] duration-500" style={{ width: `${progress * 100}%` }} />
       </div>
       {!followUp && (
         <p className="mt-3 text-center text-sm text-muted tabular-nums">{w.toRead(num(totalMessages))}</p>
@@ -88,8 +112,12 @@ export function WritingScreen({ participants, me, totalMessages, perPerson, firs
       </div>
 
       <style>{`
+        .writing-spin { animation: writing-spin .9s linear infinite }
+        @keyframes writing-spin { to { transform: rotate(360deg) } }
+        .writing-bar { background: linear-gradient(90deg, #ff5a1f, #ff9a5c, #ff5a1f); background-size: 200% 100%; animation: writing-bar 1.6s linear infinite }
+        @keyframes writing-bar { to { background-position: -200% 0 } }
         @keyframes floatup { 0% { transform: translateY(20px) scale(.6); opacity: 0 } 15% { opacity: 1 } 100% { transform: translateY(-260px) scale(1.1); opacity: 0 } }
-        @media (prefers-reduced-motion: reduce) { img, span[aria-hidden] { animation: none !important } }
+        @media (prefers-reduced-motion: reduce) { img, span[aria-hidden], .writing-spin, .writing-bar { animation: none !important } }
       `}</style>
     </div>
   );

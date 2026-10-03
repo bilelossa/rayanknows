@@ -89,3 +89,18 @@ body {
     animation: none !important;
   }
 }
+
+/* Upload drop zone: the file floats, waiting to be picked */
+.drop-bob {
+  animation: drop-bob 2.6s ease-in-out infinite;
+}
+@keyframes drop-bob {
+  50% {
+    transform: translateY(-8px) rotate(-3deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drop-bob {
+    animation: none;
+  }
+}

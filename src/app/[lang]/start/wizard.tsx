@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Avatar, colorFor, CountUp } from "@/app/components/motion";
+import { RayanAvatar } from "@/app/components/rayan";
 import { useI18n } from "@/i18n/client";
 import type { Messages } from "@/i18n/messages";
 import { Rich } from "@/i18n/rich";
@@ -231,22 +232,26 @@ export function Wizard() {
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
               className={`${dragging ? "scale-[1.02] border-ink" : ""} mt-7 flex aspect-square max-h-[420px] w-full flex-col items-center justify-center rounded-3xl border-2 p-6 transition ${
-                stats ? "border-[#9cc0f0] bg-[#e3eefc]" : "border-dashed border-line bg-soft"
+                stats ? "border-accent/40 bg-[#fff3ec]" : "drop-idle border-dashed border-ink/15 bg-[radial-gradient(circle_at_50%_40%,#fff3ec,#f7f5f3_70%)]"
               }`}
             >
               {reading ? (
                 <ReadingFile label={w.readingPrivately} />
               ) : stats ? (
                 <>
-                  <CountUp value={stats.totalMessages} className="text-6xl font-bold text-[#1d3f7a] sm:text-7xl" />
-                  <span className="mt-2 text-xl text-[#5577a8]">{t.common.messages}</span>
+                  <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-2xl text-white shadow-[0_12px_26px_-10px_rgba(255,90,31,0.8)]">✓</span>
+                  <CountUp value={stats.totalMessages} className="text-6xl font-extrabold tracking-tight sm:text-7xl" />
+                  <span className="mt-2 text-xl text-muted">{t.common.messages}</span>
                   <span className={`mt-5 font-semibold ${signal(stats.totalMessages, w).color}`}>{signal(stats.totalMessages, w).label}</span>
-                  <span className="mt-auto text-sm text-[#5577a8]">{w.tapToChange}</span>
+                  <span className="mt-auto text-sm text-muted">{w.tapToChange}</span>
                 </>
               ) : (
                 <>
-                  <span className="text-5xl">📄</span>
-                  <span className="mt-4 text-xl font-medium">{w.chooseFile}</span>
+                  <span className="drop-bob relative flex h-24 w-24 items-center justify-center rounded-[28px] bg-white text-5xl shadow-[0_18px_40px_-18px_rgba(0,0,0,0.4)]">
+                    📄
+                    <span className="absolute -bottom-2 -right-2 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-lg font-bold text-white ring-4 ring-[#fff3ec]">↑</span>
+                  </span>
+                  <span className="mt-6 text-xl font-medium">{w.chooseFile}</span>
                   <span className="mt-1 text-muted">{w.fileHint}</span>
                   <span className="mt-8 text-sm text-muted">{w.privacy}</span>
                 </>
@@ -459,22 +464,27 @@ export function Wizard() {
 function ReadingFile({ label }: { label: string }) {
   return (
     <span className="flex flex-col items-center">
-      <span className="relative flex h-28 w-24 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#9cc0f0] bg-white text-5xl shadow-[0_18px_40px_-18px_rgba(29,63,122,0.45)]">
-        <span className="reading-bob">📄</span>
-        <span aria-hidden className="reading-scan absolute inset-x-0 h-1 bg-[#4f8ff7] shadow-[0_0_18px_6px_rgba(79,143,247,0.45)]" />
+      <span className="relative flex h-32 w-32 items-center justify-center">
+        <span aria-hidden className="reading-orbit absolute inset-0 rounded-full border-2 border-dashed border-accent/50" />
+        <span aria-hidden className="reading-orbit absolute inset-0">
+          <span className="absolute -top-3 left-1/2 -ml-4 flex h-8 w-8 items-center justify-center rounded-lg bg-white text-lg shadow-[0_6px_14px_-6px_rgba(0,0,0,0.4)] [animation:reading-orbit_2.4s_linear_infinite_reverse]">📄</span>
+        </span>
+        <span className="reading-pulse relative overflow-hidden rounded-full ring-4 ring-white shadow-[0_18px_40px_-14px_rgba(255,90,31,0.7)]">
+          <RayanAvatar size={84} />
+        </span>
       </span>
-      <span className="mt-6 text-lg text-[#1d3f7a]">
+      <span className="mt-6 text-lg font-medium">
         {label}
         <span className="reading-dots" aria-hidden />
       </span>
       <style>{`
-        .reading-scan { animation: reading-scan 1.3s ease-in-out infinite alternate }
-        @keyframes reading-scan { from { top: 8% } to { top: 88% } }
-        .reading-bob { animation: reading-bob 1.6s ease-in-out infinite }
-        @keyframes reading-bob { 50% { transform: translateY(-4px) rotate(-3deg) } }
+        .reading-orbit { animation: reading-orbit 2.4s linear infinite }
+        @keyframes reading-orbit { to { transform: rotate(360deg) } }
+        .reading-pulse { animation: reading-pulse 1.2s ease-in-out infinite }
+        @keyframes reading-pulse { 50% { transform: scale(1.06) } }
         .reading-dots::after { content: ""; animation: reading-dots 1.2s steps(4) infinite }
         @keyframes reading-dots { 0% { content: "" } 25% { content: "." } 50% { content: ".." } 75% { content: "..." } }
-        @media (prefers-reduced-motion: reduce) { .reading-scan, .reading-bob, .reading-dots::after { animation: none } }
+        @media (prefers-reduced-motion: reduce) { .reading-orbit, .reading-pulse, .reading-dots::after { animation: none } }
       `}</style>
     </span>
   );

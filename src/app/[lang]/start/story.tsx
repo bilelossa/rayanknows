@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Calendar } from "@/app/components/calendar";
+import { RayanClip } from "@/app/components/rayan-clip";
 import { ChatThread, colorFor, CountUp, useCountUp, type BubbleItem } from "@/app/components/motion";
 import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/errors";
@@ -149,42 +149,78 @@ export function Story({ draft }: { draft: Draft }) {
   );
 }
 
-function Reading({ draft, colors }: { draft: Draft; colors: (a: string) => string }) {
+export function Reading({ draft, colors }: { draft: Pick<Draft, "chat" | "stats" | "me">; colors: (a: string) => string }) {
   const { t, num } = useI18n();
   const total = draft.stats.totalMessages;
   const read = useCountUp(total, READING_MS);
-  // A spread of real messages scrolls under the counter
+  // Real messages from the chat stream up into Rayan, one every ~0.3 s
   const sample = useMemo(() => {
-    const withText = draft.chat.messages.filter((m) => m.text && m.text.length < 140);
-    const step = Math.max(1, Math.floor(withText.length / 90));
-    return withText.filter((_, i) => i % step === 0).slice(0, 90);
+    const withText = draft.chat.messages.filter((m) => m.text && m.text.length < 90);
+    const step = Math.max(1, Math.floor(withText.length / 40));
+    return withText.filter((_, i) => i % step === 0).slice(0, 40);
   }, [draft.chat.messages]);
-  const [offset, setOffset] = useState(0);
+  const [tick, setTick] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setOffset((o) => (o + 1) % Math.max(1, sample.length - 7)), 180);
-    return () => clearInterval(t);
-  }, [sample.length]);
-
-  const items: BubbleItem[] = sample.slice(offset, offset + 7).map((m) => ({
-    sender: m.sender,
-    text: m.text,
-    time: new Date(m.ts).toISOString().slice(11, 16),
-  }));
+    const id = setInterval(() => setTick((n) => n + 1), 320);
+    return () => clearInterval(id);
+  }, []);
+  const flying = sample.length ? [0, 1, 2, 3, 4, 5].map((k) => tick - k).filter((n) => n >= 0) : [];
+  const progress = total ? read / total : 0;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 pt-8">
-      <Image src="/rayan/lecture.webp" alt="" width={800} height={800} priority className="mx-auto h-36 w-36 rounded-full object-cover" />
-      <p className="mt-3 text-center text-lg text-muted">{t.story.reading}</p>
-      <p className="text-center text-6xl font-bold tabular-nums sm:text-7xl">{num(read)}</p>
-      <p className="mt-2 text-center text-lg text-muted">{t.story.ofMessages(num(total))}</p>
-      <div className="mx-auto mt-6 h-3 w-full max-w-md overflow-hidden rounded-full bg-soft">
-        <div className="h-full rounded-full bg-[#4f8ff7]" style={{ width: `${(read / total) * 100}%` }} />
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center overflow-hidden px-5 pt-10">
+      <div className="relative h-[250px] w-[250px]">
+        <div aria-hidden className="absolute inset-[-40px] rounded-full bg-[radial-gradient(circle,rgba(255,90,31,0.25),transparent_68%)]" />
+        <svg viewBox="0 0 250 250" className="absolute inset-0 -rotate-90" aria-hidden>
+          <circle cx="125" cy="125" r="116" fill="none" stroke="#f3ece6" strokeWidth="9" />
+          <circle cx="125" cy="125" r="116" fill="none" stroke="#ff5a1f" strokeWidth="9" strokeLinecap="round" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - progress} />
+        </svg>
+        <div className="absolute inset-[18px] overflow-hidden rounded-full bg-[#fff1e8]">
+          <RayanClip clip="surprise" loop className="absolute left-1/2 top-[-96px] h-[532px] w-[300px] -translate-x-1/2" />
+        </div>
+        <span className="reading-badge absolute -right-1 top-6 flex h-12 w-12 items-center justify-center rounded-full bg-ink text-xl text-white shadow-lg">🔍</span>
       </div>
-      <div className="relative mt-10 overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-[#4f8ff7] shadow-[0_0_24px_6px_rgba(79,143,247,0.45)]" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 bg-gradient-to-t from-paper" />
-        <ChatThread items={items} me={draft.me} names={draft.chat.participants} colors={colors} />
+
+      <p className="mt-6 text-lg text-muted">{t.story.reading}</p>
+      <p className="text-6xl font-extrabold tabular-nums tracking-tight sm:text-7xl">{num(read)}</p>
+      <p className="mt-1 text-lg text-muted">{t.story.ofMessages(num(total))}</p>
+
+      {/* The stream: bubbles rise from the bottom and get pulled into Rayan */}
+      <div className="relative mt-6 h-[260px] w-full">
+        {flying.map((n) => {
+          const m = sample[n % sample.length];
+          const mine = m.sender === draft.me;
+          const lane = (n * 37) % 3;
+          return (
+            <div
+              key={n}
+              className="reading-fly absolute bottom-0 max-w-[70%]"
+              style={{ left: mine ? undefined : `${4 + lane * 8}%`, right: mine ? `${4 + lane * 8}%` : undefined, ["--dx" as string]: mine ? "-30%" : "30%" }}
+            >
+              <div className={`rounded-2xl px-3.5 py-2 text-[15px] leading-snug shadow-[0_6px_18px_-10px_rgba(0,0,0,0.35)] ${mine ? "rounded-tr-md bg-bubble-me" : "rounded-tl-md bg-white ring-1 ring-line"}`}>
+                {!mine && m.sender && (
+                  <p className="text-[12px] font-semibold" style={{ color: colors(m.sender) }}>
+                    {draft.chat.participants[m.sender] ?? m.sender}
+                  </p>
+                )}
+                <p className="truncate">{m.text}</p>
+              </div>
+            </div>
+          );
+        })}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-paper to-transparent" />
       </div>
+      <style>{`
+        .reading-fly { animation: reading-fly 1.9s cubic-bezier(.4,0,.6,1) both }
+        @keyframes reading-fly {
+          0% { opacity: 0; transform: translateY(30px) scale(.9) }
+          15% { opacity: 1; transform: none }
+          100% { opacity: 0; transform: translate(var(--dx), -250px) scale(.35) }
+        }
+        .reading-badge { animation: reading-badge 1.6s ease-in-out infinite }
+        @keyframes reading-badge { 50% { transform: rotate(-14deg) translateY(-4px) } }
+        @media (prefers-reduced-motion: reduce) { .reading-fly, .reading-badge { animation: none } }
+      `}</style>
     </main>
   );
 }
