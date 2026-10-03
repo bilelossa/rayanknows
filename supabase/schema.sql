@@ -91,3 +91,6 @@ grant select, insert, update, delete on public.email_optouts to service_role;
 revoke all on public.email_optouts from anon, authenticated;
 -- Everyone before this point already got today's announcement: no nudge for them
 update public.chats set nudge_sent_at = now() where nudge_sent_at is null;
+
+-- Visitor country (Vercel geolocation) at upload: conversion and revenue per country in /admin
+alter table public.chats add column if not exists country text;

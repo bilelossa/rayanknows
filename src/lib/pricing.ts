@@ -1,26 +1,74 @@
-// Single place for prices (amounts in cents). Two zones only, on purpose: 12,99 € ≈ $14.99,
-// so a VPN or a foreign card never buys a meaningfully cheaper report.
-// Outside the euro zone Stripe's Adaptive Pricing (dashboard setting) shows the dollar price
-// converted into the buyer's own currency (£, CHF, R$, kr…).
+// Single place for prices (amounts in the currency's cents). Prices follow the buyer's country
+// (Vercel's x-vercel-ip-country), with clean local prices where we picked a currency:
+// - premium: rich countries pay ~10-15 % more than the euro zone, in their own currency
+// - standard: 12,99 € in the euro zone, $14.99 for every country not listed
+// - mid / low: poorer countries pay less, never under ~7 € (below that a report doesn't pay)
+// Countries left in dollars see Stripe's Adaptive Pricing (dashboard setting) convert the price
+// into their own currency. scripts/check-prices.mjs prints every price in euros at today's rates.
 
-export type Currency = "eur" | "usd";
 export type Product = "report" | "followUp";
+export type Price = { amount: number; currency: string };
 
-const AMOUNTS: Record<Currency, Record<Product, number>> = {
-  eur: { report: 1299, followUp: 949 },
-  usd: { report: 1499, followUp: 999 },
-};
+type Zone = { currency: string; report: number; followUp: number; countries: string };
 
-/** Countries that pay in euros (euro zone + microstates using the euro) */
-const EURO = new Set(
-  "AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK AD MC SM VA ME XK GP MQ GF RE YT PM BL MF".split(" "),
+const ZONES = {
+  // Premium
+  gbp: { currency: "gbp", report: 1299, followUp: 999, countries: "GB GG JE IM" },
+  chf: { currency: "chf", report: 1390, followUp: 990, countries: "CH LI" },
+  usdPremium: { currency: "usd", report: 1699, followUp: 1199, countries: "US PR SA QA KW BH OM IS" },
+  aed: { currency: "aed", report: 5999, followUp: 4499, countries: "AE" },
+  cad: { currency: "cad", report: 2299, followUp: 1599, countries: "CA" },
+  aud: { currency: "aud", report: 2499, followUp: 1799, countries: "AU" },
+  nzd: { currency: "nzd", report: 2799, followUp: 1999, countries: "NZ" },
+  nok: { currency: "nok", report: 16900, followUp: 11900, countries: "NO" },
+  sek: { currency: "sek", report: 16900, followUp: 11900, countries: "SE" },
+  dkk: { currency: "dkk", report: 10900, followUp: 7900, countries: "DK FO GL" },
+  ils: { currency: "ils", report: 4990, followUp: 3990, countries: "IL" },
+  sgd: { currency: "sgd", report: 2199, followUp: 1599, countries: "SG" },
+  // Standard (euro zone + territories and microstates using the euro); `usd` below is the default
+  eur: {
+    currency: "eur",
+    report: 1299,
+    followUp: 949,
+    countries: "AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK AD MC SM VA ME XK GP MQ GF RE YT PM BL MF",
+  },
+  usd: { currency: "usd", report: 1499, followUp: 999, countries: "" },
+  // Mid (~9 €)
+  pln: { currency: "pln", report: 3999, followUp: 3299, countries: "PL" },
+  czk: { currency: "czk", report: 22900, followUp: 17900, countries: "CZ" },
+  ron: { currency: "ron", report: 4599, followUp: 3799, countries: "RO" },
+  brl: { currency: "brl", report: 5490, followUp: 4490, countries: "BR" },
+  mxn: { currency: "mxn", report: 19900, followUp: 15900, countries: "MX" },
+  usdMid: {
+    currency: "usd",
+    report: 1099,
+    followUp: 899,
+    countries: "HU BG RS BA MK AL MD UA GE AM TR ZA AR CL CO PE UY EC CR PA DO GT MY TH CN",
+  },
+  // Low: the floor (~7 €)
+  usdLow: {
+    currency: "usd",
+    report: 849,
+    followUp: 799,
+    countries: "IN PK BD LK NP PH ID VN EG MA DZ TN NG KE GH ET UG TZ SN CI CM BO PY HN NI SV VE",
+  },
+} satisfies Record<string, Zone>;
+
+export type ZoneId = keyof typeof ZONES;
+
+const BY_COUNTRY = new Map<string, ZoneId>(
+  (Object.keys(ZONES) as ZoneId[]).flatMap((id) => ZONES[id].countries.split(" ").filter(Boolean).map((c) => [c, id] as const)),
 );
 
-/** From Vercel's x-vercel-ip-country header; unknown (local dev) counts as euro */
-export function currencyFor(country: string | null | undefined): Currency {
-  return !country || EURO.has(country.toUpperCase()) ? "eur" : "usd";
+/** Unknown country (local dev) counts as France */
+export function zoneOf(country: string | null | undefined): ZoneId {
+  return country ? (BY_COUNTRY.get(country.toUpperCase()) ?? "usd") : "eur";
 }
 
-export function priceOf(product: Product, currency: Currency) {
-  return { amount: AMOUNTS[currency][product], currency };
+export function priceOf(product: Product, country: string | null | undefined): Price {
+  const zone = ZONES[zoneOf(country)];
+  return { amount: zone[product], currency: zone.currency };
 }
+
+/** Every zone with its prices, for the admin and the price check script */
+export const PRICE_ZONES: Record<ZoneId, Zone> = ZONES;

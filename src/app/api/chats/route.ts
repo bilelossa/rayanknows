@@ -4,6 +4,7 @@ import { computeStats } from "@/lib/chat/stats";
 import { OFFERED_REPORT_LANGS, type ChatKind, type ReportLang } from "@/lib/chat/types";
 import { ipHash, uploadAllowed } from "@/lib/abuse";
 import { ensureSession } from "@/lib/session";
+import { visitor } from "@/lib/visitor";
 import { createRecord } from "@/lib/store";
 
 const KINDS: ChatKind[] = ["couple", "group", "friend", "family", "work", "other"];
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
     ownerSession: await ensureSession(),
     email: EMAIL.test(email) ? email : null,
     ipHash: ip,
+    country: (await visitor()).country,
   });
   return Response.json({ id: record.id });
 }

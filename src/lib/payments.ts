@@ -5,7 +5,7 @@ import { siteUrl } from "./email";
 import { runFollowUp, runReport } from "./jobs";
 import { messages } from "@/i18n";
 import { sendPurchase, type AdsContext } from "./meta";
-import { priceOf, type Currency } from "./pricing";
+import { priceOf } from "./pricing";
 import { claimFollowUp, claimReport } from "./store";
 
 let stripe: Stripe | null = null;
@@ -23,14 +23,14 @@ const STRIPE_LOCALE = { fr: "fr", en: "en", es: "es", it: "it", pt: "pt-BR", de:
 export async function createCheckout(
   purchase: Purchase,
   email: string | null,
-  opts: { currency: Currency; locale: keyof typeof STRIPE_LOCALE; country: string | null; ads: AdsContext | null },
+  opts: { locale: keyof typeof STRIPE_LOCALE; country: string | null; ads: AdsContext | null },
 ): Promise<string | null> {
   const client = payments();
   if (!client) {
     await startPurchase(purchase, null);
     return null;
   }
-  const price = priceOf(purchase.type === "report" ? "report" : "followUp", opts.currency);
+  const price = priceOf(purchase.type === "report" ? "report" : "followUp", opts.country);
   const names = messages(opts.locale).stripe;
   const session = await client.checkout.sessions.create({
     mode: "payment",

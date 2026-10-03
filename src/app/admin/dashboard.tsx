@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChatKind } from "@/lib/chat/types";
+import { priceOf, zoneOf, type ZoneId } from "@/lib/pricing";
 
 // Founder dashboard. Raw events come from the server (60 days); everything is bucketed here
 // so switching period is instant, and every number tweens to its new value.
@@ -13,7 +14,8 @@ export type DashboardData = {
   stripeError: string | null;
   /** Stripe's fee on each card payment */
   fees: { t: number; fee: number }[];
-  checkouts: { t: number; amount: number; type: "report" | "followup"; free: boolean }[];
+  /** amount in euros, as received; country from Vercel geolocation at checkout */
+  checkouts: { t: number; amount: number; type: "report" | "followup"; free: boolean; country: string | null }[];
   chats: {
     t: number;
     names: string;
@@ -22,6 +24,7 @@ export type DashboardData = {
     messages: number;
     preview: boolean;
     paid: boolean;
+    country: string | null;
     status: "none" | "writing" | "done" | "error";
     /** Claude cost in $: Haiku (preview + reading) and the writer (report + follow-ups) */
     reader: number;
@@ -179,6 +182,7 @@ function metrics(d: DashboardData, from: number, to: number) {
     costPerReport: paid.length ? paidCost / paid.length : 0,
     freeCost: chats.filter((c) => !c.paid).reduce((a, c) => a + c.reader + c.writer, 0),
     chats,
+    salesList: sales,
   };
 }
 
@@ -293,7 +297,10 @@ export function Dashboard({
           <Card className="lg:col-span-2" delay={12} title="Activité">
             <Feed data={data} />
           </Card>
-          <Card className="lg:col-span-5" delay={13} title="Avis clients" right={<span className="text-xs" style={{ color: C.muted }}>3 avis publiés minimum pour afficher la section sur l&apos;accueil</span>}>
+          <Card className="lg:col-span-5" delay={13} title="Pays" right={<span className="text-xs" style={{ color: C.muted }}>CA par aperçu = ce qu&apos;on gagne pour chaque aperçu lu</span>}>
+            <Countries m={cur} />
+          </Card>
+          <Card className="lg:col-span-5" delay={14} title="Avis clients" right={<span className="text-xs" style={{ color: C.muted }}>3 avis publiés minimum pour afficher la section sur l&apos;accueil</span>}>
             <Reviews reviews={data.reviews} now={data.now} setApproved={setApproved} />
           </Card>
         </div>
@@ -640,6 +647,73 @@ function Funnel({ m }: { m: Metrics }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+const ZONE_LABEL: Partial<Record<ZoneId, string>> = { eur: "Standard", usd: "Standard", usdMid: "Intermédiaire", usdLow: "Bas" };
+const zoneLabel = (z: ZoneId) => ZONE_LABEL[z] ?? (["pln", "czk", "ron", "brl", "mxn"].includes(z) ? "Intermédiaire" : "Premium");
+const regionNames = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["fr"], { type: "region" }) : null;
+const flag = (code: string) => String.fromCodePoint(...[...code.toUpperCase()].map((ch) => 0x1f1a5 + ch.charCodeAt(0)));
+
+/** Conversion and revenue per visitor country, with the price that country sees today */
+function Countries({ m }: { m: Metrics }) {
+  const rows = new Map<string, { uploads: number; previews: number; paid: number; revenue: number }>();
+  const row = (c: string | null) => {
+    const key = c ?? "?";
+    if (!rows.has(key)) rows.set(key, { uploads: 0, previews: 0, paid: 0, revenue: 0 });
+    return rows.get(key)!;
+  };
+  for (const c of m.chats) {
+    const r = row(c.country);
+    r.uploads++;
+    if (c.preview) r.previews++;
+    if (c.paid) r.paid++;
+  }
+  for (const s of m.salesList) row(s.country).revenue += s.amount;
+  const list = [...rows.entries()].sort((a, b) => b[1].revenue - a[1].revenue || b[1].previews - a[1].previews);
+  if (!list.length) return <p className="text-sm" style={{ color: C.muted }}>Pas encore de conversations.</p>;
+  return (
+    <div className="-mx-1 overflow-x-auto">
+      <table className="w-full min-w-[640px] text-sm tabular-nums">
+        <thead>
+          <tr className="text-left text-xs" style={{ color: C.muted }}>
+            <th className="px-1 pb-2 font-normal">Pays</th>
+            <th className="px-1 pb-2 font-normal">Prix du rapport</th>
+            <th className="px-1 pb-2 text-right font-normal">Conversations</th>
+            <th className="px-1 pb-2 text-right font-normal">Aperçus</th>
+            <th className="px-1 pb-2 text-right font-normal">Payés</th>
+            <th className="px-1 pb-2 text-right font-normal">Conversion</th>
+            <th className="px-1 pb-2 text-right font-normal">CA</th>
+            <th className="px-1 pb-2 text-right font-normal">CA par aperçu</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map(([code, r]) => {
+            const known = code !== "?";
+            const price = known ? priceOf("report", code) : null;
+            return (
+              <tr key={code} className="border-t" style={{ borderColor: C.line }}>
+                <td className="px-1 py-2">{known ? `${flag(code)} ${regionNames?.of(code) ?? code}` : <span style={{ color: C.muted }}>Inconnu (avant le suivi)</span>}</td>
+                <td className="px-1 py-2">
+                  {price ? (
+                    <>
+                      {(price.amount / 100).toLocaleString("fr-FR", { style: "currency", currency: price.currency.toUpperCase() })}
+                      <span className="ml-2 text-xs" style={{ color: C.muted }}>{zoneLabel(zoneOf(code))}</span>
+                    </>
+                  ) : "—"}
+                </td>
+                <td className="px-1 py-2 text-right">{int(r.uploads)}</td>
+                <td className="px-1 py-2 text-right">{int(r.previews)}</td>
+                <td className="px-1 py-2 text-right">{int(r.paid)}</td>
+                <td className="px-1 py-2 text-right">{r.previews ? pct(r.paid / r.previews) : "—"}</td>
+                <td className="px-1 py-2 text-right">{eur(r.revenue)}</td>
+                <td className="px-1 py-2 text-right" style={{ color: C.accent }}>{r.previews ? eur(r.revenue / r.previews) : "—"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

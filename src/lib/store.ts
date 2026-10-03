@@ -125,11 +125,12 @@ export async function createRecord(fields: {
   ownerSession: string;
   email: string | null;
   ipHash?: string;
+  country?: string | null;
 }): Promise<ChatRecord> {
-  const { chat, ipHash, ...rest } = fields;
+  const { chat, ipHash, country, ...rest } = fields;
   const { data, error } = await db()
     .from("chats")
-    .insert({ ...toRow({ ...rest, participants: chat.participants }), ...(ipHash ? { ip_hash: ipHash } : {}) })
+    .insert({ ...toRow({ ...rest, participants: chat.participants }), ...(ipHash ? { ip_hash: ipHash } : {}), ...(country ? { country } : {}) })
     .select()
     .single<Row>();
   if (error) throw error;
@@ -253,13 +254,14 @@ export type AdminChat = {
   messages: number;
   names: string;
   previewDone: boolean;
+  country: string | null;
 };
 
 /** Conversations uploaded since `since`, newest first (lightweight columns only) */
 export async function listChatsSince(since: Date): Promise<AdminChat[]> {
   const { data, error } = await db()
     .from("chats")
-    .select("id, created_at, kind, paid, report_status, email, email_sent_at, usage, participants, total:stats->totalMessages, has_preview:preview")
+    .select("id, created_at, kind, paid, report_status, email, email_sent_at, usage, participants, total:stats->totalMessages, has_preview:preview, country")
     .gte("created_at", since.toISOString())
     .order("created_at", { ascending: false })
     .limit(2000)
@@ -267,6 +269,7 @@ export async function listChatsSince(since: Date): Promise<AdminChat[]> {
       (Pick<Row, "id" | "created_at" | "kind" | "paid" | "report_status" | "email" | "email_sent_at" | "usage" | "participants"> & {
         total: number;
         has_preview: string | null;
+        country: string | null;
       })[]
     >();
   if (error) throw error;
@@ -282,6 +285,7 @@ export async function listChatsSince(since: Date): Promise<AdminChat[]> {
     messages: r.total ?? 0,
     names: Object.keys(r.participants ?? {}).slice(0, 3).join(" & "),
     previewDone: !!r.has_preview,
+    country: r.country,
   }));
 }
 

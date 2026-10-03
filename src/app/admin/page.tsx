@@ -31,24 +31,35 @@ async function logout() {
   redirect("/admin");
 }
 
-/** Payments (with Stripe's fees) and completed checkouts, including 100 % promo codes */
+/** Payments (with Stripe's fees) and completed checkouts, including 100 % promo codes.
+ * Buyers pay in their own currency; amounts here are what reached the Stripe balance, in euros. */
 async function stripeSince(since: Date): Promise<Pick<DashboardData, "fees" | "checkouts"> & { error: string | null }> {
   const client = payments();
   if (!client) return { fees: [], checkouts: [], error: "Stripe non configuré" };
   try {
     const gte = Math.floor(since.getTime() / 1000);
     const [charges, sessions] = await Promise.all([
-      client.balanceTransactions.list({ created: { gte }, type: "charge", limit: 100 }).autoPagingToArray({ limit: 5000 }),
+      client.balanceTransactions.list({ created: { gte }, type: "charge", limit: 100, expand: ["data.source"] }).autoPagingToArray({ limit: 5000 }),
       client.checkout.sessions.list({ created: { gte }, status: "complete", limit: 100 }).autoPagingToArray({ limit: 5000 }),
     ]);
+    const eurByIntent = new Map<string, number>();
+    for (const c of charges) {
+      const intent = typeof c.source === "object" && c.source && "payment_intent" in c.source ? c.source.payment_intent : null;
+      if (intent) eurByIntent.set(typeof intent === "string" ? intent : intent.id, c.amount / 100);
+    }
     return {
       fees: charges.map((c) => ({ t: c.created * 1000, fee: c.fee / 100 })),
-      checkouts: sessions.map((s) => ({
-        t: s.created * 1000,
-        amount: (s.amount_total ?? 0) / 100,
-        type: s.metadata?.type === "followup" ? ("followup" as const) : ("report" as const),
-        free: s.payment_status === "no_payment_required",
-      })),
+      checkouts: sessions.map((s) => {
+        const intent = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id;
+        return {
+          t: s.created * 1000,
+          // Euro sales before the balance transaction exists still count
+          amount: (intent ? eurByIntent.get(intent) : undefined) ?? (s.currency === "eur" ? (s.amount_total ?? 0) / 100 : 0),
+          type: s.metadata?.type === "followup" ? ("followup" as const) : ("report" as const),
+          free: s.payment_status === "no_payment_required",
+          country: s.metadata?.country || null,
+        };
+      }),
       error: null,
     };
   } catch (error) {
@@ -92,6 +103,7 @@ async function load(): Promise<DashboardData> {
       messages: c.messages,
       preview: c.previewDone,
       paid: c.paid,
+      country: c.country,
       status: c.reportStatus,
       reader: c.usage.filter((u) => u.model.includes("haiku")).reduce((a, u) => a + u.costUsd, 0),
       writer: c.usage.filter((u) => !u.model.includes("haiku")).reduce((a, u) => a + u.costUsd, 0),
