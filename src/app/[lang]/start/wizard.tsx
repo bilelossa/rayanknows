@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { FlowAnswers, FlowButton, FlowHeader, RayanSays } from "@/app/components/flow";
 import { Avatar, colorFor, CountUp } from "@/app/components/motion";
 import { RayanAvatar } from "@/app/components/rayan";
 import { useI18n } from "@/i18n/client";
-import type { Messages } from "@/i18n/messages";
 import { Rich } from "@/i18n/rich";
 import type { Archive } from "@/lib/chat/archive";
 import { instagramBundle, MIN_MESSAGES, ownerAlias, type InstagramThread } from "@/lib/chat/instagram";
@@ -12,15 +12,16 @@ import { ExportError, loadExport, readFolderUpload, readUpload, type Upload } fr
 import { computeStats, type ChatStats } from "@/lib/chat/stats";
 import { renameParticipants, suggestedName } from "@/lib/chat/rename";
 import { OFFERED_REPORT_LANGS, type ChatKind, type ParsedChat, type ReportLang } from "@/lib/chat/types";
+import { InstagramIcon, WhatsAppIcon } from "../landing/demo";
 import { Story } from "./story";
 
-const KINDS: { id: ChatKind; emoji: string }[] = [
-  { id: "couple", emoji: "💌" },
-  { id: "group", emoji: "😂" },
-  { id: "friend", emoji: "🫶" },
-  { id: "family", emoji: "🏠" },
-  { id: "work", emoji: "📋" },
-  { id: "other", emoji: "🤷" },
+const KINDS: { id: ChatKind; emoji: string; bg: string; fg: string; tilt: number }[] = [
+  { id: "couple", emoji: "💘", bg: "#ffd0dc", fg: "#7a0f33", tilt: -8 },
+  { id: "group", emoji: "🎉", bg: "#fde8a8", fg: "#4a3a00", tilt: 6 },
+  { id: "friend", emoji: "🤝", bg: "#bff0de", fg: "#0f3d32", tilt: -4 },
+  { id: "family", emoji: "🏡", bg: "#ffd3b5", fg: "#6b2c00", tilt: 5 },
+  { id: "work", emoji: "💼", bg: "#dccbff", fg: "#3b1f7a", tilt: -6 },
+  { id: "other", emoji: "✨", bg: "#ece9e5", fg: "#2b2b2b", tilt: 8 },
 ];
 
 const REPORT_FLAGS: Record<ReportLang, string> = { fr: "🇫🇷", en: "🇬🇧", es: "🇪🇸", pt: "🇧🇷", it: "🇮🇹", de: "🇩🇪", ar: "🇲🇦" };
@@ -174,90 +175,90 @@ export function Wizard() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-10 flex items-center gap-4 border-b border-line bg-paper px-4 py-4">
-        <button
-          type="button"
-          aria-label={t.common.back}
-          onClick={() => (step ? setStep(step - 1) : history.back())}
-          className="text-2xl leading-none text-muted"
-        >
-          ←
-        </button>
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-soft">
-          <div className="h-full rounded-full bg-ink transition-all duration-500" style={{ width: `${((step + 1) / STEPS) * 100}%` }} />
-        </div>
-        <span className="text-sm text-muted tabular-nums">
-          {t.common.stepOf(step + 1, STEPS)}
-        </span>
-      </header>
+      <FlowHeader step={step} total={STEPS} onBack={() => (step ? setStep(step - 1) : history.back())} />
 
-      <main key={step} className="rise mx-auto w-full max-w-xl flex-1 px-5 pb-32 pt-8">
+      <main key={step} className="mx-auto w-full max-w-xl flex-1 px-5 pb-36 pt-7">
         {step === 0 && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.kindTitle}</h1>
-            <div className="mt-7 flex flex-col gap-3">
-              {KINDS.map((k) => (
-                <button
-                  key={k.id}
-                  type="button"
-                  onClick={() => setKind(k.id)}
-                  className={`flex items-center gap-4 rounded-2xl border p-4 text-left transition ${
-                    kind === k.id ? "border-ink bg-soft" : "border-line hover:border-ink/40"
-                  }`}
-                >
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-soft text-2xl">{k.emoji}</span>
-                  <span>
-                    <span className="block text-lg font-medium">{w.kinds[k.id].title}</span>
-                    <span className="block text-muted">{w.kinds[k.id].hint}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
+            <RayanSays hint={w.kindHint}>{w.kindTitle}</RayanSays>
+            <FlowAnswers className="mt-7 grid grid-cols-2 gap-3">
+              {KINDS.map((k, i) => {
+                const on = kind === k.id;
+                return (
+                  <button
+                    key={k.id}
+                    type="button"
+                    onClick={() => setKind(k.id)}
+                    className={`kind-tile relative flex min-h-[150px] flex-col items-start rounded-[26px] p-4 text-left transition duration-300 ease-[cubic-bezier(.2,.9,.3,1.2)] ${
+                      on ? "scale-[1.03] shadow-[0_18px_34px_-16px_rgba(0,0,0,0.45)] ring-[3px] ring-ink" : "hover:-translate-y-1"
+                    }`}
+                    style={{ background: k.bg, color: k.fg, animationDelay: `${560 + i * 60}ms` }}
+                  >
+                    <span className="text-[2.6rem] leading-none drop-shadow-[0_6px_8px_rgba(0,0,0,0.12)]" style={{ transform: `rotate(${k.tilt}deg)` }}>
+                      {k.emoji}
+                    </span>
+                    <span className="mt-auto pt-4 text-[17px] font-bold leading-tight">{w.kinds[k.id].title}</span>
+                    <span className="mt-1 text-[13px] leading-snug opacity-75">{w.kinds[k.id].hint}</span>
+                    {on && <span className="pop absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-ink text-sm text-white">✓</span>}
+                  </button>
+                );
+              })}
+            </FlowAnswers>
           </>
         )}
 
         {step === 1 && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.importTitle}</h1>
-            {threads ? (
-              <ThreadPicker threads={threads} onPick={pickThread} onOther={() => input.current?.click()} busy={reading} />
-            ) : (
-            <button
-              type="button"
-              onClick={() => input.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={onDrop}
-              className={`${dragging ? "scale-[1.02] border-ink" : ""} mt-7 flex aspect-square max-h-[420px] w-full flex-col items-center justify-center rounded-3xl border-2 p-6 transition ${
-                stats ? "border-accent/40 bg-[#fff3ec]" : "drop-idle border-dashed border-ink/15 bg-[radial-gradient(circle_at_50%_40%,#fff3ec,#f7f5f3_70%)]"
-              }`}
-            >
-              {reading ? (
-                <ReadingFile label={w.readingPrivately} />
-              ) : stats ? (
-                <>
-                  <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-2xl text-white shadow-[0_12px_26px_-10px_rgba(255,90,31,0.8)]">✓</span>
-                  <CountUp value={stats.totalMessages} className="text-6xl font-extrabold tracking-tight sm:text-7xl" />
-                  <span className="mt-2 text-xl text-muted">{t.common.messages}</span>
-                  <span className={`mt-5 font-semibold ${signal(stats.totalMessages, w).color}`}>{signal(stats.totalMessages, w).label}</span>
-                  <span className="mt-auto text-sm text-muted">{w.tapToChange}</span>
-                </>
+            <RayanSays hint={threads ? undefined : w.importHint}>{threads ? w.pickThread : w.importTitle}</RayanSays>
+            <FlowAnswers>
+              {threads ? (
+                <ThreadPicker threads={threads} onPick={pickThread} onOther={() => input.current?.click()} busy={reading} />
               ) : (
-                <>
-                  <span className="drop-bob relative flex h-24 w-24 items-center justify-center rounded-[28px] bg-white text-5xl shadow-[0_18px_40px_-18px_rgba(0,0,0,0.4)]">
-                    📄
-                    <span className="absolute -bottom-2 -right-2 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-lg font-bold text-white ring-4 ring-[#fff3ec]">↑</span>
-                  </span>
-                  <span className="mt-6 text-xl font-medium">{w.chooseFile}</span>
-                  <span className="mt-1 text-muted">{w.fileHint}</span>
-                  <span className="mt-8 text-sm text-muted">{w.privacy}</span>
-                </>
+                <button
+                  type="button"
+                  onClick={() => input.current?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={onDrop}
+                  className={`${dragging ? "scale-[1.02] border-accent" : ""} mt-6 flex aspect-square max-h-[400px] w-full flex-col items-center justify-center rounded-[30px] border-2 p-6 transition ${
+                    stats ? "border-accent/40 bg-[#fff3ec]" : "border-dashed border-ink/15 bg-[radial-gradient(circle_at_50%_40%,#fff3ec,#f7f5f3_70%)]"
+                  }`}
+                >
+                  {reading ? (
+                    <ReadingFile label={w.readingPrivately} />
+                  ) : stats ? (
+                    <>
+                      <span className="pop mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-2xl text-white shadow-[0_12px_26px_-10px_rgba(255,90,31,0.8)]">
+                        ✓
+                      </span>
+                      <CountUp value={stats.totalMessages} className="text-6xl font-extrabold tracking-tight sm:text-7xl" />
+                      <span className="mt-1 text-xl text-muted">{t.common.messages}</span>
+                      <Gauge level={signal(stats.totalMessages)} />
+                      <span className="mt-auto pt-4 text-sm text-muted">{w.tapToChange}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="drop-bob relative flex h-24 w-24 items-center justify-center rounded-[28px] bg-white text-5xl shadow-[0_18px_40px_-18px_rgba(0,0,0,0.4)]">
+                        📄
+                        <span className="absolute -bottom-2 -right-2 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-lg font-bold text-white ring-4 ring-[#fff3ec]">↑</span>
+                      </span>
+                      <span className="mt-6 text-xl font-semibold">{w.chooseFile}</span>
+                      <span className="mt-1 text-muted">{w.fileHint}</span>
+                      <span className="mt-8 text-sm text-muted">{w.privacy}</span>
+                    </>
+                  )}
+                </button>
               )}
-            </button>
-            )}
+              {stats && !threads && !reading && (
+                <div className="mt-4 flex items-end gap-2.5">
+                  <RayanAvatar size={30} />
+                  <p className="flow-pop rounded-[20px] rounded-bl-md bg-soft px-4 py-2.5 font-medium">{w.signal[signal(stats.totalMessages)]}</p>
+                </div>
+              )}
+            </FlowAnswers>
             <input ref={input} type="file" accept=".txt,.zip,text/plain,application/zip" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
             <input
               ref={folderInput}
@@ -272,190 +273,212 @@ export function Wizard() {
               </button>
             )}
             {error && <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-red-700">{error}</p>}
-            <details className="mt-4 rounded-2xl border border-line p-4">
-              <summary className="cursor-pointer font-medium">{w.howToExport}</summary>
-              <div className="mt-3 grid grid-cols-2 rounded-full bg-soft p-1 text-sm font-medium">
-                {(["whatsapp", "instagram"] as const).map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => setGuide(g)}
-                    className={`rounded-full py-2 transition ${guide === g ? "bg-white shadow-sm" : "text-muted"}`}
-                  >
-                    {w.exportTabs[g]}
-                  </button>
-                ))}
-              </div>
-              <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-muted">
-                {(guide === "whatsapp" ? w.exportSteps : w.instagramSteps).map((stepText) => (
-                  <li key={stepText}>
-                    <Rich text={stepText} />
-                  </li>
-                ))}
-              </ol>
-              {guide === "instagram" && (
-                <a
-                  href={w.instagramUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-4 block rounded-2xl bg-gradient-to-r from-[#f9a03f] via-[#e1306c] to-[#833ab4] px-5 py-3.5 text-center font-medium text-white"
-                >
-                  {w.openInstagram}
-                </a>
-              )}
-            </details>
+            {!stats && (
+              <details className="group mt-4 overflow-hidden rounded-[22px] border border-line bg-white">
+                <summary className="flex cursor-pointer list-none items-center gap-3 p-4 font-semibold [&::-webkit-details-marker]:hidden">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#fff3ec] text-base">💡</span>
+                  <span className="flex-1">{w.howToExport}</span>
+                  <span className="text-muted transition-transform duration-300 group-open:rotate-45">+</span>
+                </summary>
+                <div className="px-4 pb-4">
+                  <div className="grid grid-cols-2 rounded-full bg-soft p-1 text-sm font-semibold">
+                    {(["whatsapp", "instagram"] as const).map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => setGuide(g)}
+                        className={`flex items-center justify-center gap-2 rounded-full py-2 transition ${guide === g ? "bg-white shadow-sm" : "text-muted"}`}
+                      >
+                        {g === "whatsapp" ? <WhatsAppIcon className="h-5 w-5" /> : <InstagramIcon className="h-5 w-5" />}
+                        {w.exportTabs[g]}
+                      </button>
+                    ))}
+                  </div>
+                  <ol className="mt-4 flex flex-col gap-3">
+                    {(guide === "whatsapp" ? w.exportSteps : w.instagramSteps).map((stepText, i) => (
+                      <li key={stepText} className="flex gap-3 text-muted">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink text-[12px] font-bold text-white">{i + 1}</span>
+                        <span>
+                          <Rich text={stepText} />
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                  {guide === "instagram" && (
+                    <a
+                      href={w.instagramUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-4 block rounded-2xl bg-gradient-to-r from-[#f9a03f] via-[#e1306c] to-[#833ab4] px-5 py-3.5 text-center font-semibold text-white"
+                    >
+                      {w.openInstagram}
+                    </a>
+                  )}
+                </div>
+              </details>
+            )}
           </>
         )}
 
         {step === 2 && stats && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.whoTalksTitle}</h1>
-            <div className="mt-8 flex flex-col gap-6">
-              {stats.participants.slice(0, 8).map((p, i) => (
-                <div key={p.alias}>
-                  <div className="flex items-center gap-2 text-lg">
-                    <span className="h-3 w-3 rounded-full" style={{ background: colorFor(p.alias, order) }} />
-                    <span className="flex-1 truncate">{p.alias}</span>
-                    <span className="text-muted">
-                      <CountUp value={p.messages} delayMs={i * 120} /> 💬 {Math.round(p.share * 100)} %
+            <RayanSays>{w.whoTalksTitle}</RayanSays>
+            <FlowAnswers className="mt-7 rounded-[28px] border border-line bg-white p-5 shadow-[0_24px_50px_-34px_rgba(0,0,0,0.4)]">
+              <div className="flex h-14 overflow-hidden rounded-2xl bg-soft">
+                {stats.participants.slice(0, 8).map((p, i) => (
+                  <div
+                    key={p.alias}
+                    className="talk-seg flex items-center justify-center overflow-hidden text-[13px] font-bold text-white"
+                    style={{ width: `${p.share * 100}%`, background: colorFor(p.alias, order), animationDelay: `${600 + i * 140}ms` }}
+                  >
+                    {p.share > 0.12 && `${Math.round(p.share * 100)} %`}
+                  </div>
+                ))}
+              </div>
+              <div className="mt-5 flex flex-col gap-3.5">
+                {stats.participants.slice(0, 8).map((p, i) => (
+                  <div key={p.alias} className="rise flex items-center gap-3" style={{ animationDelay: `${700 + i * 120}ms` }}>
+                    <Avatar name={p.alias} color={colorFor(p.alias, order)} size={38} />
+                    <span className="min-w-0 flex-1 truncate text-lg font-medium">{p.alias}</span>
+                    <span className="text-right">
+                      <CountUp value={p.messages} delayMs={700 + i * 120} className="block text-lg font-bold leading-tight" />
+                      <span className="text-[13px] text-muted">{Math.round(p.share * 100)} %</span>
                     </span>
                   </div>
-                  <div className="mt-2 h-3 overflow-hidden rounded-full bg-soft">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        background: colorFor(p.alias, order),
-                        width: `${(p.messages / stats.participants[0].messages) * 100}%`,
-                        animation: `grow 1.2s cubic-bezier(0.2,0.7,0.2,1) ${i * 120}ms both`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-            <style>{`@keyframes grow{from{width:0}}`}</style>
+                ))}
+              </div>
+            </FlowAnswers>
           </>
         )}
 
         {step === 3 && rawStats && rawChat && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.namesTitle}</h1>
-            <p className="mt-2 text-muted">{w.namesHint}</p>
-            <div className="mt-7 flex flex-col gap-3">
+            <RayanSays hint={w.namesHint}>{w.namesTitle}</RayanSays>
+            <FlowAnswers className="mt-7 flex flex-col gap-2.5">
               {rawStats.participants.slice(0, 15).map((p) => (
-                <label key={p.alias} className="flex items-center gap-4 rounded-2xl border border-line p-3 focus-within:border-ink">
-                  <Avatar name={names[p.alias] || p.alias} color={colorFor(p.alias, rawStats.participants.map((x) => x.alias))} size={44} />
-                  <span className="flex-1">
+                <label
+                  key={p.alias}
+                  className="flex items-center gap-4 rounded-[22px] bg-soft p-3 ring-accent transition focus-within:bg-white focus-within:ring-2"
+                >
+                  <Avatar name={names[p.alias] || p.alias} color={colorFor(p.alias, rawStats.participants.map((x) => x.alias))} size={46} />
+                  <span className="min-w-0 flex-1">
                     {rawChat.participants[p.alias] !== names[p.alias] && (
-                      <span className="block text-xs text-muted line-through">{rawChat.participants[p.alias]}</span>
+                      <span className="block truncate text-xs text-muted line-through">{rawChat.participants[p.alias]}</span>
                     )}
                     <input
                       value={names[p.alias] ?? ""}
                       onChange={(e) => setNames((n) => ({ ...n, [p.alias]: e.target.value }))}
                       placeholder={p.alias}
                       maxLength={30}
-                      className="w-full bg-transparent text-lg outline-none"
+                      className="w-full bg-transparent text-lg font-medium outline-none"
                     />
                   </span>
-                  <span className="text-sm text-muted">✏️</span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm">✏️</span>
                 </label>
               ))}
-            </div>
+            </FlowAnswers>
           </>
         )}
 
         {step === 4 && stats && chat && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.whoAreYouTitle}</h1>
-            <div className="mt-7 flex flex-col gap-3">
-              {stats.participants.slice(0, 12).map((p) => (
-                <button
-                  key={p.alias}
-                  type="button"
-                  onClick={() => setMe(p.alias)}
-                  className={`flex items-center gap-4 rounded-2xl border p-4 text-left text-lg transition ${
-                    me === p.alias ? "border-ink bg-soft" : "border-line hover:border-ink/40"
-                  }`}
-                >
-                  <Avatar name={p.alias} color={colorFor(p.alias, order)} />
-                  <span className="flex-1">{chat.participants[p.alias] ?? p.alias}</span>
-                  {me === p.alias && <span>✓</span>}
-                </button>
-              ))}
-            </div>
+            <RayanSays>{w.whoAreYouTitle}</RayanSays>
+            <FlowAnswers className="mt-8 flex flex-wrap justify-center gap-x-3 gap-y-6">
+              {stats.participants.slice(0, 12).map((p) => {
+                const on = me === p.alias;
+                return (
+                  <button key={p.alias} type="button" onClick={() => setMe(p.alias)} className="group flex w-[30%] flex-col items-center gap-2">
+                    <span
+                      className={`relative rounded-full p-[3px] transition duration-300 ease-[cubic-bezier(.2,.9,.3,1.3)] ${
+                        on ? "scale-110 bg-accent" : "bg-transparent group-hover:scale-105"
+                      }`}
+                    >
+                      <span className="block rounded-full bg-white p-[3px]">
+                        <Avatar name={p.alias} color={colorFor(p.alias, order)} size={64} />
+                      </span>
+                      {on && <span className="pop absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-ink text-sm text-white ring-2 ring-white">✓</span>}
+                    </span>
+                    <span className={`max-w-full truncate text-[15px] ${on ? "font-bold" : "font-medium"}`}>{chat.participants[p.alias] ?? p.alias}</span>
+                  </button>
+                );
+              })}
+            </FlowAnswers>
           </>
         )}
 
         {step === 5 && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.langTitle}</h1>
-            <p className="mt-2 text-muted">{w.langHint}</p>
-            <div className="mt-7 flex flex-wrap gap-2.5">
-              {langs.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  onClick={() => setLang(l.id)}
-                  className={`rounded-full border px-4 py-2.5 text-lg transition ${
-                    lang === l.id ? "border-ink bg-ink text-paper" : "border-line hover:border-ink/40"
-                  }`}
-                >
-                  {l.flag} {l.label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-
-        {step === 7 && (
-          <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.emailTitle}</h1>
-            <p className="mt-2 text-muted">{w.emailHint}</p>
-            <label className="mt-7 flex items-center gap-3 rounded-2xl border border-line bg-soft px-4 py-4 focus-within:border-ink">
-              <span className="text-xl">✉️</span>
-              <input
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={w.emailPlaceholder}
-                className="w-full bg-transparent text-lg outline-none"
-              />
-            </label>
+            <RayanSays hint={w.langHint}>{w.langTitle}</RayanSays>
+            <FlowAnswers className="mt-7 grid grid-cols-2 gap-3">
+              {langs.map((l) => {
+                const on = lang === l.id;
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => setLang(l.id)}
+                    className={`flex items-center gap-3 rounded-[22px] border-2 px-4 py-3.5 text-left text-lg transition ${
+                      on ? "border-ink bg-ink text-white" : "border-transparent bg-soft hover:border-ink/15"
+                    }`}
+                  >
+                    <span className="text-[1.7rem] leading-none">{l.flag}</span>
+                    <span className="font-semibold">{l.label}</span>
+                  </button>
+                );
+              })}
+            </FlowAnswers>
           </>
         )}
 
         {step === 6 && (
           <>
-            <h1 className="text-[1.75rem] font-semibold leading-tight">{w.noteTitle}</h1>
-            <p className="mt-2 text-muted">{w.noteHint}</p>
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={500}
-              rows={5}
-              placeholder={w.notePlaceholder}
-              className="mt-6 w-full rounded-2xl border border-line bg-soft p-4 text-lg outline-none focus:border-ink"
-            />
+            <RayanSays hint={w.noteHint}>{w.noteTitle}</RayanSays>
+            <FlowAnswers className="mt-7 flex justify-end">
+              <div className="w-[92%] rounded-[24px] rounded-br-md bg-bubble-me/60 p-1.5 ring-accent transition focus-within:ring-2">
+                <textarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  maxLength={500}
+                  rows={5}
+                  placeholder={w.notePlaceholder}
+                  className="w-full resize-none rounded-[20px] bg-white/80 p-4 text-lg outline-none placeholder:text-muted/70"
+                />
+                <p className="px-3 pb-1 pt-1 text-right text-xs tabular-nums text-muted">{note.length} / 500</p>
+              </div>
+            </FlowAnswers>
+          </>
+        )}
+
+        {step === 7 && (
+          <>
+            <RayanSays hint={w.emailHint}>{w.emailTitle}</RayanSays>
+            <FlowAnswers>
+              <label className="mt-7 flex items-center gap-3 rounded-[24px] border-2 border-transparent bg-soft px-3 py-3 transition focus-within:border-ink focus-within:bg-white">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-xl text-white">✉️</span>
+                <input
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={w.emailPlaceholder}
+                  className="w-full bg-transparent text-lg outline-none"
+                />
+                {EMAIL.test(email.trim()) && <span className="pop mr-1 text-xl text-[#25d366]">✓</span>}
+              </label>
+            </FlowAnswers>
           </>
         )}
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 bg-gradient-to-t from-paper via-paper to-transparent px-5 pb-6 pt-8">
-        <div className="mx-auto max-w-xl">
-          <button
-            type="button"
-            disabled={!canContinue}
-            onClick={next}
-            className={`w-full rounded-2xl px-6 py-4 text-lg font-medium text-white transition disabled:bg-[#9a9a9a] ${
-              step === STEPS - 1 ? "bg-ink shadow-[0_10px_30px_-8px_rgba(255,90,31,0.7)]" : "bg-ink"
-            }`}
-          >
-            {step === STEPS - 1 ? w.create : t.common.continue}
-          </button>
-        </div>
-      </div>
+      <FlowButton label={step === STEPS - 1 ? w.create : t.common.continue} disabled={!canContinue} onClick={next} accent={step === STEPS - 1} />
+      <style>{`
+        .kind-tile { animation: kind-in .55s cubic-bezier(.2,1.3,.4,1) both }
+        @keyframes kind-in { from { opacity: 0; transform: translateY(16px) scale(.92) } }
+        .talk-seg { transform-origin: left; animation: talk-seg .8s cubic-bezier(.2,.9,.3,1) both }
+        @keyframes talk-seg { from { transform: scaleX(0) } }
+        @media (prefers-reduced-motion: reduce) { .kind-tile, .talk-seg { animation: none } }
+      `}</style>
     </div>
   );
 }
@@ -570,7 +593,6 @@ function ThreadPicker({
 
   return (
     <div className="mt-6">
-      <p className="text-lg font-medium">{w.pickThread}</p>
       {threads.length > 8 && (
         <input
           type="search"
@@ -597,8 +619,24 @@ function ThreadPicker({
   );
 }
 
-function signal(total: number, w: Messages["wizard"]) {
-  if (total >= 2000) return { label: w.signal.excellent, color: "text-green-700" };
-  if (total >= 300) return { label: w.signal.good, color: "text-green-700" };
-  return { label: w.signal.short, color: "text-amber-700" };
+function signal(total: number): "excellent" | "good" | "short" {
+  if (total >= 2000) return "excellent";
+  if (total >= 300) return "good";
+  return "short";
+}
+
+/** Three bars, like a signal meter, filled according to how much there is to read */
+function Gauge({ level }: { level: "excellent" | "good" | "short" }) {
+  const filled = { short: 1, good: 2, excellent: 3 }[level];
+  return (
+    <span className="mt-5 flex items-end gap-1.5" aria-hidden>
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className={`w-3 rounded-full ${i < filled ? (level === "short" ? "bg-amber-500" : "bg-accent") : "bg-ink/10"}`}
+          style={{ height: 14 + i * 10, animation: i < filled ? `pop .4s cubic-bezier(.2,1.6,.4,1) ${900 + i * 140}ms both` : undefined }}
+        />
+      ))}
+    </span>
+  );
 }

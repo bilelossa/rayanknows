@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { RayanAvatar } from "@/app/components/rayan";
+import { SiteHeader } from "@/app/components/site-header";
 import { messages, siteLocale } from "@/i18n";
 import { getSession } from "@/lib/session";
 import { listRecordsForSession } from "@/lib/store";
@@ -17,37 +18,44 @@ export default async function AccountPage(props: PageProps<"/[lang]/compte">) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex items-center gap-3 border-b border-line px-5 py-4">
-        <Link href={`/${locale}`} className="flex items-center gap-3">
-          <RayanAvatar size={40} />
-          <span className="font-serif text-2xl">Rayan</span>
-        </Link>
-      </header>
+      <SiteHeader locale={locale} />
       <main className="mx-auto w-full max-w-xl flex-1 px-5 pb-16 pt-10">
-        <h1 className="text-[1.9rem] font-semibold">{t.title}</h1>
+        <h1 className="font-serif text-[2.3rem] leading-tight">{t.title}</h1>
         {email && <p className="mt-2 text-muted">{t.recognized(email)}</p>}
 
-        <div className="mt-8 flex flex-col gap-3">
+        <div className="mt-8 overflow-hidden rounded-[28px] border border-line bg-white">
           {records.map((r) => {
             const names = Object.keys(r.participants).slice(0, 3).join(" & ");
             const count = (r.report ? 1 : 0) + r.followUpCount;
             return (
-              <Link key={r.id} href={`/${locale}/c/${r.id}`} className="flex items-center gap-4 rounded-2xl border border-line p-5">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-soft text-xl">💬</span>
-                <span className="flex-1">
-                  <span className="block text-lg">{names}</span>
-                  <span className="block text-muted">
+              <Link key={r.id} href={`/${locale}/c/${r.id}`} className="flex items-center gap-4 border-b border-line p-4 transition hover:bg-soft/60">
+                <span className="flex -space-x-3">
+                  {Object.keys(r.participants)
+                    .slice(0, 2)
+                    .map((n, i) => (
+                      <span
+                        key={n}
+                        className="flex h-11 w-11 items-center justify-center rounded-full text-[15px] font-bold text-white ring-2 ring-white"
+                        style={{ background: ["#20b8a6", "#3b82f6"][i] }}
+                      >
+                        {n.charAt(0).toUpperCase()}
+                      </span>
+                    ))}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-lg font-semibold">{names}</span>
+                  <span className={`mt-0.5 inline-block rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${count ? "bg-[#fff3ec] text-accent" : "bg-soft text-muted"}`}>
                     {count ? t.reports(count) : r.preview ? t.preview : t.inProgress}
                   </span>
                 </span>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full border border-ink">›</span>
+                <span className="text-xl text-muted">›</span>
               </Link>
             );
           })}
-          <Link href={`/${locale}/start`} className="flex items-center gap-4 rounded-2xl border border-line p-5">
-            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-soft text-xl">💬</span>
-            <span className="flex-1 text-lg">{t.newChat}</span>
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-xl text-white">+</span>
+          <Link href={`/${locale}/start`} className="group flex items-center gap-4 p-4 transition hover:bg-soft/60">
+            <RayanAvatar size={44} />
+            <span className="flex-1 text-lg font-semibold">{t.newChat}</span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-xl text-white transition-transform group-hover:rotate-90">+</span>
           </Link>
         </div>
       </main>

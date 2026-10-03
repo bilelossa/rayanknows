@@ -76,8 +76,9 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
       setPaying(false);
       return;
     }
-    if (data.url) window.location.href = data.url;
-    else setState((s) => ({ ...s, reportStatus: "writing" }));
+    if (data.url) {
+      window.location.href = data.url;
+    } else setState((s) => ({ ...s, reportStatus: "writing" }));
   }
 
   if (state.report || state.reportStatus === "writing") {
@@ -104,22 +105,42 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
 
   return (
     <div>
-      {!state.preview && !error && <p className="py-24 text-center text-lg text-muted">{t.story.finishing}</p>}
+      {!state.preview && !error && (
+        <div className="flex flex-col items-center py-24">
+          <span className="flex gap-1.5" aria-hidden>
+            {[0, 1, 2].map((d) => (
+              <span key={d} className="flow-dot h-2.5 w-2.5 rounded-full bg-accent" style={{ animationDelay: `${d * 140}ms` }} />
+            ))}
+          </span>
+          <p className="mt-4 text-center text-lg text-muted">{t.story.finishing}</p>
+        </div>
+      )}
       {state.preview && <ReportView markdown={state.preview} participants={participants} uploaderAlias={me} lang={lang} kicker={t.chat.previewKicker} />}
 
       {(state.preview || error) && (
-        <div className="mt-10 rounded-3xl bg-ink p-6 text-white">
-          <p className="font-serif text-3xl leading-tight">{t.chat.paywallTitle}</p>
-          <p className="mt-2 text-white/70">{t.chat.paywallText(num(totalMessages))}</p>
-          <button
-            type="button"
-            onClick={unlock}
-            disabled={paying}
-            className="mt-5 w-full rounded-2xl bg-white px-6 py-4 text-lg font-medium text-ink disabled:opacity-60"
-          >
-            {paying ? t.common.openingPayment : t.chat.unlock}
-          </button>
-          <p className="mt-3 text-center text-sm text-white/50">{t.chat.paymentMethods}</p>
+        <div className="relative mt-4">
+          {/* The rest of the report, locked: a few blurred lines fading out */}
+          <div aria-hidden className="pointer-events-none -mt-2 select-none space-y-3 px-1 blur-[5px]">
+            {[96, 100, 88, 92, 70].map((w, i) => (
+              <span key={i} className="block h-3.5 rounded-full bg-ink/15" style={{ width: `${w}%` }} />
+            ))}
+          </div>
+          <div className="relative -mt-10 overflow-hidden rounded-[30px] bg-ink p-6 pt-8 text-white shadow-[0_30px_60px_-30px_rgba(0,0,0,0.6)]">
+            <span aria-hidden className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-accent/40 blur-3xl" />
+            <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-2xl">🔒</span>
+            <p className="relative mt-4 font-serif text-[2rem] leading-tight">{t.chat.paywallTitle}</p>
+            <p className="relative mt-2 text-white/70">{t.chat.paywallText(num(totalMessages))}</p>
+            <button
+              type="button"
+              onClick={unlock}
+              disabled={paying}
+              className="group relative mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-6 py-4 text-lg font-semibold text-ink transition active:scale-[0.99] disabled:opacity-60"
+            >
+              {(paying ? t.common.openingPayment : t.chat.unlock).replace(/\s*→$/, "")}
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-white transition-transform duration-300 group-hover:translate-x-1">→</span>
+            </button>
+            <p className="relative mt-3 text-center text-sm text-white/50">{t.chat.paymentMethods}</p>
+          </div>
         </div>
       )}
 

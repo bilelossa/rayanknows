@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { RayanSays } from "@/app/components/flow";
 import { RayanAvatar } from "@/app/components/rayan";
 import { ReportView } from "@/app/components/report-view";
 import { useI18n } from "@/i18n/client";
@@ -74,7 +75,7 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
   return (
     <>
       {state.followUps.map((fu, i) => (
-        <div key={fu.id} className="mt-16 border-t-4 border-ink pt-10">
+        <div key={fu.id} className="mt-16 rounded-[30px] bg-[#faf7f2] px-4 py-8 sm:px-6">
           {fu.report ? (
             <ReportView
               markdown={fu.report}
@@ -93,14 +94,21 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
       ))}
 
       {!writing && (
-        <section className="mt-16 rounded-3xl border border-line bg-soft/60 p-5 sm:p-7">
-          <h2 className="text-[1.9rem] font-semibold">{f.title}</h2>
-          <Image src="/rayan/enquete.webp" alt="" width={1400} height={788} className="mt-5 w-full rounded-2xl" />
+        <section className="mt-16">
+          <div className="flex items-center gap-3" aria-hidden>
+            <span className="h-px flex-1 bg-line" />
+            <span className="text-accent">✦</span>
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <div className="mt-10">
+            <RayanSays>{f.title}</RayanSays>
+          </div>
+          <Image src="/rayan/enquete.webp" alt="" width={1400} height={788} className="mt-5 w-full rounded-[26px]" />
 
           {topics.length > 0 && (
             <>
-              <p className="mt-6 text-lg font-medium">{f.included}</p>
-              <div className="mt-3 flex flex-col gap-3">
+              <p className="mt-7 text-[13px] font-semibold uppercase tracking-[0.18em] text-muted">{f.included}</p>
+              <div className="mt-3 flex flex-col gap-2.5">
                 {topics.map((t, i) => {
                   const on = picked.has(i);
                   return (
@@ -113,22 +121,21 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
                         else next.add(i);
                         setPicked(next);
                       }}
-                      className={`rise rounded-2xl border bg-white p-4 text-left transition ${on ? "border-ink/30" : "border-line opacity-60"}`}
+                      className={`rise rounded-[22px] border-2 p-4 text-left transition ${on ? "border-ink bg-white" : "border-transparent bg-soft opacity-70"}`}
                       style={{ animationDelay: `${i * 120}ms` }}
                     >
                       <span className="flex items-start gap-3">
+                        <span className="text-2xl leading-none">{t.emoji}</span>
+                        <span className="flex-1">
+                          <span className="block text-lg font-semibold leading-snug">{t.title}</span>
+                          <span className="mt-1 block text-muted">{t.description}</span>
+                        </span>
                         <span
-                          className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm ${
-                            on ? "bg-ink text-white" : "border border-line"
+                          className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm transition ${
+                            on ? "bg-accent text-white" : "border-2 border-line"
                           }`}
                         >
                           {on ? "✓" : ""}
-                        </span>
-                        <span>
-                          <span className="block text-lg font-medium">
-                            {t.title} {t.emoji}
-                          </span>
-                          <span className="mt-1 block text-muted">{t.description}</span>
                         </span>
                       </span>
                     </button>
@@ -138,10 +145,10 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
             </>
           )}
 
-          <div className="mt-5 overflow-hidden rounded-2xl border border-line bg-white">
-            <div className="flex items-center gap-3 border-b border-line p-4">
-              <RayanAvatar size={40} />
-              <span className="text-lg font-medium">{f.writeTo}</span>
+          <div className="mt-6 overflow-hidden rounded-[24px] bg-bubble-me/60 p-1.5 ring-accent transition focus-within:ring-2">
+            <div className="flex items-center gap-3 px-3 py-2.5">
+              <RayanAvatar size={32} />
+              <span className="font-semibold">{f.writeTo}</span>
             </div>
             <textarea
               value={text}
@@ -149,15 +156,20 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
               rows={5}
               maxLength={1200}
               placeholder={f.placeholder}
-              className="w-full resize-none p-4 text-lg outline-none"
+              className="w-full resize-none rounded-[20px] bg-white/85 p-4 text-lg outline-none"
             />
-            <button type="button" onClick={() => setShowIdeas(!showIdeas)} className="w-full border-t border-line p-3 text-muted">
+            <button type="button" onClick={() => setShowIdeas(!showIdeas)} className="w-full px-3 py-2.5 text-left font-medium text-ink/70">
               {f.needIdeas} {showIdeas ? "▴" : "▾"}
             </button>
             {showIdeas && (
-              <div className="flex flex-col gap-2 border-t border-line p-3">
+              <div className="flex flex-wrap gap-2 px-2 pb-2">
                 {f.ideas.map((idea) => (
-                  <button key={idea} type="button" onClick={() => setText(idea)} className="rounded-xl bg-soft px-3 py-2 text-left">
+                  <button
+                    key={idea}
+                    type="button"
+                    onClick={() => setText(idea)}
+                    className="rise rounded-full bg-white px-3.5 py-2 text-left text-[15px] transition hover:text-accent"
+                  >
                     {idea}
                   </button>
                 ))}
@@ -169,9 +181,10 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
             type="button"
             disabled={!request || paying}
             onClick={create}
-            className="mt-6 w-full rounded-2xl bg-ink px-6 py-4 text-lg font-medium text-white shadow-[0_10px_30px_-8px_rgba(79,143,247,0.7)] disabled:bg-[#9a9a9a]"
+            className="group mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-ink px-6 py-4 text-lg font-semibold text-white shadow-[0_16px_36px_-12px_rgba(255,90,31,0.7)] transition active:scale-[0.99] disabled:bg-[#b9b5b1] disabled:shadow-none"
           >
-            {paying ? t.common.openingPayment : f.create}
+            {(paying ? t.common.openingPayment : f.create).replace(/\s*→$/, "")}
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent transition-transform duration-300 group-hover:translate-x-1">→</span>
           </button>
           {error && <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-red-700">{error}</p>}
         </section>

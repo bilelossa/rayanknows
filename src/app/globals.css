@@ -83,6 +83,11 @@ body {
   }
 }
 
+/* Small things popping in (checks, badges) */
+.pop {
+  animation: pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rise,
   .pop {
@@ -104,3 +109,12 @@ body {
     animation: none;
   }
 }
+
+/* Upload flow: Rayan's question bubble, typing dots, answers rising after it */
+.flow-pop { transform-origin: left bottom; animation: flow-pop .45s cubic-bezier(.2,1.4,.4,1) both }
+@keyframes flow-pop { from { opacity: 0; transform: scale(.85) translateY(6px) } to { opacity: 1; transform: none } }
+.flow-dot { animation: flow-dot 1s ease-in-out infinite }
+@keyframes flow-dot { 0%, 60%, 100% { transform: none; opacity: .5 } 30% { transform: translateY(-4px); opacity: 1 } }
+.flow-answers { animation: flow-answers .6s cubic-bezier(.2,.9,.3,1) both }
+@keyframes flow-answers { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .flow-pop, .flow-dot, .flow-answers { animation: none } }

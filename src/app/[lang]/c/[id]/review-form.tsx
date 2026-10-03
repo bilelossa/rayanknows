@@ -34,8 +34,8 @@ export function ReviewForm({ id, alreadySent }: { id: string; alreadySent: boole
 
   const ready = rating > 0 && text.trim().length >= 3 && name.trim().length > 0;
   return (
-    <section id="review" className="mt-12 scroll-mt-6 rounded-3xl border border-line p-5 sm:p-7">
-      <h2 className="text-[1.6rem] font-semibold">{r.formTitle}</h2>
+    <section id="review" className="mt-12 scroll-mt-6 rounded-[30px] bg-[#fff3ec] p-5 sm:p-7">
+      <h2 className="font-serif text-[1.9rem] leading-tight">{r.formTitle}</h2>
       <p className="mt-1 text-muted">{r.formHint}</p>
 
       <div className="mt-5 flex gap-1" role="radiogroup" aria-label={r.rating} onMouseLeave={() => setHover(0)}>
@@ -49,7 +49,7 @@ export function ReviewForm({ id, alreadySent }: { id: string; alreadySent: boole
             onClick={() => setRating(n)}
             onMouseEnter={() => setHover(n)}
             className="text-[2.2rem] leading-none transition-transform duration-150 hover:scale-110 active:scale-95"
-            style={{ color: n <= (hover || rating) ? "#f5a623" : "#e2e2e2" }}
+            style={{ color: n <= (hover || rating) ? "#ff5a1f" : "#e8d9cf" }}
           >
             ★
           </button>
@@ -62,7 +62,7 @@ export function ReviewForm({ id, alreadySent }: { id: string; alreadySent: boole
         maxLength={600}
         rows={4}
         placeholder={r.textPlaceholder}
-        className="mt-4 w-full rounded-2xl border border-line bg-soft p-4 text-lg outline-none focus:border-ink"
+        className="mt-4 w-full rounded-[20px] border-2 border-transparent bg-white p-4 text-lg outline-none focus:border-ink"
       />
       <input
         value={name}
@@ -70,7 +70,7 @@ export function ReviewForm({ id, alreadySent }: { id: string; alreadySent: boole
         maxLength={30}
         placeholder={r.namePlaceholder}
         autoComplete="given-name"
-        className="mt-3 w-full rounded-2xl border border-line bg-soft px-4 py-3 text-lg outline-none focus:border-ink"
+        className="mt-3 w-full rounded-[20px] border-2 border-transparent bg-white px-4 py-3 text-lg outline-none focus:border-ink"
       />
       <label className="mt-4 flex items-start gap-3 text-sm text-muted">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-ink" />
@@ -80,7 +80,7 @@ export function ReviewForm({ id, alreadySent }: { id: string; alreadySent: boole
         type="button"
         disabled={!ready || state === "sending"}
         onClick={send}
-        className="mt-5 w-full rounded-2xl bg-ink px-6 py-4 text-lg font-medium text-white disabled:bg-[#9a9a9a]"
+        className="mt-5 w-full rounded-2xl bg-ink px-6 py-4 text-lg font-semibold text-white disabled:bg-[#b9b5b1]"
       >
         {r.send}
       </button>
