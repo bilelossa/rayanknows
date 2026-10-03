@@ -106,6 +106,8 @@ export type ParticipantStats = {
 };
 
 export type ChatStats = {
+  /** Which app the export came from (missing on chats saved before it was recorded: WhatsApp) */
+  source?: "whatsapp" | "instagram";
   totalMessages: number;
   participantsCount: number;
   firstDate: string;
@@ -232,6 +234,7 @@ export function computeStats(chat: ParsedChat): ChatStats {
   const busiest = [...daily.entries()].sort((a, b) => b[1] - a[1])[0];
 
   return {
+    source: chat.source ?? "whatsapp",
     totalMessages: total,
     participantsCount: aliases.length,
     firstDate: isoDay(msgs[0].ts),

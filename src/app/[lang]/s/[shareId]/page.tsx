@@ -30,7 +30,13 @@ export default async function SharedReport(props: PageProps<"/[lang]/s/[shareId]
     <>
     <SiteHeader locale={locale} />
     <main className="mx-auto w-full max-w-xl px-5 pb-20 pt-8">
-      <ReportView markdown={record.report} participants={record.participants} uploaderAlias={record.uploaderAlias} lang={record.lang} />
+      <ReportView
+        markdown={record.report}
+        participants={record.participants}
+        uploaderAlias={record.uploaderAlias}
+        lang={record.lang}
+        look={record.stats.source === "instagram" ? "instagram" : "whatsapp"}
+      />
       <div className="mt-14 rounded-3xl bg-ink p-6 text-center text-white">
         <p className="font-serif text-3xl leading-tight">{t.sharedCtaTitle}</p>
         <Link href={`/${locale}/start`} className="mt-5 block rounded-2xl bg-white px-6 py-4 text-lg font-medium text-ink">

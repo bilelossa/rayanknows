@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FlowAnswers, FlowButton, FlowHeader, RayanSays } from "@/app/components/flow";
 import { RayanClip } from "@/app/components/rayan-clip";
-import { ChatThread, colorFor, CountUp, useCountUp, type BubbleItem } from "@/app/components/motion";
+import { ChatThread, colorFor, CountUp, useCountUp, type BubbleItem, type ChatLook } from "@/app/components/motion";
+import { InstagramIcon } from "../landing/demo";
 import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/errors";
 import { isoDay } from "@/lib/chat/stats";
@@ -96,10 +97,16 @@ export function Story({ draft }: { draft: Draft }) {
             </RayanSays>
             <FlowAnswers className="mt-7">
               <DayFrame
+                look={draft.chat.source === "instagram" ? "instagram" : "whatsapp"}
                 date={longDate(slide === 2 ? draft.chat.messages[0].ts : draft.chat.messages[draft.chat.messages.length - 1].ts)}
-                people={draft.stats.participants.slice(0, 3).map((p) => ({ alias: p.alias, color: colors(p.alias), name: label(p.alias) }))}
+                people={draft.stats.participants
+                  // Instagram's header only names the other side
+                  .filter((p) => draft.chat.source !== "instagram" || p.alias !== draft.me)
+                  .slice(0, 3)
+                  .map((p) => ({ alias: p.alias, color: colors(p.alias), name: label(p.alias) }))}
               >
                 <ChatThread
+                  look={draft.chat.source === "instagram" ? "instagram" : "whatsapp"}
                   items={dayMessages(draft.chat.messages, slide === 2 ? "first" : "last", st.media)}
                   me={draft.me}
                   names={draft.chat.participants}
@@ -401,8 +408,42 @@ export function Rhythm({ draft, colors, label }: { draft: Draft; colors: (a: str
   );
 }
 
-/** A day of the chat, framed like the app: participants on top, the date pill, the bubbles */
-export function DayFrame({ date, people, children }: { date: string; people: { alias: string; color: string; name: string }[]; children: React.ReactNode }) {
+/** A day of the chat, framed like the app it came from: participants on top, the date, the bubbles */
+export function DayFrame({
+  date,
+  people,
+  look = "whatsapp",
+  children,
+}: {
+  date: string;
+  people: { alias: string; color: string; name: string }[];
+  look?: ChatLook;
+  children: React.ReactNode;
+}) {
+  if (look === "instagram") {
+    const shown = people.slice(0, 2);
+    return (
+      <div className="overflow-hidden rounded-[28px] border border-line bg-white shadow-[0_24px_50px_-34px_rgba(0,0,0,0.4)]">
+        <div className="flex items-center gap-3 border-b border-[#efefef] px-4 py-3">
+          <span className="rounded-full p-[2px]" style={{ background: "linear-gradient(45deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5)" }}>
+            <span className="flex rounded-full bg-white p-[2px]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold text-white" style={{ background: shown[shown.length - 1]?.color }}>
+                {shown[shown.length - 1]?.name.charAt(0).toUpperCase()}
+              </span>
+            </span>
+          </span>
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block truncate font-semibold">{people.map((p) => p.name).join(", ")}</span>
+            <span className="flex items-center gap-1 text-[12px] text-muted">
+              <InstagramIcon className="h-3.5 w-3.5" /> Instagram
+            </span>
+          </span>
+        </div>
+        <p className="pop pt-4 text-center text-[12px] font-semibold text-muted">{date}</p>
+        {children}
+      </div>
+    );
+  }
   return (
     <div className="overflow-hidden rounded-[28px] border border-line bg-chat shadow-[0_24px_50px_-34px_rgba(0,0,0,0.4)]">
       <div className="flex items-center gap-3 border-b border-black/5 bg-white px-4 py-3">

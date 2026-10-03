@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { ChatLook } from "@/app/components/motion";
 import { ReportView } from "@/app/components/report-view";
 import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/errors";
@@ -31,10 +32,12 @@ type Props = {
   shareUrl: string;
   /** The customer already left a review for this chat */
   reviewed: boolean;
+  /** Quoted messages are drawn like the app the chat came from */
+  look: ChatLook;
   initial: LiveState;
 };
 
-export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, reviewed, initial }: Props) {
+export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, reviewed, look, initial }: Props) {
   const { t, num } = useI18n();
   const [state, setState] = useState<LiveState>(initial);
   const [paying, setPaying] = useState(false);
@@ -94,12 +97,13 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
             lang={lang}
             shareUrl={state.reportStatus === "done" ? shareUrl : undefined}
             pdfUrl={state.reportStatus === "done" ? `/api/chats/${id}/pdf` : undefined}
+            look={look}
           />
         ) : (
           <WritingScreen participants={participants} me={me} totalMessages={totalMessages} perPerson={perPerson} firstDate={firstDate} />
         )}
         {state.reportStatus === "error" && <Retry onRetry={unlock} text={t.chat.retryText} button={t.chat.retry} />}
-        {state.reportStatus === "done" && <FollowUps id={id} participants={participants} me={me} lang={lang} state={state} setState={setState} />}
+        {state.reportStatus === "done" && <FollowUps id={id} participants={participants} me={me} lang={lang} look={look} state={state} setState={setState} />}
         {state.reportStatus === "done" && <ReviewForm id={id} alreadySent={reviewed} />}
       </>
     );
@@ -117,7 +121,7 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
           <p className="mt-4 text-center text-lg text-muted">{t.story.finishing}</p>
         </div>
       )}
-      {state.preview && <ReportView markdown={state.preview} participants={participants} uploaderAlias={me} lang={lang} kicker={t.chat.previewKicker} />}
+      {state.preview && <ReportView markdown={state.preview} participants={participants} uploaderAlias={me} lang={lang} kicker={t.chat.previewKicker} look={look} />}
 
       {(state.preview || error) && (
         <div className="relative mt-4">

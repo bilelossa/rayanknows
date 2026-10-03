@@ -22,6 +22,7 @@ export default async function DevPaywall() {
           lang="fr"
           shareUrl=""
           reviewed={false}
+          look="instagram"
           initial={{ preview, report: null, reportStatus: "none", suggestions: null, followUps: [] }}
         />
       </main>

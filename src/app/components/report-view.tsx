@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ChatThread, colorFor } from "@/app/components/motion";
+import { ChatThread, colorFor, type ChatLook } from "@/app/components/motion";
 import { RayanAvatar } from "@/app/components/rayan";
 import { useI18n } from "@/i18n/client";
 import type { ReportLang } from "@/lib/chat/types";
@@ -21,9 +21,11 @@ type Props = {
   shareUrl?: string;
   /** Shows a "Télécharger le PDF" button */
   pdfUrl?: string;
+  /** Quoted messages are drawn like the app the chat came from */
+  look?: ChatLook;
 };
 
-export function ReportView({ markdown, participants, uploaderAlias, lang, kicker, shareUrl, pdfUrl }: Props) {
+export function ReportView({ markdown, participants, uploaderAlias, lang, kicker, shareUrl, pdfUrl, look }: Props) {
   const { t } = useI18n();
   const { title, intro, chapters } = splitReport(markdown);
 
@@ -39,7 +41,7 @@ export function ReportView({ markdown, participants, uploaderAlias, lang, kicker
         </div>
       ) : (
         <div key={i} className="my-6">
-          <ChatThread items={s.items} me={me} names={participants} colors={(a) => colorFor(a, order)} />
+          <ChatThread items={s.items} me={me} names={participants} colors={(a) => colorFor(a, order)} look={look} />
         </div>
       ),
     );

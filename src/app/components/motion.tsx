@@ -56,8 +56,79 @@ export function Avatar({ name, color, size = 48 }: { name: string; color: string
 
 export type BubbleItem = { sender: string | null; text: string; time?: string };
 
-/** WhatsApp-style thread. `me` sits on the right in green; others on the left with their name. */
+export type ChatLook = "whatsapp" | "instagram";
+
+/** Instagram's sent-message gradient */
+const IG_SENT = "linear-gradient(160deg, #a033ff 0%, #6c4bf5 55%, #3b7bff 100%)";
+
+/**
+ * A thread drawn like the app it came from. WhatsApp: beige wall, green bubbles on the right, names in colour.
+ * Instagram: white, grey bubbles with the sender's round avatar, purple-blue gradient for yours.
+ */
 export function ChatThread({
+  items,
+  me,
+  names,
+  colors,
+  animate = false,
+  title,
+  look = "whatsapp",
+}: {
+  items: BubbleItem[];
+  me: string | null;
+  names: Record<string, string>;
+  colors: (alias: string) => string;
+  animate?: boolean;
+  title?: string;
+  look?: ChatLook;
+}) {
+  if (look === "instagram") {
+    const group = Object.keys(names).length > 2;
+    return (
+      <div className="flex flex-col gap-[3px] rounded-3xl bg-white p-4 sm:p-5">
+        {title && <p className="mb-3 text-center text-[12px] font-semibold text-muted">{title}</p>}
+        {items.map((b, j) => {
+          const mine = !!b.sender && b.sender === me;
+          const first = items[j - 1]?.sender !== b.sender;
+          const last = items[j + 1]?.sender !== b.sender;
+          const name = b.sender ? (names[b.sender] ?? b.sender) : "";
+          return (
+            <div
+              key={j}
+              className={`${animate ? "rise" : ""} flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${first && j ? "mt-2" : ""}`}
+              style={animate ? { animationDelay: `${j * 120}ms` } : undefined}
+            >
+              {!mine && (
+                <span className="w-7 shrink-0">
+                  {last && b.sender && (
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: colors(b.sender) }}>
+                      {name.charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                </span>
+              )}
+              <div className="flex max-w-[78%] flex-col">
+                {!mine && group && first && <p className="mb-0.5 ml-3 text-[11px] text-muted">{name}</p>}
+                <p
+                  className={`whitespace-pre-wrap break-words px-3.5 py-2 text-[15px] leading-snug ${mine ? "text-white" : "bg-[#efefef] text-ink"} ${
+                    mine ? `rounded-[22px] ${!first ? "rounded-tr-md" : ""} ${!last ? "rounded-br-md" : ""}` : `rounded-[22px] ${!first ? "rounded-tl-md" : ""} ${!last ? "rounded-bl-md" : ""}`
+                  }`}
+                  style={mine ? { background: IG_SENT } : undefined}
+                >
+                  {b.text}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  return <WhatsAppThread items={items} me={me} names={names} colors={colors} animate={animate} title={title} />;
+}
+
+/** WhatsApp-style thread. `me` sits on the right in green; others on the left with their name. */
+function WhatsAppThread({
   items,
   me,
   names,

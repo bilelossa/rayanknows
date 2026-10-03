@@ -24,6 +24,7 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
         me={record.uploaderAlias}
         lang={record.lang}
         reviewed={!!(await getReviewForChat(record.id).catch(() => null))}
+        look={record.stats.source === "instagram" ? "instagram" : "whatsapp"}
         shareUrl={`${siteUrl()}/${lang}/s/${record.shareId}`}
         initial={{
           preview: record.preview,

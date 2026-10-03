@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { RayanSays } from "@/app/components/flow";
 import { RayanAvatar } from "@/app/components/rayan";
+import type { ChatLook } from "@/app/components/motion";
 import { ReportView } from "@/app/components/report-view";
 import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/errors";
@@ -18,11 +19,12 @@ type Props = {
   participants: Record<string, string>;
   me: string | null;
   lang: ReportLang;
+  look: ChatLook;
   state: LiveState;
   setState: Dispatch<SetStateAction<LiveState>>;
 };
 
-export function FollowUps({ id, participants, me, lang, state, setState }: Props) {
+export function FollowUps({ id, participants, me, lang, look, state, setState }: Props) {
   const { t } = useI18n();
   const f = t.followUp;
   const [topics, setTopics] = useState<FollowUpTopic[]>(state.suggestions ?? []);
@@ -85,6 +87,7 @@ export function FollowUps({ id, participants, me, lang, state, setState }: Props
               uploaderAlias={me}
               lang={lang}
               kicker={f.kicker(i + 2)}
+              look={look}
               pdfUrl={fu.status === "done" ? `/api/chats/${id}/pdf?f=${fu.id}` : undefined}
             />
           ) : fu.status === "error" ? (

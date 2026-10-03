@@ -6,7 +6,7 @@ import { ReportView } from "@/app/components/report-view";
 import { loadExport } from "@/lib/chat/load";
 import type { ReportLang } from "@/lib/chat/types";
 
-// Dev only: renders a report from the test bench (evals/runs/<variant>/<case>.md) with the real layout.
+// Dev only: renders a report from the test bench (evals/runs/<variant>/<case>.md) with the real layout (?look=instagram for DMs).
 export default async function DevReport(props: PageProps<"/dev/[variant]/[case]">) {
   if (process.env.NODE_ENV === "production") notFound();
   const { variant, case: caseId } = await props.params;
@@ -25,6 +25,7 @@ export default async function DevReport(props: PageProps<"/dev/[variant]/[case]"
         participants={chat.participants}
         uploaderAlias={meta.me ?? null}
         lang={meta.lang ?? "fr"}
+        look={(await props.searchParams).look === "instagram" ? "instagram" : "whatsapp"}
       />
     </main>
   );
