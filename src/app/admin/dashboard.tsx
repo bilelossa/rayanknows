@@ -23,10 +23,20 @@ export type DashboardData = {
   /** Stripe's fee on each card payment */
   fees: { t: number; fee: number }[];
   /** amount in euros, as received; country from Vercel geolocation at checkout */
-  checkouts: { t: number; amount: number; type: "report" | "followup"; free: boolean; country: string | null }[];
+  checkouts: {
+    t: number;
+    amount: number;
+    type: "report" | "followup";
+    free: boolean;
+    country: string | null;
+    chatId: string | null;
+    /** As charged, in the customer's currency */
+    paid: { amount: number; currency: string };
+  }[];
   /** Report checkouts opened on Stripe (several per chat when someone comes back) */
   starts: { t: number; chatId: string; country: string | null; done: boolean }[];
   chats: {
+    id: string;
     t: number;
     names: string;
     email: string | null;
@@ -166,7 +176,9 @@ function metrics(d: DashboardData, from: number, to: number) {
   const fees = d.fees.filter((f) => inRange(f.t)).reduce((a, f) => a + f.fee, 0);
   const reader = chats.reduce((a, c) => a + c.reader, 0);
   const writer = chats.reduce((a, c) => a + c.writer, 0);
-  const paid = chats.filter((c) => c.paid);
+  // A report unlocked with a 100 % promo code is not a sale: counted apart
+  const promoIds = new Set(checkouts.filter((c) => c.free && c.type === "report" && c.chatId).map((c) => c.chatId));
+  const paid = chats.filter((c) => c.paid && !promoIds.has(c.id));
   const previews = chats.filter((c) => c.preview).length;
   const paidCost = paid.reduce((a, c) => a + c.reader + c.writer, 0);
   const aiEur = (reader + writer) * EUR_PER_USD;
@@ -177,6 +189,7 @@ function metrics(d: DashboardData, from: number, to: number) {
     uploads: chats.length,
     previews,
     paid: paid.length,
+    promo: chats.filter((c) => c.paid && promoIds.has(c.id)).length,
     followUps: d.followUps.filter((f) => inRange(f.t)).length,
     revenue,
     reportRevenue: sales.filter((s) => s.type === "report").reduce((a, c) => a + c.amount, 0),
@@ -200,6 +213,8 @@ function metrics(d: DashboardData, from: number, to: number) {
     freeCost: chats.filter((c) => !c.paid).reduce((a, c) => a + c.reader + c.writer, 0),
     chats,
     salesList: sales,
+    checkouts,
+    startedChats: new Set(d.starts.filter((x) => inRange(x.t)).map((x) => x.chatId)),
     starts: [...starts.values()],
     started: starts.size,
   };
@@ -307,7 +322,7 @@ export function Dashboard({
           <Kpi i={4} label="Rapports payés" value={cur.paid} prev={prev.paid} format={int} spark={series.map((s) => s.paid)} color={C.blue} compare={compare}
             foot={`${cur.followUps} approfondissement${cur.followUps > 1 ? "s" : ""}`} />
           <Kpi i={5} label="Conversion aperçu → achat" value={cur.conversion} prev={prev.conversion} format={pct} spark={series.map((s) => s.conversion)} color={C.violet} compare={compare}
-            foot={`${cur.paid} sur ${cur.previews} aperçus`} />
+            foot={`${cur.paid} sur ${cur.previews} aperçus${cur.promo ? ` · + ${cur.promo} code${cur.promo > 1 ? "s" : ""} promo` : ""}`} />
           <Kpi i={6} label="Panier moyen" value={cur.basket} prev={prev.basket} format={(n) => eur(n)} spark={series.map((s) => s.basket)} color={C.amber} compare={compare}
             foot={cur.followUpRevenue ? `dont ${eur(cur.followUpRevenue)} d'approfondissements` : "rapport + approfondissements"} />
           <Kpi i={7} label="Coût Claude par rapport" value={cur.costPerReport} prev={prev.costPerReport} format={usd} spark={series.map((s) => s.costPerReport)} color={C.teal} compare={compare} lowerIsBetter
@@ -332,13 +347,13 @@ export function Dashboard({
           <Card className="lg:col-span-2" delay={10} title="Quand ils arrivent" right={<span className="text-xs" style={{ color: C.muted }}>heure de Paris</span>}>
             <Hours chats={cur.chats} />
           </Card>
-          <Card className="lg:col-span-3" delay={11} title="Taille des conversations et coût">
+          <Card className="lg:col-span-5" delay={11} title="Clients : qui a acheté, qui s'est arrêté" right={<span className="text-xs" style={{ color: C.muted }}>période choisie · touche un filtre</span>}>
+            <Customers m={cur} />
+          </Card>
+          <Card className="lg:col-span-5" delay={12} title="Taille des conversations et coût">
             <Sizes chats={cur.chats} />
           </Card>
-          <Card className="lg:col-span-2" delay={12} title="Activité">
-            <Feed data={data} />
-          </Card>
-          <Card className="lg:col-span-5" delay={13} title="Pays" right={<span className="text-xs" style={{ color: C.muted }}>CA par aperçu = ce qu&apos;on gagne pour chaque aperçu lu</span>}>
+          <Card className="lg:col-span-5" delay={13} title="Pays" right={<span className="text-xs" style={{ color: C.muted }}>en vert : les pays où quelqu&apos;un a vraiment payé</span>}>
             <Countries m={cur} />
           </Card>
           <Card className="lg:col-span-5" delay={14} title="Avis clients" right={<span className="text-xs" style={{ color: C.muted }}>3 avis publiés minimum pour afficher la section sur l&apos;accueil</span>}>
@@ -677,19 +692,22 @@ const zoneLabel = (z: ZoneId) => ZONE_LABEL[z] ?? (["pln", "czk", "ron", "brl", 
 const regionNames = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["fr"], { type: "region" }) : null;
 const flag = (code: string) => String.fromCodePoint(...[...code.toUpperCase()].map((ch) => 0x1f1a5 + ch.charCodeAt(0)));
 
-/** Conversion and revenue per visitor country, with the price that country sees today */
+/** Per visitor country: who bought (in green) next to who stopped at the preview, then money, then the price shown there */
 function Countries({ m }: { m: Metrics }) {
-  const rows = new Map<string, { uploads: number; previews: number; started: number; left: number; paid: number; revenue: number; ads: number; claude: number }>();
+  const rows = new Map<string, { uploads: number; previews: number; started: number; left: number; paid: number; promo: number; revenue: number; ads: number; claude: number }>();
   const row = (c: string | null) => {
     const key = c ?? "?";
-    if (!rows.has(key)) rows.set(key, { uploads: 0, previews: 0, started: 0, left: 0, paid: 0, revenue: 0, ads: 0, claude: 0 });
+    if (!rows.has(key)) rows.set(key, { uploads: 0, previews: 0, started: 0, left: 0, paid: 0, promo: 0, revenue: 0, ads: 0, claude: 0 });
     return rows.get(key)!;
   };
   for (const c of m.chats) {
     const r = row(c.country);
     r.uploads++;
     if (c.preview) r.previews++;
-    if (c.paid) r.paid++;
+    if (c.paid) {
+      if (m.checkouts.some((x) => x.chatId === c.id && x.type === "report" && x.free)) r.promo++;
+      else r.paid++;
+    }
     r.claude += (c.reader + c.writer) * EUR_PER_USD;
   }
   for (const x of m.spendList) row(x.country).ads += x.spend;
@@ -699,52 +717,81 @@ function Countries({ m }: { m: Metrics }) {
     r.started++;
     if (!s.done) r.left++;
   }
-  const list = [...rows.entries()].sort((a, b) => b[1].revenue - a[1].revenue || b[1].previews - a[1].previews);
+  const list = [...rows.entries()].sort((a, b) => b[1].revenue - a[1].revenue || b[1].paid - a[1].paid || b[1].previews - a[1].previews);
   if (!list.length) return <p className="text-sm" style={{ color: C.muted }}>Pas encore de conversations.</p>;
+  const th = "px-2 pb-2 font-normal";
   return (
     <div className="-mx-1 overflow-x-auto">
-      <table className="w-full min-w-[980px] text-sm tabular-nums">
+      <table className="w-full min-w-[1020px] text-sm tabular-nums">
         <thead>
           <tr className="text-left text-xs" style={{ color: C.muted }}>
-            <th className="px-1 pb-2 font-normal">Pays</th>
-            <th className="px-1 pb-2 font-normal">Prix du rapport</th>
-            <th className="px-1 pb-2 text-right font-normal">Conversations</th>
-            <th className="px-1 pb-2 text-right font-normal">Aperçus</th>
-            <th className="px-1 pb-2 text-right font-normal" title="Ont cliqué sur payer et vu le prix sur Stripe">Paiements commencés</th>
-            <th className="px-1 pb-2 text-right font-normal" title="Ont vu le prix sur Stripe et sont partis sans payer">Abandon</th>
-            <th className="px-1 pb-2 text-right font-normal">Payés</th>
-            <th className="px-1 pb-2 text-right font-normal">Conversion</th>
-            <th className="px-1 pb-2 text-right font-normal">CA</th>
-            <th className="px-1 pb-2 text-right font-normal">CA par aperçu</th>
-            <th className="px-1 pb-2 text-right font-normal">Pub Meta</th>
-            <th className="px-1 pb-2 text-right font-normal" title="CA − pub Meta − Claude (hors frais Stripe)">Bénéfice</th>
+            <th className={th}>Pays</th>
+            <th className={`${th} text-center`} style={{ color: C.green }}>💳 Achats</th>
+            <th className={`${th} text-center`} title="Ont lu l'aperçu sans acheter">👀 Aperçus seuls</th>
+            <th className={`${th} text-right`}>Conversion</th>
+            <th className={`${th} text-right`}>CA encaissé</th>
+            <th className={`${th} text-right`}>CA par aperçu</th>
+            <th className={`${th} text-right`} title="Ont ouvert la page de paiement Stripe sans payer">🚪 Partis au paiement</th>
+            <th className={`${th} text-right`}>Pub Meta</th>
+            <th className={`${th} text-right`} title="CA − pub Meta − Claude (hors frais Stripe)">Bénéfice</th>
+            <th className={th} title="Le prix que voient les visiteurs de ce pays aujourd'hui">Prix affiché là-bas</th>
           </tr>
         </thead>
         <tbody>
           {list.map(([code, r]) => {
             const known = code !== "?";
             const price = known ? priceOf("report", code) : null;
+            const sold = r.paid > 0;
+            const previewOnly = r.previews - r.paid - r.promo;
             return (
-              <tr key={code} className="border-t" style={{ borderColor: C.line }}>
-                <td className="px-1 py-2">{known ? `${flag(code)} ${regionNames?.of(code) ?? code}` : <span style={{ color: C.muted }}>Inconnu (avant le suivi)</span>}</td>
-                <td className="px-1 py-2">
+              <tr key={code} className="border-t" style={{ borderColor: C.line, background: sold ? "rgba(34,197,94,0.06)" : undefined }}>
+                <td className="px-2 py-2.5">
+                  {known ? (
+                    <span className="flex items-center gap-2">
+                      <span className="text-xl leading-none">{flag(code)}</span>
+                      <span style={{ fontWeight: sold ? 600 : 400 }}>{regionNames?.of(code) ?? code}</span>
+                    </span>
+                  ) : (
+                    <span style={{ color: C.muted }}>Inconnu (avant le suivi)</span>
+                  )}
+                </td>
+                <td className="px-2 py-2.5 text-center">
+                  {sold ? (
+                    <span className="inline-block min-w-[2.2rem] rounded-full px-2.5 py-1 font-semibold" style={{ background: "rgba(34,197,94,0.16)", color: C.green }}>
+                      {int(r.paid)}
+                    </span>
+                  ) : (
+                    <span style={{ color: C.muted }}>0</span>
+                  )}
+                  {r.promo > 0 && (
+                    <span className="ml-1.5 text-xs" style={{ color: C.amber }} title="Réglés par un code promo, sans argent encaissé">
+                      +{r.promo} 🎟️
+                    </span>
+                  )}
+                </td>
+                <td className="px-2 py-2.5 text-center" style={{ color: previewOnly ? C.text : C.muted }}>
+                  {int(Math.max(0, previewOnly))}
+                </td>
+                <td className="px-2 py-2.5 text-right">{r.previews ? pct(r.paid / r.previews) : "—"}</td>
+                <td className="px-2 py-2.5 text-right" style={{ color: r.revenue ? C.green : C.muted, fontWeight: r.revenue ? 600 : 400 }}>
+                  {eur(r.revenue)}
+                </td>
+                <td className="px-2 py-2.5 text-right" style={{ color: r.revenue ? C.accent : C.muted }}>{r.previews ? eur(r.revenue / r.previews) : "—"}</td>
+                <td className="px-2 py-2.5 text-right" style={{ color: r.left ? C.red : C.muted }}>
+                  {r.left ? `${int(r.left)} / ${int(r.started)}` : "—"}
+                </td>
+                <td className="px-2 py-2.5 text-right">{r.ads ? eur(r.ads) : "—"}</td>
+                <td className="px-2 py-2.5 text-right" style={{ color: r.revenue - r.ads - r.claude < 0 ? C.red : C.green }}>{eur(r.revenue - r.ads - r.claude)}</td>
+                <td className="px-2 py-2.5" style={{ color: C.muted }}>
                   {price ? (
                     <>
                       {(price.amount / 100).toLocaleString("fr-FR", { style: "currency", currency: price.currency.toUpperCase() })}
-                      <span className="ml-2 text-xs" style={{ color: C.muted }}>{zoneLabel(zoneOf(code))}</span>
+                      <span className="ml-1.5 text-xs">{zoneLabel(zoneOf(code))}</span>
                     </>
-                  ) : "—"}
+                  ) : (
+                    "—"
+                  )}
                 </td>
-                <td className="px-1 py-2 text-right">{int(r.uploads)}</td>
-                <td className="px-1 py-2 text-right">{int(r.previews)}</td>
-                <td className="px-1 py-2 text-right">{int(r.started)}</td>
-                <td className="px-1 py-2 text-right" style={{ color: r.started >= 5 && r.left / r.started > 0.6 ? C.red : undefined }}>{r.started ? pct(r.left / r.started) : "—"}</td>
-                <td className="px-1 py-2 text-right">{int(r.paid)}</td>
-                <td className="px-1 py-2 text-right">{r.previews ? pct(r.paid / r.previews) : "—"}</td>
-                <td className="px-1 py-2 text-right">{eur(r.revenue)}</td>
-                <td className="px-1 py-2 text-right" style={{ color: C.accent }}>{r.previews ? eur(r.revenue / r.previews) : "—"}</td>
-                <td className="px-1 py-2 text-right">{r.ads ? eur(r.ads) : "—"}</td>
-                <td className="px-1 py-2 text-right" style={{ color: r.revenue - r.ads - r.claude < 0 ? C.red : C.green }}>{eur(r.revenue - r.ads - r.claude)}</td>
               </tr>
             );
           })}
@@ -954,41 +1001,133 @@ function Sizes({ chats }: { chats: Metrics["chats"] }) {
   );
 }
 
-function Feed({ data }: { data: DashboardData }) {
-  const events = [
-    ...data.chats.flatMap((c) => {
-      const first = c.names.split(" & ")[0] || "Quelqu'un";
-      const base = { t: c.t, who: c.names };
-      if (c.paid) return [{ ...base, icon: "💸", text: `${first} a acheté son rapport`, sub: `${int(c.messages)} messages`, color: C.green }];
-      return [{ ...base, icon: c.preview ? "👀" : "📥", text: c.preview ? `${first} a lu son aperçu` : `${first} a envoyé sa conversation`, sub: `${int(c.messages)} messages`, color: C.muted }];
-    }),
-    ...data.followUps.map((f) => ({ t: f.t, who: "", icon: "🔎", text: "Un approfondissement acheté", sub: "9,49 €", color: C.amber })),
-  ]
-    .sort((a, b) => b.t - a.t)
-    .slice(0, 9);
+type Outcome = "bought" | "promo" | "left" | "preview" | "uploaded";
+
+const OUTCOME: Record<Outcome, { label: string; short: string; icon: string; color: string; bg: string }> = {
+  bought: { label: "Acheté", short: "Achats", icon: "💳", color: C.green, bg: "rgba(34,197,94,0.12)" },
+  promo: { label: "Code promo", short: "Codes promo", icon: "🎟️", color: C.amber, bg: "rgba(251,191,36,0.12)" },
+  left: { label: "A vu le prix, parti", short: "Partis au paiement", icon: "🚪", color: C.red, bg: "rgba(248,113,113,0.12)" },
+  preview: { label: "Aperçu seul", short: "Aperçus seuls", icon: "👀", color: "#b4b4bc", bg: "rgba(255,255,255,0.06)" },
+  uploaded: { label: "Sans aperçu", short: "Sans aperçu", icon: "📥", color: C.muted, bg: "rgba(255,255,255,0.03)" },
+};
+
+const money = (amount: number, currency: string) => amount.toLocaleString("fr-FR", { style: "currency", currency });
+
+/** Every conversation of the period with what happened to it: bought (and how much, in which currency), promo code, left on Stripe, preview only */
+function Customers({ m }: { m: Metrics }) {
+  const [filter, setFilter] = useState<Outcome | "all">("all");
+  const [all, setAll] = useState(false);
+  const rows = useMemo(() => {
+    const list: { key: string; t: number; outcome: Outcome; what: string; names: string; messages: number | null; kind: ChatKind | null; country: string | null; price: string | null }[] = [];
+    for (const c of m.chats) {
+      const sale = m.checkouts.find((x) => x.chatId === c.id && x.type === "report");
+      const outcome: Outcome = c.paid ? (sale?.free ? "promo" : "bought") : m.startedChats.has(c.id) ? "left" : c.preview ? "preview" : "uploaded";
+      list.push({
+        key: c.id,
+        t: c.t,
+        outcome,
+        what: "Rapport",
+        names: c.names,
+        messages: c.messages,
+        kind: c.kind,
+        country: c.country ?? sale?.country ?? null,
+        price: outcome === "bought" && sale ? money(sale.paid.amount, sale.paid.currency) : null,
+      });
+    }
+    for (const x of m.checkouts.filter((x) => x.type === "followup")) {
+      const c = m.chats.find((c) => c.id === x.chatId);
+      list.push({
+        key: `f-${x.t}`,
+        t: x.t,
+        outcome: x.free ? "promo" : "bought",
+        what: "Approfondissement",
+        names: c?.names ?? "—",
+        messages: null,
+        kind: null,
+        country: x.country,
+        price: x.free ? null : money(x.paid.amount, x.paid.currency),
+      });
+    }
+    return list.sort((a, b) => b.t - a.t);
+  }, [m]);
+
+  const count = (o: Outcome) => rows.filter((r) => r.outcome === o).length;
+  const shownRows = rows.filter((r) => filter === "all" || r.outcome === filter);
+  const visible = all ? shownRows : shownRows.slice(0, 12);
+  const chips: (Outcome | "all")[] = ["all", "bought", "promo", "left", "preview", "uploaded"];
+
+  if (!rows.length) return <p className="text-sm" style={{ color: C.muted }}>Personne sur cette période.</p>;
   return (
-    <ul className="flex flex-col">
-      {events.map((e, i) => (
-        <li key={`${e.t}-${i}`} className="dash-rise flex items-center gap-3 py-2" style={{ animationDelay: `${300 + i * 70}ms`, borderTop: i ? `1px solid ${C.line}` : undefined }}>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base" style={{ background: "#1c1c20" }}>
-            {e.icon}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm" style={{ color: e.color === C.muted ? C.text : e.color }}>
-              {e.text}
-            </span>
-            <span className="block truncate text-xs" style={{ color: C.muted }}>
-              {e.who ? `${e.who} · ` : ""}
-              {e.sub}
-            </span>
-          </span>
-          <span className="shrink-0 text-xs tabular-nums" style={{ color: C.muted }}>
-            {ago(data.now - e.t)}
-          </span>
-        </li>
-      ))}
-      {!events.length && <li style={{ color: C.muted }}>Rien pour l&apos;instant.</li>}
-    </ul>
+    <div>
+      <div className="flex flex-wrap gap-2">
+        {chips.map((k) => {
+          const on = filter === k;
+          const o = k === "all" ? null : OUTCOME[k];
+          const n = k === "all" ? rows.length : count(k);
+          if (k !== "all" && !n) return null;
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() => {
+                setFilter(k);
+                setAll(false);
+              }}
+              className="flex items-center gap-2 rounded-full px-3.5 py-2 text-sm transition"
+              style={{
+                background: on ? (o ? o.bg : "#26262b") : "transparent",
+                border: `1px solid ${on ? (o?.color ?? C.text) : C.line}`,
+                color: o ? o.color : C.text,
+              }}
+            >
+              {o && <span>{o.icon}</span>}
+              <span className="font-semibold tabular-nums">{n}</span>
+              <span style={{ color: on ? undefined : C.muted }}>{o ? o.short : "Tout"}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <ul className="mt-4 flex flex-col gap-1.5">
+        {visible.map((r, i) => {
+          const o = OUTCOME[r.outcome];
+          const country = r.country ? regionNames?.of(r.country) ?? r.country : "Pays inconnu";
+          return (
+            <li
+              key={r.key}
+              className="dash-rise flex items-center gap-3 rounded-2xl px-3 py-2.5"
+              style={{ background: r.outcome === "bought" ? "rgba(34,197,94,0.06)" : "#17171a", boxShadow: `inset 3px 0 0 ${o.color}`, animationDelay: `${Math.min(i, 10) * 40}ms` }}
+            >
+              <span className="w-8 shrink-0 text-center text-2xl leading-none" title={country}>
+                {r.country ? flag(r.country) : "🌐"}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{r.names}</span>
+                <span className="block truncate text-xs" style={{ color: C.muted }}>
+                  {country} · {r.what}
+                  {r.messages !== null && ` · ${int(r.messages)} msgs`}
+                  {r.kind && ` · ${KINDS[r.kind].label}`} · {when(r.t)}
+                </span>
+              </span>
+              <span
+                className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold"
+                style={{ color: o.color, background: o.bg, border: `1px solid ${o.color}33` }}
+              >
+                {o.icon} {r.price ?? o.label}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {shownRows.length > visible.length && (
+        <button type="button" onClick={() => setAll(true)} className="mt-3 w-full rounded-xl py-2.5 text-sm" style={{ background: "#1c1c20", color: C.muted }}>
+          Voir les {shownRows.length} lignes
+        </button>
+      )}
+      <p className="mt-3 text-xs" style={{ color: C.muted }}>
+        💳 payé avec une vraie carte (montant dans la devise du client) · 🎟️ réglé par un code promo à 100 %, aucun argent encaissé · 🚪 a ouvert la page de paiement sans payer
+      </p>
+    </div>
   );
 }
 

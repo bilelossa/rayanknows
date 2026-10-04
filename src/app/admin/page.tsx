@@ -64,6 +64,9 @@ async function stripeSince(since: Date): Promise<Pick<DashboardData, "fees" | "c
           type: s.metadata?.type === "followup" ? ("followup" as const) : ("report" as const),
           free: s.payment_status === "no_payment_required",
           country: s.metadata?.country || null,
+          chatId: s.metadata?.chatId || null,
+          // What the customer actually paid, in their currency (13,90 CHF), for the activity list
+          paid: { amount: (s.amount_total ?? 0) / 100, currency: (s.currency ?? "eur").toUpperCase() },
         };
       }),
       error: null,
@@ -151,6 +154,7 @@ async function load(range: { from: string; to: string }): Promise<DashboardData>
     checkouts: stripe.checkouts,
     starts: stripe.starts,
     chats: chats.map((c) => ({
+      id: c.id,
       t: Date.parse(c.createdAt),
       names: c.names,
       email: c.email,
