@@ -6,7 +6,10 @@ import { runFollowUp, runReport } from "./jobs";
 import { messages } from "@/i18n";
 import { sendPurchase, type AdsContext } from "./meta";
 import { priceOf } from "./pricing";
-import { claimFollowUp, claimReport } from "./store";
+import { paymentOf } from "./payment-kind";
+import { claimFollowUp, claimReport, type Payment } from "./store";
+
+export { paymentOf };
 
 let stripe: Stripe | null = null;
 export function payments() {
@@ -27,7 +30,8 @@ export async function createCheckout(
 ): Promise<string | null> {
   const client = payments();
   if (!client) {
-    await startPurchase(purchase, null);
+    // Without Stripe (dev) the report is unlocked for free: never counted as a sale
+    await startPurchase(purchase, null, { method: "none", amount: 0, currency: "EUR", code: null, discount: 0, sessionId: null, at: new Date().toISOString() });
     return null;
   }
   const price = priceOf(purchase.type === "report" ? "report" : "followUp", opts.country);
@@ -60,14 +64,14 @@ export async function createCheckout(
 export async function confirmCheckout(sessionId: string): Promise<string | null> {
   const client = payments();
   if (!client) return null;
-  const session = await client.checkout.sessions.retrieve(sessionId);
+  const session = await client.checkout.sessions.retrieve(sessionId, { expand: ["discounts.promotion_code"] });
   const meta = session.metadata ?? {};
   if (!meta.chatId) return null;
   // A 100 % promo code completes the checkout with "no_payment_required"
   if (session.status === "complete" && (session.payment_status === "paid" || session.payment_status === "no_payment_required")) {
     const purchase: Purchase =
       meta.type === "followup" ? { chatId: meta.chatId, type: "followup", followUpId: meta.followUpId! } : { chatId: meta.chatId, type: "report" };
-    const claimed = await startPurchase(purchase, session.id);
+    const claimed = await startPurchase(purchase, session.id, paymentOf(session));
     // Only the first of the return page and the webhook gets here; 100 % codes aren't sales
     if (claimed && meta.ads && session.amount_total) {
       const ads = JSON.parse(meta.ads) as AdsContext;
@@ -88,12 +92,17 @@ export async function confirmCheckout(sessionId: string): Promise<string | null>
 }
 
 /** Starts the generation once; true for the call that claimed it */
-export async function startPurchase(purchase: Purchase, stripeSessionId: string | null): Promise<boolean> {
+export async function startPurchase(
+  purchase: Purchase,
+  stripeSessionId: string | null,
+  /** Left out when re-running a report that failed: its payment is already recorded */
+  payment?: Payment,
+): Promise<boolean> {
   if (purchase.type === "report") {
-    if (!(await claimReport(purchase.chatId, stripeSessionId))) return false;
+    if (!(await claimReport(purchase.chatId, stripeSessionId, payment))) return false;
     after(() => runReport(purchase.chatId));
   } else {
-    if (!(await claimFollowUp(purchase.followUpId, stripeSessionId))) return false;
+    if (!(await claimFollowUp(purchase.followUpId, stripeSessionId, payment))) return false;
     after(() => runFollowUp(purchase.followUpId));
   }
   return true;

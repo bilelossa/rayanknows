@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { adminLogin, adminLogout, isAdmin } from "@/lib/admin";
-import { payments } from "@/lib/payments";
+import { paymentOf, payments } from "@/lib/payments";
 import { addDays, daysBetween, dayStart, isDay, parisDay } from "@/lib/paris";
-import { listChatsSince, listFollowUpsSince, listAllReviews, readMetaSpendFile, setReviewApproved } from "@/lib/store";
+import { listChatsSince, listFollowUpsSince, listAllReviews, readMetaSpendFile, savePayment, setReviewApproved, type Payment } from "@/lib/store";
 import { Dashboard, type DashboardData } from "./dashboard";
 
 // The founder's dashboard: sales, AI costs, and anything that went wrong.
@@ -118,6 +118,29 @@ async function metaSince(since: string): Promise<{ spend: DashboardData["spend"]
   }
 }
 
+/**
+ * Purchases made before payments were recorded: ask Stripe once how they were paid and store it.
+ * A test-mode session can't be read with the live key: its id says it was a test.
+ */
+async function backfillPayment(table: "chats" | "follow_ups", id: string, sessionId: string | null): Promise<Payment | null> {
+  const none = (method: Payment["method"]): Payment => ({ method, amount: 0, currency: "EUR", code: null, discount: 0, sessionId, at: new Date().toISOString() });
+  try {
+    let payment: Payment;
+    if (!sessionId) payment = none("none");
+    else if (sessionId.startsWith("cs_test")) payment = none("test");
+    else {
+      const client = payments();
+      if (!client) return null;
+      payment = paymentOf(await client.checkout.sessions.retrieve(sessionId, { expand: ["discounts.promotion_code"] }));
+    }
+    await savePayment(table, id, payment);
+    return payment;
+  } catch (error) {
+    console.error("backfill payment", id, error);
+    return null;
+  }
+}
+
 /** Dates from the URL (?from=YYYY-MM-DD&to=YYYY-MM-DD, Paris days); the last 7 days by default */
 function rangeOf(sp: Record<string, string | string[] | undefined>) {
   const today = parisDay(Date.now());
@@ -133,6 +156,8 @@ async function load(range: { from: string; to: string }): Promise<DashboardData>
   const sinceDay = [prevFrom, addDays(today, -60)].sort()[0];
   const since = new Date(dayStart(sinceDay));
   const [chats, followUps, stripe, meta] = await Promise.all([listChatsSince(since), listFollowUpsSince(since), stripeSince(since), metaSince(sinceDay)]);
+  for (const c of chats.filter((c) => c.paid && !c.payment)) c.payment = await backfillPayment("chats", c.id, c.stripeSessionId);
+  for (const f of followUps.filter((f) => !["awaiting_payment"].includes(f.status) && !f.payment)) f.payment = await backfillPayment("follow_ups", f.id, f.stripeSessionId);
 
   const stuckAfter = 20 * 60_000;
   const problems: DashboardData["problems"] = [];
@@ -170,11 +195,14 @@ async function load(range: { from: string; to: string }): Promise<DashboardData>
       paid: c.paid,
       country: c.country,
       source: c.source,
+      payment: c.payment,
       status: c.reportStatus,
       reader: c.usage.filter((u) => u.model.includes("haiku")).reduce((a, u) => a + u.costUsd, 0),
       writer: c.usage.filter((u) => !u.model.includes("haiku")).reduce((a, u) => a + u.costUsd, 0),
     })),
-    followUps: followUps.filter((f) => f.status !== "awaiting_payment").map((f) => ({ t: Date.parse(f.createdAt), status: f.status })),
+    followUps: followUps
+      .filter((f) => f.status !== "awaiting_payment")
+      .map((f) => ({ id: f.id, chatId: f.chatId, t: Date.parse(f.createdAt), status: f.status, payment: f.payment })),
     problems: problems.sort((a, b) => b.t - a.t),
     reviews: (await listAllReviews().catch(() => [])).map((r) => ({
       id: r.id,

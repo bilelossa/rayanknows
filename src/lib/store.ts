@@ -12,6 +12,23 @@ export type FollowUpStatus = "awaiting_payment" | "writing" | "done" | "error";
 
 export type FollowUp = { id: string; createdAt: string; request: string; report: string | null; status: FollowUpStatus };
 
+/**
+ * How a purchase was really paid. Only "card" is a sale: a live Stripe payment with money in it.
+ * "promo" is a 100 % code, "test" a Stripe test-mode checkout, "none" unlocked without Stripe (dev).
+ */
+export type Payment = {
+  method: "card" | "promo" | "test" | "none";
+  /** What the customer paid, in their currency (0 for a 100 % code) */
+  amount: number;
+  currency: string;
+  /** Promotion code typed on Stripe's page, if any (a partial code still makes a "card" sale) */
+  code: string | null;
+  /** Amount taken off by the code, in the same currency */
+  discount: number;
+  sessionId: string | null;
+  at: string;
+};
+
 export type ChatRecord = {
   id: string;
   createdAt: string;
@@ -37,6 +54,7 @@ export type ChatRecord = {
   accessKey: string;
   shareId: string;
   emailSentAt: string | null;
+  payment: Payment | null;
 };
 
 type Row = {
@@ -61,6 +79,7 @@ type Row = {
   access_key: string;
   share_id: string;
   email_sent_at: string | null;
+  payment: Payment | null;
 };
 
 const BUCKET = "chats";
@@ -99,6 +118,7 @@ const fromRow = (r: Row): ChatRecord => ({
   accessKey: r.access_key,
   shareId: r.share_id,
   emailSentAt: r.email_sent_at,
+  payment: r.payment ?? null,
 });
 
 type Patch = Partial<Omit<ChatRecord, "id" | "createdAt" | "accessKey" | "shareId">>;
@@ -210,24 +230,47 @@ export async function updateFollowUp(id: string, patch: { report?: string; statu
 // ---------- claims: make sure a paid generation starts exactly once ----------
 
 /** Atomically flips the report from "none" to "writing". Returns false if someone else already started it. */
-export async function claimReport(id: string, stripeSessionId: string | null) {
+export async function claimReport(id: string, stripeSessionId: string | null, payment?: Payment) {
   const { data } = await db()
     .from("chats")
-    .update({ report_status: "writing", paid: true, ...(stripeSessionId ? { stripe_session_id: stripeSessionId } : {}) })
+    .update({ report_status: "writing", paid: true, ...(payment ? { payment } : {}), ...(stripeSessionId ? { stripe_session_id: stripeSessionId } : {}) })
     .eq("id", id)
     .in("report_status", ["none", "error"])
     .select("id");
   return (data?.length ?? 0) > 0;
 }
 
-export async function claimFollowUp(id: string, stripeSessionId: string | null) {
+export async function claimFollowUp(id: string, stripeSessionId: string | null, payment?: Payment) {
   const { data } = await db()
     .from("follow_ups")
-    .update({ status: "writing", ...(stripeSessionId ? { stripe_session_id: stripeSessionId } : {}) })
+    .update({ status: "writing", ...(payment ? { payment } : {}), ...(stripeSessionId ? { stripe_session_id: stripeSessionId } : {}) })
     .eq("id", id)
     .in("status", ["awaiting_payment", "error"])
     .select("id");
   return (data?.length ?? 0) > 0;
+}
+
+/** Fills in how an older purchase was paid (recorded before payments were stored) */
+export async function savePayment(table: "chats" | "follow_ups", id: string, payment: Payment) {
+  const { error } = await db().from(table).update({ payment }).eq("id", id).is("payment", null);
+  if (error) throw error;
+}
+
+/**
+ * Has this visitor really bought a report: a card payment on live Stripe (not a promo code, a test or a
+ * preview)? Recognised by the browser's session cookie, or by the email when they come back elsewhere.
+ */
+export async function hasBoughtReport(who: { ownerSession?: string | null; email?: string | null }) {
+  const email = who.email?.trim();
+  // Values quoted for PostgREST's or= syntax; the email as typed and in lower case
+  const or = [
+    who.ownerSession && `owner_session.eq."${who.ownerSession}"`,
+    email && `email.eq."${email.replace(/"/g, "")}"`,
+    email && `email.eq."${email.toLowerCase().replace(/"/g, "")}"`,
+  ].filter(Boolean);
+  if (!or.length) return false;
+  const { count } = await db().from("chats").select("id", { count: "exact", head: true }).eq("payment->>method", "card").or(or.join(","));
+  return (count ?? 0) > 0;
 }
 
 /** Unpaid conversations created recently by a session or an IP (anti-abuse) */
@@ -263,13 +306,15 @@ export type AdminChat = {
   country: string | null;
   /** App the export came from */
   source: "whatsapp" | "instagram";
+  payment: Payment | null;
+  stripeSessionId: string | null;
 };
 
 /** Conversations uploaded since `since`, newest first (lightweight columns only) */
 export async function listChatsSince(since: Date): Promise<AdminChat[]> {
   const { data, error } = await db()
     .from("chats")
-    .select("id, created_at, kind, paid, report_status, email, email_sent_at, usage, participants, total:stats->totalMessages, source:stats->>source, has_preview:preview, country")
+    .select("id, created_at, kind, paid, report_status, email, email_sent_at, usage, participants, total:stats->totalMessages, source:stats->>source, has_preview:preview, country, payment, stripe_session_id")
     .gte("created_at", since.toISOString())
     .order("created_at", { ascending: false })
     .limit(10000)
@@ -279,6 +324,8 @@ export async function listChatsSince(since: Date): Promise<AdminChat[]> {
         has_preview: string | null;
         country: string | null;
         source: string | null;
+        payment: Payment | null;
+        stripe_session_id: string | null;
       })[]
     >();
   if (error) throw error;
@@ -296,16 +343,20 @@ export async function listChatsSince(since: Date): Promise<AdminChat[]> {
     previewDone: !!r.has_preview,
     country: r.country,
     source: r.source === "instagram" ? "instagram" : "whatsapp",
+    payment: r.payment ?? null,
+    stripeSessionId: r.stripe_session_id,
   }));
 }
 
-export async function listFollowUpsSince(since: Date): Promise<{ id: string; chatId: string; createdAt: string; status: FollowUpStatus }[]> {
+export async function listFollowUpsSince(
+  since: Date,
+): Promise<{ id: string; chatId: string; createdAt: string; status: FollowUpStatus; payment: Payment | null; stripeSessionId: string | null }[]> {
   const { data } = await db()
     .from("follow_ups")
-    .select("id, chat_id, created_at, status")
+    .select("id, chat_id, created_at, status, payment, stripe_session_id")
     .gte("created_at", since.toISOString())
-    .returns<Pick<FollowUpRow, "id" | "chat_id" | "created_at" | "status">[]>();
-  return (data ?? []).map((r) => ({ id: r.id, chatId: r.chat_id, createdAt: r.created_at, status: r.status }));
+    .returns<(Pick<FollowUpRow, "id" | "chat_id" | "created_at" | "status"> & { payment: Payment | null; stripe_session_id: string | null })[]>();
+  return (data ?? []).map((r) => ({ id: r.id, chatId: r.chat_id, createdAt: r.created_at, status: r.status, payment: r.payment ?? null, stripeSessionId: r.stripe_session_id }));
 }
 
 // ---------- reviews ----------

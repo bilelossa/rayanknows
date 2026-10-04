@@ -94,3 +94,8 @@ update public.chats set nudge_sent_at = now() where nudge_sent_at is null;
 
 -- Visitor country (Vercel geolocation) at upload: conversion and revenue per country in /admin
 alter table public.chats add column if not exists country text;
+
+-- How each purchase was really paid: {method: card | promo | test | none, amount, currency, code, discount, sessionId, at}
+-- "card" is the only real sale (a live Stripe payment); promo = 100 % code, test = Stripe test mode, none = unlocked without Stripe
+alter table public.chats add column if not exists payment jsonb;
+alter table public.follow_ups add column if not exists payment jsonb;

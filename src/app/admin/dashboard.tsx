@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChatKind } from "@/lib/chat/types";
+import type { Payment } from "@/lib/store";
 import { addDays, dayStart, daysBetween, parisDay } from "@/lib/paris";
 import { InstagramIcon, WhatsAppIcon } from "@/app/[lang]/landing/demo";
 import { priceOf, zoneOf, type ZoneId } from "@/lib/pricing";
@@ -49,12 +50,14 @@ export type DashboardData = {
     country: string | null;
     /** App the export came from */
     source: "whatsapp" | "instagram";
+    /** How it was really paid (null: not bought) */
+    payment: Payment | null;
     status: "none" | "writing" | "done" | "error";
     /** Claude cost in $: Haiku (preview + reading) and the writer (report + follow-ups) */
     reader: number;
     writer: number;
   }[];
-  followUps: { t: number; status: string }[];
+  followUps: { id: string; chatId: string; t: number; status: string; payment: Payment | null }[];
   problems: { what: string; names: string; t: number; email: string | null; id: string }[];
   /** Customer reviews, newest first; approved + consent ones appear on the home page */
   reviews: { id: string; t: number; rating: number; text: string; name: string; country: string | null; consent: boolean; approved: boolean }[];
@@ -181,8 +184,8 @@ function metrics(d: DashboardData, from: number, to: number) {
   const reader = chats.reduce((a, c) => a + c.reader, 0);
   const writer = chats.reduce((a, c) => a + c.writer, 0);
   // A report unlocked with a 100 % promo code is not a sale: counted apart
-  const promoIds = new Set(checkouts.filter((c) => c.free && c.type === "report" && c.chatId).map((c) => c.chatId));
-  const paid = chats.filter((c) => c.paid && !promoIds.has(c.id));
+  // Only a recorded card payment is a sale (not a promo code, a Stripe test or a preview)
+  const paid = chats.filter((c) => c.payment?.method === "card");
   const previews = chats.filter((c) => c.preview).length;
   const paidCost = paid.reduce((a, c) => a + c.reader + c.writer, 0);
   const aiEur = (reader + writer) * EUR_PER_USD;
@@ -193,8 +196,9 @@ function metrics(d: DashboardData, from: number, to: number) {
     uploads: chats.length,
     previews,
     paid: paid.length,
-    promo: chats.filter((c) => c.paid && promoIds.has(c.id)).length,
-    followUps: d.followUps.filter((f) => inRange(f.t)).length,
+    promo: chats.filter((c) => c.payment?.method === "promo").length,
+    followUps: d.followUps.filter((f) => inRange(f.t) && f.payment?.method === "card").length,
+    followUpList: d.followUps.filter((f) => inRange(f.t)),
     revenue,
     reportRevenue: sales.filter((s) => s.type === "report").reduce((a, c) => a + c.amount, 0),
     followUpRevenue: sales.filter((s) => s.type === "followup").reduce((a, c) => a + c.amount, 0),
@@ -711,10 +715,8 @@ function Countries({ m }: { m: Metrics }) {
     const r = row(c.country);
     r.uploads++;
     if (c.preview) r.previews++;
-    if (c.paid) {
-      if (m.checkouts.some((x) => x.chatId === c.id && x.type === "report" && x.free)) r.promo++;
-      else r.paid++;
-    }
+    if (c.payment?.method === "card") r.paid++;
+    if (c.payment?.method === "promo") r.promo++;
     r.claude += (c.reader + c.writer) * EUR_PER_USD;
   }
   for (const x of m.spendList) row(x.country).ads += x.spend;
@@ -816,9 +818,9 @@ function Apps({ m }: { m: Metrics }) {
     const ids = new Set(chats.map((c) => c.id));
     const sales = m.salesList.filter((x) => x.chatId && ids.has(x.chatId));
     const previews = chats.filter((c) => c.preview).length;
-    const promo = new Set(m.checkouts.filter((x) => x.free && x.type === "report" && x.chatId && ids.has(x.chatId)).map((x) => x.chatId));
-    const bought = chats.filter((c) => c.paid && !promo.has(c.id)).length;
-    return { a, chats: chats.length, previews, bought, promo: promo.size, revenue: sales.reduce((s, x) => s + x.amount, 0) };
+    const bought = chats.filter((c) => c.payment?.method === "card").length;
+    const promo = chats.filter((c) => c.payment?.method === "promo").length;
+    return { a, chats: chats.length, previews, bought, promo, revenue: sales.reduce((s, x) => s + x.amount, 0) };
   });
   const total = Math.max(1, apps[0].chats + apps[1].chats);
   const color = { whatsapp: "#25D366", instagram: "#d6249f" };
@@ -859,7 +861,7 @@ function Apps({ m }: { m: Metrics }) {
 function Kinds({ chats }: { chats: Metrics["chats"] }) {
   const shown = useShown();
   const counts = (Object.keys(KINDS) as ChatKind[])
-    .map((k) => ({ kind: k, n: chats.filter((c) => c.kind === k).length, paid: chats.filter((c) => c.kind === k && c.paid).length }))
+    .map((k) => ({ kind: k, n: chats.filter((c) => c.kind === k).length, paid: chats.filter((c) => c.kind === k && c.payment?.method === "card").length }))
     .filter((k) => k.n)
     .sort((a, b) => b.n - a.n);
   const total = chats.length || 1;
@@ -1014,7 +1016,7 @@ function Sizes({ chats }: { chats: Metrics["chats"] }) {
     { label: "50 000 et plus", min: 50_000, max: Infinity },
   ].map((r) => {
     const inside = chats.filter((c) => c.messages >= r.min && c.messages < r.max);
-    const paid = inside.filter((c) => c.paid);
+    const paid = inside.filter((c) => c.payment?.method === "card");
     return {
       ...r,
       n: inside.length,
@@ -1056,17 +1058,27 @@ function Sizes({ chats }: { chats: Metrics["chats"] }) {
   );
 }
 
-type Outcome = "bought" | "promo" | "left" | "preview" | "uploaded";
+type Outcome = "bought" | "promo" | "test" | "left" | "preview" | "uploaded";
 
 const OUTCOME: Record<Outcome, { label: string; short: string; icon: string; color: string; bg: string }> = {
   bought: { label: "Acheté", short: "Achats", icon: "💳", color: C.green, bg: "rgba(34,197,94,0.12)" },
   promo: { label: "Code promo", short: "Codes promo", icon: "🎟️", color: C.amber, bg: "rgba(251,191,36,0.12)" },
+  test: { label: "Test, pas une vente", short: "Tests", icon: "🧪", color: C.violet, bg: "rgba(167,139,250,0.12)" },
   left: { label: "A vu le prix, parti", short: "Partis au paiement", icon: "🚪", color: C.red, bg: "rgba(248,113,113,0.12)" },
   preview: { label: "Aperçu seul", short: "Aperçus seuls", icon: "👀", color: "#b4b4bc", bg: "rgba(255,255,255,0.06)" },
   uploaded: { label: "Sans aperçu", short: "Sans aperçu", icon: "📥", color: C.muted, bg: "rgba(255,255,255,0.03)" },
 };
 
 const money = (amount: number, currency: string) => amount.toLocaleString("fr-FR", { style: "currency", currency });
+
+const paidOutcome = (p: Payment): Outcome => (p.method === "card" ? "bought" : p.method === "promo" ? "promo" : "test");
+
+/** "13,90 CHF" for a plain sale, "6,50 € · code AMIS (−6,49 €)" with a partial code, "Code CREATOR · 0 €" with a 100 % one */
+function paymentLabel(p: Payment) {
+  if (p.method === "card") return p.code ? `${money(p.amount, p.currency)} · code ${p.code} (−${money(p.discount, p.currency)})` : money(p.amount, p.currency);
+  if (p.method === "promo") return `Code ${p.code ?? "promo"} · ${money(0, p.currency)}`;
+  return p.method === "test" ? "Test Stripe" : "Sans paiement";
+}
 
 /** Every conversation of the period with what happened to it: bought (and how much, in which currency), promo code, left on Stripe, preview only */
 function Customers({ m }: { m: Metrics }) {
@@ -1087,8 +1099,7 @@ function Customers({ m }: { m: Metrics }) {
       source: "whatsapp" | "instagram" | null;
     }[] = [];
     for (const c of m.chats) {
-      const sale = m.checkouts.find((x) => x.chatId === c.id && x.type === "report");
-      const outcome: Outcome = c.paid ? (sale?.free ? "promo" : "bought") : m.startedChats.has(c.id) ? "left" : c.preview ? "preview" : "uploaded";
+      const outcome: Outcome = c.payment ? paidOutcome(c.payment) : m.startedChats.has(c.id) ? "left" : c.preview ? "preview" : "uploaded";
       list.push({
         key: c.id,
         t: c.t,
@@ -1097,23 +1108,23 @@ function Customers({ m }: { m: Metrics }) {
         names: c.names,
         messages: c.messages,
         kind: c.kind,
-        country: c.country ?? sale?.country ?? null,
-        price: outcome === "bought" && sale ? money(sale.paid.amount, sale.paid.currency) : null,
+        country: c.country,
+        price: c.payment ? paymentLabel(c.payment) : null,
         source: c.source,
       });
     }
-    for (const x of m.checkouts.filter((x) => x.type === "followup")) {
-      const c = m.chats.find((c) => c.id === x.chatId);
+    for (const f of m.followUpList.filter((f) => f.payment)) {
+      const c = m.chats.find((c) => c.id === f.chatId);
       list.push({
-        key: `f-${x.t}`,
-        t: x.t,
-        outcome: x.free ? "promo" : "bought",
+        key: f.id,
+        t: f.t,
+        outcome: paidOutcome(f.payment!),
         what: "Approfondissement",
         names: c?.names ?? "—",
         messages: null,
         kind: null,
-        country: x.country,
-        price: x.free ? null : money(x.paid.amount, x.paid.currency),
+        country: c?.country ?? null,
+        price: paymentLabel(f.payment!),
         source: c?.source ?? null,
       });
     }
@@ -1124,7 +1135,7 @@ function Customers({ m }: { m: Metrics }) {
   const count = (o: Outcome) => byApp.filter((r) => r.outcome === o).length;
   const shownRows = byApp.filter((r) => filter === "all" || r.outcome === filter);
   const visible = all ? shownRows : shownRows.slice(0, 12);
-  const chips: (Outcome | "all")[] = ["all", "bought", "promo", "left", "preview", "uploaded"];
+  const chips: (Outcome | "all")[] = ["all", "bought", "promo", "test", "left", "preview", "uploaded"];
 
   if (!rows.length) return <p className="text-sm" style={{ color: C.muted }}>Personne sur cette période.</p>;
   return (
@@ -1219,7 +1230,7 @@ function Customers({ m }: { m: Metrics }) {
         </button>
       )}
       <p className="mt-3 text-xs" style={{ color: C.muted }}>
-        💳 payé avec une vraie carte (montant dans la devise du client) · 🎟️ réglé par un code promo à 100 %, aucun argent encaissé · 🚪 a ouvert la page de paiement sans payer
+        💳 vraie vente, montant réellement payé dans la devise du client (avec le code s&apos;il y en a un) · 🎟️ code promo à 100 %, rien encaissé · 🧪 test, pas une vente · 🚪 a ouvert la page de paiement sans payer
       </p>
     </div>
   );
