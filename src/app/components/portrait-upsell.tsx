@@ -1,22 +1,26 @@
 import Link from "next/link";
 import { RayanAvatar } from "./rayan";
 
-/** End of a report: Rayan offers the portrait, at 17 € for someone who really paid this report */
+/** End of a report: Rayan offers the portrait, with this report's price taken off when it was really paid */
 export function PortraitUpsell({
   href,
   title,
   text,
   cta,
-  discounted,
-  discountNote,
+  price,
+  full,
+  note,
 }: {
   href: string;
   title: string;
   text: string;
   cta: string;
-  discounted: boolean;
-  /** "your 12.99 € deducted" */
-  discountNote: string;
+  /** What they would pay, in their currency */
+  price: string;
+  /** The full price, when their report's price is taken off */
+  full: string | null;
+  /** "your 12,99 € already deducted" */
+  note: string | null;
 }) {
   return (
     <section className="relative mt-14 overflow-hidden rounded-[30px] bg-ink p-6 text-white">
@@ -33,16 +37,10 @@ export function PortraitUpsell({
       </div>
       <p className="relative mt-4 font-serif text-[1.9rem] leading-tight">{title}</p>
       <p className="relative mt-2 text-white/70">{text}</p>
-      <p className="relative mt-5 flex items-baseline gap-2">
-        {discounted ? (
-          <>
-            <s className="text-white/50">29,99&nbsp;€</s>
-            <span className="font-serif text-[2rem] leading-none text-accent">17&nbsp;€</span>
-            <span className="text-sm text-white/60">{discountNote}</span>
-          </>
-        ) : (
-          <span className="font-serif text-[2rem] leading-none">29,99&nbsp;€</span>
-        )}
+      <p className="relative mt-5 flex flex-wrap items-baseline gap-x-2">
+        {full && <s className="text-white/50">{full}</s>}
+        <span className={`font-serif text-[2rem] leading-none ${full ? "text-accent" : ""}`}>{price}</span>
+        {note && <span className="text-sm text-white/60">{note}</span>}
       </p>
       <Link href={href} className="group relative mt-4 flex items-center justify-center gap-3 rounded-2xl bg-white px-6 py-4 text-lg font-semibold text-ink">
         {cta}

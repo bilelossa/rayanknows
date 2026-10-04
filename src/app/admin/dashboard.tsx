@@ -30,7 +30,7 @@ export type DashboardData = {
   checkouts: {
     t: number;
     amount: number;
-    type: "report" | "followup";
+    type: "report" | "followup" | "portrait";
     free: boolean;
     country: string | null;
     chatId: string | null;
@@ -59,6 +59,20 @@ export type DashboardData = {
     writer: number;
   }[];
   followUps: { id: string; chatId: string; t: number; status: string; payment: Payment | null }[];
+  /** "Ton portrait": one report from 2 to 5 conversations */
+  portraits: {
+    id: string;
+    t: number;
+    names: string;
+    chats: number;
+    sources: ("whatsapp" | "instagram")[];
+    messages: number;
+    preview: boolean;
+    payment: Payment | null;
+    country: string | null;
+    /** Claude cost in $ */
+    cost: number;
+  }[];
   problems: { what: string; names: string; t: number; email: string | null; id: string }[];
   /** Customer reviews, newest first; approved + consent ones appear on the home page */
   reviews: { id: string; t: number; rating: number; text: string; name: string; country: string | null; consent: boolean; approved: boolean }[];
@@ -200,6 +214,7 @@ function metrics(d: DashboardData, from: number, to: number) {
     promo: chats.filter((c) => c.payment?.method === "promo").length,
     followUps: d.followUps.filter((f) => inRange(f.t) && f.payment?.method === "card").length,
     followUpList: d.followUps.filter((f) => inRange(f.t)),
+    portraitList: (d.portraits ?? []).filter((p) => inRange(p.t)),
     revenue,
     reportRevenue: sales.filter((s) => s.type === "report").reduce((a, c) => a + c.amount, 0),
     followUpRevenue: sales.filter((s) => s.type === "followup").reduce((a, c) => a + c.amount, 0),
@@ -1115,6 +1130,20 @@ function Customers({ m }: { m: Metrics }) {
         country: c.country,
         price: c.payment ? paymentLabel(c.payment) : null,
         source: c.source,
+      });
+    }
+    for (const p of m.portraitList) {
+      list.push({
+        key: p.id,
+        t: p.t,
+        outcome: p.payment ? paidOutcome(p.payment) : p.preview ? "preview" : "uploaded",
+        what: `Portrait · ${p.chats} convs`,
+        names: p.names,
+        messages: p.messages,
+        kind: null,
+        country: p.country,
+        price: p.payment ? paymentLabel(p.payment) : null,
+        source: p.sources.length === 1 ? p.sources[0] : null,
       });
     }
     for (const f of m.followUpList.filter((f) => f.payment)) {

@@ -6,6 +6,6 @@ export const maxDuration = 800;
 
 export async function GET(request: Request) {
   const sessionId = new URL(request.url).searchParams.get("session_id");
-  const chatId = sessionId ? await confirmCheckout(sessionId).catch(() => null) : null;
-  redirect(chatId ? `/c/${chatId}` : "/compte");
+  const page = sessionId ? await confirmCheckout(sessionId).catch(() => null) : null;
+  redirect(page ?? "/compte");
 }

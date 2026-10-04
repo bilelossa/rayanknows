@@ -8,6 +8,7 @@ import { Demo } from "./landing/demo";
 import { Faq } from "./landing/faq";
 import { FinalCta } from "./landing/final-cta";
 import { HeroStage, HeroTitle, KindRotator } from "./landing/hero";
+import { portraitPrices } from "@/lib/portrait/prices";
 import { NewsBadge } from "./landing/news-badge";
 import { PortraitTeaser } from "./landing/portrait-teaser";
 import { Testimonials } from "./landing/testimonials";
@@ -85,7 +86,7 @@ export default async function Home(props: PageProps<"/[lang]">) {
         </section>
 
         <section id="portrait" className="mt-20 scroll-mt-24">
-          <PortraitTeaser p={t.portrait} href={path("/portrait")} />
+          <PortraitTeaser p={t.portrait} href={path("/portrait")} price={(await portraitPrices(locale)).portrait} />
         </section>
 
         {ordered.length >= MIN_REVIEWS && (

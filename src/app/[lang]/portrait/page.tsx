@@ -2,6 +2,7 @@ import Link from "next/link";
 import { RayanAvatar } from "@/app/components/rayan";
 import { SiteHeader } from "@/app/components/site-header";
 import { messages, siteLocale } from "@/i18n";
+import { portraitPrices } from "@/lib/portrait/prices";
 import { PortraitStage, PortraitTitle } from "./stage";
 
 // "Ton portrait": a report about the visitor from 2 to 5 of their conversations. Its own landing page
@@ -15,7 +16,8 @@ export default async function PortraitPage(props: PageProps<"/[lang]/portrait">)
   const locale = siteLocale((await props.params).lang);
   const t = messages(locale);
   const p = t.portrait;
-  const start = `/${locale}/portrait`;
+  const start = `/${locale}/portrait/start`;
+  const prices = await portraitPrices(locale);
 
   return (
     <>
@@ -85,7 +87,10 @@ export default async function PortraitPage(props: PageProps<"/[lang]/portrait">)
           <div className="relative overflow-hidden rounded-[30px] bg-ink p-6 text-white">
             <span aria-hidden className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-accent/40 blur-3xl" />
             <p className="relative text-xs font-semibold uppercase tracking-[0.25em] text-accent">{p.priceKicker}</p>
-            <p className="relative mt-2 font-serif text-[3rem] leading-none">29,99 €</p>
+            <p className="relative mt-2 flex flex-wrap items-baseline gap-x-3">
+              {prices.full && <s className="font-serif text-2xl text-white/50">{prices.full}</s>}
+              <span className={`font-serif text-[3rem] leading-none ${prices.full ? "text-accent" : ""}`}>{prices.portrait}</span>
+            </p>
             <ul className="relative mt-5 flex flex-col gap-2">
               {p.priceIncluded.map((x) => (
                 <li key={x} className="flex items-center gap-2.5 text-white/85">
@@ -94,7 +99,7 @@ export default async function PortraitPage(props: PageProps<"/[lang]/portrait">)
                 </li>
               ))}
             </ul>
-            <p className="relative mt-5 rounded-2xl bg-white/10 px-4 py-3 text-[15px]">💸 {p.priceNote}</p>
+            <p className="relative mt-5 rounded-2xl bg-white/10 px-4 py-3 text-[15px]">💸 {prices.full ? p.accountText(prices.report) : p.priceNote(prices.report)}</p>
             <Link href={start} className="group relative mt-5 flex items-center justify-center gap-3 rounded-2xl bg-white px-6 py-4 text-lg font-semibold text-ink">
               {p.cta.replace(/\s*→$/, "")}
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-white transition-transform group-hover:translate-x-1">→</span>
@@ -110,7 +115,7 @@ export default async function PortraitPage(props: PageProps<"/[lang]/portrait">)
           </span>
           <span className="mt-2 block text-muted">{p.backText}</span>
           <span className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-soft px-4 py-3 font-semibold transition group-hover:bg-ink group-hover:text-white">
-            {p.backCta} <span className="text-accent">→</span>
+            {p.backCta(prices.report)} <span className="text-accent">→</span>
           </span>
         </Link>
 

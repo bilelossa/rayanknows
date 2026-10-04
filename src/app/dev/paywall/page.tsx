@@ -23,7 +23,7 @@ export default async function DevPaywall() {
           shareUrl=""
           reviewed={false}
           look="instagram"
-          paidByCard
+          portraitPrice={{ portrait: "17,00 €", full: "29,99 €", report: "12,99 €" }}
           initial={{ preview, report: null, reportStatus: "none", suggestions: null, followUps: [] }}
         />
       </main>

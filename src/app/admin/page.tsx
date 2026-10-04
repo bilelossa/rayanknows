@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { adminLogin, adminLogout, isAdmin } from "@/lib/admin";
 import { paymentOf, payments } from "@/lib/payments";
 import { addDays, daysBetween, dayStart, isDay, parisDay } from "@/lib/paris";
+import { listPortraitsSince } from "@/lib/portrait/store";
 import { listChatsSince, listFollowUpsSince, listAllReviews, readMetaSpendFile, savePayment, setReviewApproved, type Payment } from "@/lib/store";
 import { Dashboard, type DashboardData } from "./dashboard";
 
@@ -61,7 +62,7 @@ async function stripeSince(since: Date): Promise<Pick<DashboardData, "fees" | "c
           t: s.created * 1000,
           // Euro sales before the balance transaction exists still count
           amount: (intent ? eurByIntent.get(intent) : undefined) ?? (s.currency === "eur" ? (s.amount_total ?? 0) / 100 : 0),
-          type: s.metadata?.type === "followup" ? ("followup" as const) : ("report" as const),
+          type: s.metadata?.type === "followup" ? ("followup" as const) : s.metadata?.type === "portrait" ? ("portrait" as const) : ("report" as const),
           free: s.payment_status === "no_payment_required",
           country: s.metadata?.country || null,
           chatId: s.metadata?.chatId || null,
@@ -122,7 +123,7 @@ async function metaSince(since: string): Promise<{ spend: DashboardData["spend"]
  * Purchases made before payments were recorded: ask Stripe once how they were paid and store it.
  * A test-mode session can't be read with the live key: its id says it was a test.
  */
-async function backfillPayment(table: "chats" | "follow_ups", id: string, sessionId: string | null): Promise<Payment | null> {
+async function backfillPayment(table: "chats" | "follow_ups" | "portraits", id: string, sessionId: string | null): Promise<Payment | null> {
   const none = (method: Payment["method"]): Payment => ({ method, amount: 0, currency: "EUR", code: null, discount: 0, sessionId, at: new Date().toISOString() });
   try {
     let payment: Payment;
@@ -155,7 +156,14 @@ async function load(range: { from: string; to: string }): Promise<DashboardData>
   const prevFrom = addDays(range.from, -daysBetween(range.from, range.to));
   const sinceDay = [prevFrom, addDays(today, -60)].sort()[0];
   const since = new Date(dayStart(sinceDay));
-  const [chats, followUps, stripe, meta] = await Promise.all([listChatsSince(since), listFollowUpsSince(since), stripeSince(since), metaSince(sinceDay)]);
+  const [chats, followUps, stripe, meta, portraits] = await Promise.all([
+    listChatsSince(since),
+    listFollowUpsSince(since),
+    stripeSince(since),
+    metaSince(sinceDay),
+    listPortraitsSince(since).catch(() => []),
+  ]);
+  for (const p of portraits.filter((p) => p.paid && !p.payment)) p.payment = await backfillPayment("portraits", p.id, p.stripe_session_id);
   for (const c of chats.filter((c) => c.paid && !c.payment)) c.payment = await backfillPayment("chats", c.id, c.stripeSessionId);
   for (const f of followUps.filter((f) => !["awaiting_payment"].includes(f.status) && !f.payment)) f.payment = await backfillPayment("follow_ups", f.id, f.stripeSessionId);
 
@@ -199,6 +207,18 @@ async function load(range: { from: string; to: string }): Promise<DashboardData>
       status: c.reportStatus,
       reader: c.usage.filter((u) => u.model.includes("haiku")).reduce((a, u) => a + u.costUsd, 0),
       writer: c.usage.filter((u) => !u.model.includes("haiku")).reduce((a, u) => a + u.costUsd, 0),
+    })),
+    portraits: portraits.map((p) => ({
+      id: p.id,
+      t: Date.parse(p.created_at),
+      names: p.chats.map((c) => c.label).join(", "),
+      chats: p.chats.length,
+      sources: [...new Set(p.chats.map((c) => c.source))],
+      messages: p.chats.reduce((a, c) => a + c.stats.totalMessages, 0),
+      preview: !!p.has_preview,
+      payment: p.payment,
+      country: p.country,
+      cost: (p.usage ?? []).reduce((a, u) => a + u.costUsd, 0),
     })),
     followUps: followUps
       .filter((f) => f.status !== "awaiting_payment")

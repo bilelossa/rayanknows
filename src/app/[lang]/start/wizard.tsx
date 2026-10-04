@@ -27,7 +27,7 @@ const KINDS: { id: ChatKind; emoji: string; bg: string; fg: string; tilt: number
 const REPORT_FLAGS: Record<ReportLang, string> = { fr: "🇫🇷", en: "🇬🇧", es: "🇪🇸", pt: "🇧🇷", it: "🇮🇹", de: "🇩🇪", ar: "🇲🇦" };
 
 /** Report languages, named in the site language ("Englisch", "Inglés"…), the site's own first */
-function reportLangs(intl: string, current: ReportLang) {
+export function reportLangs(intl: string, current: ReportLang) {
   const names = new Intl.DisplayNames([intl], { type: "language" });
   const label = (l: ReportLang) => {
     const name = names.of(l) ?? l;

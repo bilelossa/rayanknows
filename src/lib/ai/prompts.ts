@@ -3,7 +3,7 @@ import type { ChatKind, ReportLang } from "../chat/types";
 // The persona is the product. Iterate on this file against real chats
 // (compare side by side with a reference report) before touching anything else.
 
-const LANGUAGE_NAMES: Record<ReportLang, string> = {
+export const LANGUAGE_NAMES: Record<ReportLang, string> = {
   fr: "French (France), natural spoken register, the way a 25-year-old Parisian texts and talks. Never call the conversation \"le chat\" (\"dans le chat\", \"ce chat\", \"tout le chat\"): in French it reads as an anglicism and means \"the cat\". Say \"la conversation\", \"la conv\", \"vos messages\" or \"vos échanges\"",
   en: "English, natural spoken register, the way a witty 25-year-old texts and talks. Match the participants' own variety: American spelling, words and dates (mom, color, apologize, calendar, \"February 14\") for Americans, British for Brits; when unclear, American",
   es: "Spanish from Spain, natural spoken register, the way a witty 25-year-old from Madrid texts and talks: tú to the reader and vosotros to the group (never ustedes, never \"cada uno de ustedes\"; check every verb ending). If the chat is clearly Latin American, use tú + ustedes and Latin American vocabulary instead. No calques from French (\"sucede que\" → \"resulta que\", \"hace falta que llegue X para que\" → \"hay que esperar a X para que\")",
@@ -14,7 +14,7 @@ const LANGUAGE_NAMES: Record<ReportLang, string> = {
 };
 
 // Typography per report language: the persona was written in French, and « » or " : " leak otherwise
-const TYPOGRAPHY: Record<ReportLang, { inline: string; colon: string }> = {
+export const TYPOGRAPHY: Record<ReportLang, { inline: string; colon: string }> = {
   fr: { inline: "« »", colon: " : " },
   en: { inline: "straight double quotes \"…\"", colon: ": " },
   es: { inline: "straight double quotes \"…\"", colon: ": " },
@@ -127,7 +127,7 @@ Shape:
 - Length: 1,800 to 2,400 words. Short paragraphs, punchy sentences, light markdown. Speak to the uploader ("tu"/"you"), call the others by name.`;
 
 // The site renders "##" headings as numbered chapters and "> **Name** : …" lines as WhatsApp bubbles
-function reportFormat(lang: ReportLang) {
+export function reportFormat(lang: ReportLang) {
   const { inline, colon } = TYPOGRAPHY[lang];
   return `Formatting (the website turns this into a designed report, follow it exactly):
 - First line: "# " + the title. No other "#" heading.
@@ -188,7 +188,7 @@ Write notes in English except quotes. Precision over volume. Never invent anythi
 
 // Instagram exports differ from WhatsApp: no captions on shared posts, calls only as English system
 // lines, reactions not in the transcript, and a lot of the volume is reels and memes sent back and forth.
-const INSTAGRAM_CONTEXT = `These are Instagram direct messages, not WhatsApp: call them DMs, messages or the conversation, never WhatsApp. How the Instagram export shows things:
+export const INSTAGRAM_CONTEXT = `These are Instagram direct messages, not WhatsApp: call them DMs, messages or the conversation, never WhatsApp. How the Instagram export shows things:
 - "[média]" is anything that isn't text: a photo, a video, a voice note, a sticker or GIF, or very often a reel, post or story shared from someone's feed (memes, videos). You can't see which: never claim it was a voice note, a selfie or a photo unless the words around it say so ("écoute mon vocal", "t'as vu le reel"). Long runs of [média] between the two of them are usually reels and memes swapped back and forth, a way of talking in itself. The "media" count in the stats includes these shares, so if you use it, call it "photos, vidéos, reels" (in the report language), not "photos".
 - Lines like "Audio call ended", "Video chat ended", "Missed call" or "Vous avez envoyé une pièce jointe." are Instagram's automatic lines, not words anyone typed: never quote them. A call line means the two of them were on a call (or one tried to call); several in a row in a short time mean repeated calls or attempts, which can matter (insistence, a long night on the phone). Calls are otherwise invisible: don't conclude they "never call".
 - Likes and emoji reactions to messages are not in the transcript: never say someone doesn't react or doesn't like messages.
