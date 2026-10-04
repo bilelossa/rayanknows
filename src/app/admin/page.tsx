@@ -163,6 +163,7 @@ async function load(range: { from: string; to: string }): Promise<DashboardData>
       preview: c.previewDone,
       paid: c.paid,
       country: c.country,
+      source: c.source,
       status: c.reportStatus,
       reader: c.usage.filter((u) => u.model.includes("haiku")).reduce((a, u) => a + u.costUsd, 0),
       writer: c.usage.filter((u) => !u.model.includes("haiku")).reduce((a, u) => a + u.costUsd, 0),

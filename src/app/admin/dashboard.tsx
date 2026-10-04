@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChatKind } from "@/lib/chat/types";
 import { addDays, dayStart, daysBetween, parisDay } from "@/lib/paris";
+import { InstagramIcon, WhatsAppIcon } from "@/app/[lang]/landing/demo";
 import { priceOf, zoneOf, type ZoneId } from "@/lib/pricing";
 import { DateRangePicker, rangeLabel, type DayRange } from "./date-range";
 
@@ -45,6 +46,8 @@ export type DashboardData = {
     preview: boolean;
     paid: boolean;
     country: string | null;
+    /** App the export came from */
+    source: "whatsapp" | "instagram";
     status: "none" | "writing" | "done" | "error";
     /** Claude cost in $: Haiku (preview + reading) and the writer (report + follow-ups) */
     reader: number;
@@ -350,8 +353,11 @@ export function Dashboard({
           <Card className="lg:col-span-5" delay={11} title="Clients : qui a acheté, qui s'est arrêté" right={<span className="text-xs" style={{ color: C.muted }}>période choisie · touche un filtre</span>}>
             <Customers m={cur} />
           </Card>
-          <Card className="lg:col-span-5" delay={12} title="Taille des conversations et coût">
+          <Card className="lg:col-span-3" delay={12} title="Taille des conversations et coût">
             <Sizes chats={cur.chats} />
+          </Card>
+          <Card className="lg:col-span-2" delay={12} title="WhatsApp ou Instagram">
+            <Apps m={cur} />
           </Card>
           <Card className="lg:col-span-5" delay={13} title="Pays" right={<span className="text-xs" style={{ color: C.muted }}>en vert : les pays où quelqu&apos;un a vraiment payé</span>}>
             <Countries m={cur} />
@@ -801,6 +807,54 @@ function Countries({ m }: { m: Metrics }) {
   );
 }
 
+/** WhatsApp vs Instagram: who brings what, side by side */
+function Apps({ m }: { m: Metrics }) {
+  const shown = useShown();
+  const apps = (["whatsapp", "instagram"] as const).map((a) => {
+    const chats = m.chats.filter((c) => c.source === a);
+    const ids = new Set(chats.map((c) => c.id));
+    const sales = m.salesList.filter((x) => x.chatId && ids.has(x.chatId));
+    const previews = chats.filter((c) => c.preview).length;
+    const promo = new Set(m.checkouts.filter((x) => x.free && x.type === "report" && x.chatId && ids.has(x.chatId)).map((x) => x.chatId));
+    const bought = chats.filter((c) => c.paid && !promo.has(c.id)).length;
+    return { a, chats: chats.length, previews, bought, promo: promo.size, revenue: sales.reduce((s, x) => s + x.amount, 0) };
+  });
+  const total = Math.max(1, apps[0].chats + apps[1].chats);
+  const color = { whatsapp: "#25D366", instagram: "#d6249f" };
+  return (
+    <div>
+      <div className="flex h-3 overflow-hidden rounded-full" style={{ background: "#1c1c20" }}>
+        {apps.map((x) => (
+          <div
+            key={x.a}
+            style={{ width: shown ? `${(x.chats / total) * 100}%` : "0%", background: color[x.a], transition: "width 1.1s cubic-bezier(.2,.8,.2,1)" }}
+          />
+        ))}
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {apps.map((x) => (
+          <div key={x.a} className="rounded-2xl p-3.5" style={{ background: "#18181b" }}>
+            <p className="flex items-center gap-2 text-sm font-semibold">
+              {x.a === "whatsapp" ? <WhatsAppIcon className="h-5 w-5" /> : <InstagramIcon className="h-5 w-5" />}
+              {x.a === "whatsapp" ? "WhatsApp" : "Instagram"}
+              <span className="ml-auto text-xs font-normal tabular-nums" style={{ color: C.muted }}>
+                {pct(x.chats / total)}
+              </span>
+            </p>
+            <div className="mt-3 flex flex-col gap-1.5 text-sm tabular-nums">
+              <Row label="Conversations" value={int(x.chats)} />
+              <Row label="Aperçus" value={int(x.previews)} />
+              <Row label="💳 Achats" value={`${int(x.bought)}${x.promo ? ` + ${x.promo} 🎟️` : ""}`} color={x.bought ? C.green : undefined} />
+              <Row label="Conversion" value={x.previews ? pct(x.bought / x.previews) : "—"} />
+              <Row label="CA" value={eur(x.revenue)} color={x.revenue ? C.green : undefined} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Kinds({ chats }: { chats: Metrics["chats"] }) {
   const shown = useShown();
   const counts = (Object.keys(KINDS) as ChatKind[])
@@ -1016,9 +1070,21 @@ const money = (amount: number, currency: string) => amount.toLocaleString("fr-FR
 /** Every conversation of the period with what happened to it: bought (and how much, in which currency), promo code, left on Stripe, preview only */
 function Customers({ m }: { m: Metrics }) {
   const [filter, setFilter] = useState<Outcome | "all">("all");
+  const [app, setApp] = useState<"all" | "whatsapp" | "instagram">("all");
   const [all, setAll] = useState(false);
   const rows = useMemo(() => {
-    const list: { key: string; t: number; outcome: Outcome; what: string; names: string; messages: number | null; kind: ChatKind | null; country: string | null; price: string | null }[] = [];
+    const list: {
+      key: string;
+      t: number;
+      outcome: Outcome;
+      what: string;
+      names: string;
+      messages: number | null;
+      kind: ChatKind | null;
+      country: string | null;
+      price: string | null;
+      source: "whatsapp" | "instagram" | null;
+    }[] = [];
     for (const c of m.chats) {
       const sale = m.checkouts.find((x) => x.chatId === c.id && x.type === "report");
       const outcome: Outcome = c.paid ? (sale?.free ? "promo" : "bought") : m.startedChats.has(c.id) ? "left" : c.preview ? "preview" : "uploaded";
@@ -1032,6 +1098,7 @@ function Customers({ m }: { m: Metrics }) {
         kind: c.kind,
         country: c.country ?? sale?.country ?? null,
         price: outcome === "bought" && sale ? money(sale.paid.amount, sale.paid.currency) : null,
+        source: c.source,
       });
     }
     for (const x of m.checkouts.filter((x) => x.type === "followup")) {
@@ -1046,24 +1113,47 @@ function Customers({ m }: { m: Metrics }) {
         kind: null,
         country: x.country,
         price: x.free ? null : money(x.paid.amount, x.paid.currency),
+        source: c?.source ?? null,
       });
     }
     return list.sort((a, b) => b.t - a.t);
   }, [m]);
 
-  const count = (o: Outcome) => rows.filter((r) => r.outcome === o).length;
-  const shownRows = rows.filter((r) => filter === "all" || r.outcome === filter);
+  const byApp = rows.filter((r) => app === "all" || r.source === app);
+  const count = (o: Outcome) => byApp.filter((r) => r.outcome === o).length;
+  const shownRows = byApp.filter((r) => filter === "all" || r.outcome === filter);
   const visible = all ? shownRows : shownRows.slice(0, 12);
   const chips: (Outcome | "all")[] = ["all", "bought", "promo", "left", "preview", "uploaded"];
 
   if (!rows.length) return <p className="text-sm" style={{ color: C.muted }}>Personne sur cette période.</p>;
   return (
     <div>
+      <div className="mb-3 inline-flex rounded-full p-1" style={{ background: "#1c1c20" }}>
+        {(["all", "whatsapp", "instagram"] as const).map((a) => (
+          <button
+            key={a}
+            type="button"
+            onClick={() => {
+              setApp(a);
+              setAll(false);
+            }}
+            className="flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition"
+            style={{ background: app === a ? "#2c2c32" : "transparent", color: app === a ? C.text : C.muted }}
+          >
+            {a === "whatsapp" && <WhatsAppIcon className="h-4 w-4" />}
+            {a === "instagram" && <InstagramIcon className="h-4 w-4" />}
+            {a === "all" ? "Toutes les apps" : a === "whatsapp" ? "WhatsApp" : "Instagram"}
+            <span className="tabular-nums" style={{ color: C.muted }}>
+              {a === "all" ? rows.length : rows.filter((r) => r.source === a).length}
+            </span>
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap gap-2">
         {chips.map((k) => {
           const on = filter === k;
           const o = k === "all" ? null : OUTCOME[k];
-          const n = k === "all" ? rows.length : count(k);
+          const n = k === "all" ? byApp.length : count(k);
           if (k !== "all" && !n) return null;
           return (
             <button
@@ -1102,7 +1192,10 @@ function Customers({ m }: { m: Metrics }) {
                 {r.country ? flag(r.country) : "🌐"}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{r.names}</span>
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  {r.source === "instagram" ? <InstagramIcon className="h-4 w-4 shrink-0" /> : r.source === "whatsapp" ? <WhatsAppIcon className="h-4 w-4 shrink-0" /> : null}
+                  <span className="truncate">{r.names}</span>
+                </span>
                 <span className="block truncate text-xs" style={{ color: C.muted }}>
                   {country} · {r.what}
                   {r.messages !== null && ` · ${int(r.messages)} msgs`}

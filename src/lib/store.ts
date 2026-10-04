@@ -255,13 +255,15 @@ export type AdminChat = {
   names: string;
   previewDone: boolean;
   country: string | null;
+  /** App the export came from */
+  source: "whatsapp" | "instagram";
 };
 
 /** Conversations uploaded since `since`, newest first (lightweight columns only) */
 export async function listChatsSince(since: Date): Promise<AdminChat[]> {
   const { data, error } = await db()
     .from("chats")
-    .select("id, created_at, kind, paid, report_status, email, email_sent_at, usage, participants, total:stats->totalMessages, has_preview:preview, country")
+    .select("id, created_at, kind, paid, report_status, email, email_sent_at, usage, participants, total:stats->totalMessages, source:stats->>source, has_preview:preview, country")
     .gte("created_at", since.toISOString())
     .order("created_at", { ascending: false })
     .limit(10000)
@@ -270,6 +272,7 @@ export async function listChatsSince(since: Date): Promise<AdminChat[]> {
         total: number;
         has_preview: string | null;
         country: string | null;
+        source: string | null;
       })[]
     >();
   if (error) throw error;
@@ -286,6 +289,7 @@ export async function listChatsSince(since: Date): Promise<AdminChat[]> {
     names: Object.keys(r.participants ?? {}).slice(0, 3).join(" & "),
     previewDone: !!r.has_preview,
     country: r.country,
+    source: r.source === "instagram" ? "instagram" : "whatsapp",
   }));
 }
 
