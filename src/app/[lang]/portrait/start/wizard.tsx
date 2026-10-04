@@ -47,6 +47,8 @@ type Item = {
   fromChatId?: string;
   relation: Relation | null;
   label: string;
+  /** The visitor typed the label: never replace it with a suggestion */
+  edited?: boolean;
 };
 
 export type Seed = {
@@ -155,6 +157,22 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
 
   const update = (key: string, patch: Partial<Item>) => setItems((list) => list.map((i) => (i.key === key ? { ...i, ...patch } : i)));
 
+  // With two conversations or more we know who "you" are: a two-person chat's label becomes the other one
+  const me = useMemo(
+    () =>
+      guessMe(
+        items.map((i) => i.participants),
+        items.map((i) => i.owner),
+      ),
+    [items],
+  );
+  const suggested = (it: Item, k: number) => {
+    const mine = me.aliases[k];
+    const others = Object.entries(it.participants).filter(([a]) => a !== mine);
+    return mine && others.length === 1 ? others[0][1].replace(/[^\p{L}\p{N}' -]+/gu, "").trim() : "";
+  };
+  const labelOf = (it: Item, k: number) => (it.edited ? it.label.trim() : it.label.trim() || suggested(it, k));
+
   /** Entering "who are you": find the one person present in every conversation */
   function guess() {
     const g = guessMe(
@@ -172,7 +190,7 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
   }
 
   const ready = [
-    items.length >= MIN_CHATS && items.every((i) => i.relation && i.label.trim()),
+    items.length >= MIN_CHATS && items.every((i, k) => i.relation && labelOf(i, k)),
     items.every((i) => mine[i.key] && i.participants[mine[i.key]]) && meName.trim().length > 0,
     true,
     true,
@@ -193,7 +211,7 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
         note: note.trim(),
         email: email.trim(),
         meName: meName.trim(),
-        chats: items.map((i) => ({ relation: i.relation, label: i.label.trim(), me: mine[i.key], ...(i.fromChatId ? { fromChatId: i.fromChatId } : {}) })),
+        chats: items.map((i, k) => ({ relation: i.relation, label: labelOf(i, k), me: mine[i.key], ...(i.fromChatId ? { fromChatId: i.fromChatId } : {}) })),
       }),
     );
     items.forEach((i, k) => i.file && form.set(`file${k}`, i.file));
@@ -241,7 +259,9 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
             <RayanSays hint={f.chatsHint}>{f.chatsTitle}</RayanSays>
             <FlowAnswers className="mt-6 flex flex-col gap-3">
               {items.map((it, k) => {
-                const others = Object.entries(it.participants).slice(0, 4);
+                const others = Object.entries(it.participants)
+                  .filter(([a]) => a !== me.aliases[k])
+                  .slice(0, 4);
                 return (
                   <div key={it.key} className="rise rounded-[24px] border border-line bg-white p-4" style={{ animationDelay: `${k * 60}ms` }}>
                     <div className="flex items-center gap-3">
@@ -271,8 +291,8 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
                       ))}
                     </div>
                     <input
-                      value={it.label}
-                      onChange={(e) => update(it.key, { label: e.target.value })}
+                      value={it.edited ? it.label : it.label || suggested(it, k)}
+                      onChange={(e) => update(it.key, { label: e.target.value, edited: true })}
                       placeholder={f.labelPlaceholder}
                       maxLength={40}
                       className="mt-3 w-full rounded-2xl bg-soft px-4 py-3 text-[16px] outline-none ring-accent focus:bg-white focus:ring-2"
@@ -342,13 +362,13 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
                 <span className="text-sm font-semibold text-muted">{f.meName}</span>
                 <input value={meName} onChange={(e) => setMeName(e.target.value)} maxLength={40} className="w-full bg-transparent text-lg font-semibold outline-none" />
               </label>
-              {items.map((it) => {
+              {items.map((it, k) => {
                 const order = Object.keys(it.participants);
                 return (
                   <div key={it.key} className="rounded-[22px] border border-line bg-white p-4">
                     <p className="flex items-center gap-2 font-semibold">
                       <span>{it.relation ? EMOJI[it.relation] : "💬"}</span>
-                      {it.label}
+                      {labelOf(it, k)}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {order.slice(0, 12).map((alias) => {

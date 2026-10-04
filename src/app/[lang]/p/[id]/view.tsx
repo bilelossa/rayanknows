@@ -96,6 +96,7 @@ export function PortraitView({ id, meName, lang, participants, labels, look, fac
             uploaderAlias={meName}
             lang={lang}
             kicker={v.kicker}
+            about={labels.join(", ")}
             look={look}
             pdfUrl={state.reportStatus === "done" ? `/api/portraits/${id}/pdf` : undefined}
           />
@@ -120,7 +121,7 @@ export function PortraitView({ id, meName, lang, participants, labels, look, fac
 
       <div className="mt-12">
         {state.preview ? (
-          <ReportView markdown={state.preview} participants={participants} uploaderAlias={meName} lang={lang} kicker={v.previewKicker} look={look} />
+          <ReportView markdown={state.preview} participants={participants} uploaderAlias={meName} lang={lang} kicker={v.previewKicker} about={labels.join(", ")} look={look} />
         ) : (
           !error && (
             <div className="flex flex-col items-center py-16">

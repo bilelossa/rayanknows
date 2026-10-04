@@ -33,6 +33,15 @@ export type Facet = {
 
 const LATE = [22, 23, 0, 1, 2];
 
+const plain = (w: string) => w.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Names of the people in the chat (and how the uploader calls them) aren't "their words" */
+function namesOf(chat: Pick<PortraitChat, "label">, stats: ChatStats) {
+  const names = new Set<string>();
+  for (const n of [chat.label, ...stats.participants.map((p) => p.alias)]) for (const w of n.split(/[^\p{L}]+/u)) if (w) names.add(plain(w));
+  return names;
+}
+
 export function facetOf(chat: Pick<PortraitChat, "n" | "label" | "relation" | "source" | "me">, stats: ChatStats): Facet | null {
   const me = stats.participants.find((p) => p.alias === chat.me);
   if (!me) return null;
@@ -58,7 +67,10 @@ export function facetOf(chat: Pick<PortraitChat, "n" | "label" | "relation" | "s
     myLoveWords: me.loveWords,
     myApologies: me.apologies,
     myQuestions: me.questions,
-    myTopWords: me.topWords.slice(0, 5).map(([w]) => w),
+    myTopWords: me.topWords
+      .map(([w]) => w)
+      .filter((w) => !namesOf(chat, stats).has(plain(w)))
+      .slice(0, 5),
     myTopEmojis: me.topEmojis.slice(0, 3).map(([e]) => e),
   };
 }
