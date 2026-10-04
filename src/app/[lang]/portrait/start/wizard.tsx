@@ -203,21 +203,45 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
     try {
       localStorage.setItem("rk_email", email.trim());
     } catch {}
-    const form = new FormData();
-    form.set(
-      "meta",
-      JSON.stringify({
-        lang,
-        note: note.trim(),
-        email: email.trim(),
-        meName: meName.trim(),
-        chats: items.map((i, k) => ({ relation: i.relation, label: labelOf(i, k), me: mine[i.key], ...(i.fromChatId ? { fromChatId: i.fromChatId } : {}) })),
-      }),
-    );
-    items.forEach((i, k) => i.file && form.set(`file${k}`, i.file));
     try {
-      const res = await fetch("/api/portraits", { method: "POST", body: form });
-      const data = await res.json();
+      // Each file goes straight to storage (several big chats exceed what one request can carry)
+      const files = items.filter((i) => i.file);
+      const keys = new Map<string, string>();
+      if (files.length) {
+        const res = await fetch("/api/portraits/uploads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ count: files.length }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(errorText(t, data.error));
+        for (const [k, it] of files.entries()) {
+          const { key, url } = data.uploads[k] as { key: string; url: string };
+          const put = await fetch(url, { method: "PUT", headers: { "Content-Type": it.file!.type || "application/octet-stream" }, body: it.file });
+          if (!put.ok) throw new Error(t.errors.connection);
+          keys.set(it.key, key);
+        }
+      }
+      const res = await fetch("/api/portraits", {
+        method: "POST",
+        body: (() => {
+          const form = new FormData();
+          form.set(
+            "meta",
+            JSON.stringify({
+              lang,
+              note: note.trim(),
+              email: email.trim(),
+              meName: meName.trim(),
+              chats: items.map((i, k) => ({
+                relation: i.relation,
+                label: labelOf(i, k),
+                me: mine[i.key],
+                ...(i.fromChatId ? { fromChatId: i.fromChatId } : { upload: keys.get(i.key) }),
+              })),
+            }),
+          );
+          return form;
+        })(),
+      });
+      // A proxy error page isn't JSON: say something readable instead of the browser's parse error
+      const data = await res.json().catch(() => ({ error: res.status === 413 ? "tooBig" : "generic" }));
       if (!res.ok) throw new Error(errorText(t, data.error));
       router.push(path(`/p/${data.id}`));
     } catch (e) {

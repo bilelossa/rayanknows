@@ -5,17 +5,18 @@ import { OFFERED_REPORT_LANGS, type ParsedChat, type ReportLang } from "@/lib/ch
 import { createPortrait, renameUploader } from "@/lib/portrait/store";
 import { MAX_CHATS, MIN_CHATS, RELATIONS, type PortraitChat, type Relation } from "@/lib/portrait/types";
 import { ensureSession } from "@/lib/session";
-import { getRecord, loadChat } from "@/lib/store";
+import { db, getRecord, loadChat } from "@/lib/store";
 import { visitor } from "@/lib/visitor";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const maxDuration = 60;
 
-type ChatMeta = { relation: Relation; label: string; me: string; fromChatId?: string };
+type ChatMeta = { relation: Relation; label: string; me: string; fromChatId?: string; upload?: string };
 
-// Creates a portrait from 2 to 5 conversations: files "file0".."file4" (WhatsApp export or Instagram
-// bundle, like /api/chats) or a chat this browser already uploaded ("fromChatId"), described in "meta".
+// Creates a portrait from 2 to 5 conversations, described in "meta": each one is a file the browser put
+// in storage first ("upload", see ./uploads: requests can't carry several big chats), or a chat this
+// browser already uploaded ("fromChatId"). Small files may still come inline as "file0".."file4".
 export async function POST(request: Request) {
   const form = await request.formData();
   let meta: { lang: ReportLang; note?: string; email?: string; meName: string; chats: ChatMeta[] };
@@ -43,6 +44,13 @@ export async function POST(request: Request) {
         if (!record || record.ownerSession !== session) return Response.json({ error: "notFound" }, { status: 404 });
         chat = await loadChat(record.id);
         fromChatId = record.id;
+      } else if (c.upload) {
+        // Only this browser's own uploads
+        if (!c.upload.startsWith(`incoming/${session}/`)) return Response.json({ error: "notFound" }, { status: 404 });
+        const { data, error } = await db().storage.from("chats").download(c.upload);
+        if (error || !data) return Response.json({ error: "noFile" }, { status: 400 });
+        if (data.size > MAX_UPLOAD_BYTES) return Response.json({ error: "tooBig" }, { status: 413 });
+        chat = await loadExport(new Uint8Array(await data.arrayBuffer()));
       } else {
         const file = form.get(`file${i}`);
         if (!(file instanceof File)) return Response.json({ error: "noFile" }, { status: 400 });
@@ -81,5 +89,8 @@ export async function POST(request: Request) {
     ipHash: ip,
     country: (await visitor()).country,
   });
+  // The raw uploads are no longer needed: each chat was re-saved with the portrait
+  const incoming = meta.chats.map((c) => c.upload).filter((k): k is string => !!k);
+  if (incoming.length) await db().storage.from("chats").remove(incoming).catch(() => null);
   return Response.json({ id: record.id });
 }

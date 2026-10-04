@@ -42,7 +42,14 @@ function namesOf(chat: Pick<PortraitChat, "label">, stats: ChatStats) {
   return names;
 }
 
-export function facetOf(chat: Pick<PortraitChat, "n" | "label" | "relation" | "source" | "me">, stats: ChatStats): Facet | null {
+/** Every name in a portrait (participants and labels of all its conversations), kept out of "their words" */
+export function portraitNames(chats: Pick<PortraitChat, "label" | "participants">[]) {
+  const names = new Set<string>();
+  for (const c of chats) for (const n of [c.label, ...Object.keys(c.participants), ...Object.values(c.participants)]) for (const w of n.split(/[^\p{L}]+/u)) if (w) names.add(plain(w));
+  return names;
+}
+
+export function facetOf(chat: Pick<PortraitChat, "n" | "label" | "relation" | "source" | "me">, stats: ChatStats, exclude: Set<string> = new Set()): Facet | null {
   const me = stats.participants.find((p) => p.alias === chat.me);
   if (!me) return null;
   const others = stats.participants.filter((p) => p.alias !== chat.me);
@@ -69,7 +76,7 @@ export function facetOf(chat: Pick<PortraitChat, "n" | "label" | "relation" | "s
     myQuestions: me.questions,
     myTopWords: me.topWords
       .map(([w]) => w)
-      .filter((w) => !namesOf(chat, stats).has(plain(w)))
+      .filter((w) => !namesOf(chat, stats).has(plain(w)) && !exclude.has(plain(w)))
       .slice(0, 5),
     myTopEmojis: me.topEmojis.slice(0, 3).map(([e]) => e),
   };

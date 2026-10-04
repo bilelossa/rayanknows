@@ -4,7 +4,7 @@ import { mergedChat, portraitNotes, streamPortrait, type PortraitInput } from ".
 import { fixQuotes } from "../ai/quotes";
 import { sendAlert, sendReportReady } from "../email";
 import { pdfFileName, renderReportPdf } from "../pdf/report-pdf";
-import { facetOf } from "./compare";
+import { facetOf, portraitNames } from "./compare";
 import { getPortrait, loadPortraitChats, updatePortrait } from "./store";
 import type { PortraitRecord } from "./types";
 
@@ -21,7 +21,7 @@ export async function portraitInput(record: PortraitRecord): Promise<PortraitInp
     userNote: record.userNote,
     chats: record.chats,
     messages,
-    facets: record.chats.map((c) => facetOf({ ...c, me: record.meName }, c.stats)).filter((f) => f !== null),
+    facets: record.chats.map((c) => facetOf({ ...c, me: record.meName }, c.stats, portraitNames(record.chats))).filter((f) => f !== null),
   };
 }
 
