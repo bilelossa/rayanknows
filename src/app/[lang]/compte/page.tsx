@@ -15,6 +15,9 @@ export default async function AccountPage(props: PageProps<"/[lang]/compte">) {
   const session = await getSession();
   const records = session ? await listRecordsForSession(session) : [];
   const email = records.find((r) => r.email)?.email;
+  const p = messages(locale).portrait;
+  // Only a report paid by card gives the portrait deduction
+  const bought = records.some((r) => r.payment?.method === "card");
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -52,6 +55,18 @@ export default async function AccountPage(props: PageProps<"/[lang]/compte">) {
               </Link>
             );
           })}
+          <Link href={`/${locale}/portrait`} className="group flex items-center gap-4 border-b border-line bg-[#fff3ec] p-4 transition hover:bg-[#ffe9dc]">
+            <span className="flex -space-x-2.5" aria-hidden>
+              {["#e1306c", "#8b5cf6", "#20b8a6"].map((c) => (
+                <span key={c} className="h-9 w-9 rounded-full ring-2 ring-[#fff3ec]" style={{ background: c }} />
+              ))}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-semibold">{p.accountTitle}</span>
+              <span className="block text-[14px] text-accent">{bought ? p.accountText : p.upsellText}</span>
+            </span>
+            <span className="text-xl text-accent">›</span>
+          </Link>
           <Link href={`/${locale}/start`} className="group flex items-center gap-4 p-4 transition hover:bg-soft/60">
             <RayanAvatar size={44} />
             <span className="flex-1 text-lg font-semibold">{t.newChat}</span>
