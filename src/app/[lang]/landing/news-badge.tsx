@@ -14,23 +14,19 @@ export function NewsBadge() {
     const id = setInterval(() => setI((n) => (n + 1) % 2), 3600);
     return () => clearInterval(id);
   }, []);
+  // "Nouveau : tes DM Instagram aussi" -> a "Nouveau" tag + "tes DM Instagram aussi"
+  const [tag, igText] = t.home.newBadge.includes(":") ? t.home.newBadge.split(/\s*:\s*/, 2) : ["", t.home.newBadge];
   const slides = [
     {
       href: path("/start"),
       ring: "linear-gradient(90deg, #f9a03f, #e1306c, #833ab4, #f9a03f)",
       icon: <InstagramIcon className="h-5 w-5" />,
-      text: t.home.newBadge,
+      text: igText.charAt(0).toUpperCase() + igText.slice(1),
     },
     {
       href: path("/portrait"),
       ring: "linear-gradient(90deg, #ff5a1f, #e1306c, #8b5cf6, #20b8a6, #ff5a1f)",
-      icon: (
-        <span className="flex -space-x-1.5" aria-hidden>
-          {["#e1306c", "#8b5cf6", "#20b8a6"].map((c) => (
-            <span key={c} className="h-4 w-4 rounded-full ring-2 ring-white" style={{ background: c }} />
-          ))}
-        </span>
-      ),
+      icon: <span aria-hidden className="text-base leading-none">👥</span>,
       text: t.portrait.homeBadge,
     },
   ];
@@ -43,7 +39,8 @@ export function NewsBadge() {
       className="news-badge inline-flex max-w-full items-center rounded-full p-[2px] text-sm font-semibold"
       style={{ backgroundImage: s.ring }}
     >
-      <span className="news-flip flex min-w-0 items-center gap-2 rounded-full bg-white px-4 py-1.5">
+      <span className="news-flip flex min-w-0 items-center gap-2 rounded-full bg-white py-1.5 pl-1.5 pr-4">
+        {tag && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">{tag}</span>}
         {s.icon}
         <span className="truncate">{s.text}</span>
         <span className="text-accent">→</span>
