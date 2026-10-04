@@ -109,7 +109,14 @@ export default async function Home(props: PageProps<"/[lang]">) {
           <FinalCta />
         </section>
 
-        <nav className="mt-14 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted">
+        <p className="mt-12 text-center text-[15px] text-muted">
+          {t.portrait.footerLine}{" "}
+          <Link href={path("/portrait")} className="font-semibold text-accent underline-offset-4 hover:underline">
+            {t.portrait.footerLink}
+          </Link>
+        </p>
+
+        <nav className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted">
           <Link href={path("")}>{t.footer.home}</Link>
           <Link href={path("/compte")}>{t.footer.account}</Link>
           <a href="#faq">{t.footer.faq}</a>

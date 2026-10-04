@@ -23,6 +23,7 @@ export default async function DevPaywall() {
           shareUrl=""
           reviewed={false}
           look="instagram"
+          paidByCard
           initial={{ preview, report: null, reportStatus: "none", suggestions: null, followUps: [] }}
         />
       </main>
