@@ -33,14 +33,14 @@ async function logout() {
 
 /** Payments (with Stripe's fees) and completed checkouts, including 100 % promo codes.
  * Buyers pay in their own currency; amounts here are what reached the Stripe balance, in euros. */
-async function stripeSince(since: Date): Promise<Pick<DashboardData, "fees" | "checkouts"> & { error: string | null }> {
+async function stripeSince(since: Date): Promise<Pick<DashboardData, "fees" | "checkouts" | "starts"> & { error: string | null }> {
   const client = payments();
-  if (!client) return { fees: [], checkouts: [], error: "Stripe non configuré" };
+  if (!client) return { fees: [], checkouts: [], starts: [], error: "Stripe non configuré" };
   try {
     const gte = Math.floor(since.getTime() / 1000);
     const [charges, sessions] = await Promise.all([
       client.balanceTransactions.list({ created: { gte }, type: "charge", limit: 100, expand: ["data.source"] }).autoPagingToArray({ limit: 5000 }),
-      client.checkout.sessions.list({ created: { gte }, status: "complete", limit: 100 }).autoPagingToArray({ limit: 5000 }),
+      client.checkout.sessions.list({ created: { gte }, limit: 100 }).autoPagingToArray({ limit: 5000 }),
     ]);
     const eurByIntent = new Map<string, number>();
     for (const c of charges) {
@@ -49,7 +49,11 @@ async function stripeSince(since: Date): Promise<Pick<DashboardData, "fees" | "c
     }
     return {
       fees: charges.map((c) => ({ t: c.created * 1000, fee: c.fee / 100 })),
-      checkouts: sessions.map((s) => {
+      // Every report checkout opened, paid or not: who saw the price on Stripe and who left
+      starts: sessions
+        .filter((s) => s.metadata?.type === "report" && s.metadata.chatId)
+        .map((s) => ({ t: s.created * 1000, chatId: s.metadata!.chatId, country: s.metadata!.country || null, done: s.status === "complete" })),
+      checkouts: sessions.filter((s) => s.status === "complete").map((s) => {
         const intent = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id;
         return {
           t: s.created * 1000,
@@ -63,7 +67,7 @@ async function stripeSince(since: Date): Promise<Pick<DashboardData, "fees" | "c
       error: null,
     };
   } catch (error) {
-    return { fees: [], checkouts: [], error: error instanceof Error ? error.message : String(error) };
+    return { fees: [], checkouts: [], starts: [], error: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -95,6 +99,7 @@ async function load(): Promise<DashboardData> {
     stripeError: stripe.error,
     fees: stripe.fees,
     checkouts: stripe.checkouts,
+    starts: stripe.starts,
     chats: chats.map((c) => ({
       t: Date.parse(c.createdAt),
       names: c.names,

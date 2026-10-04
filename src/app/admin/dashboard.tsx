@@ -16,6 +16,8 @@ export type DashboardData = {
   fees: { t: number; fee: number }[];
   /** amount in euros, as received; country from Vercel geolocation at checkout */
   checkouts: { t: number; amount: number; type: "report" | "followup"; free: boolean; country: string | null }[];
+  /** Report checkouts opened on Stripe (several per chat when someone comes back) */
+  starts: { t: number; chatId: string; country: string | null; done: boolean }[];
   chats: {
     t: number;
     names: string;
@@ -150,6 +152,12 @@ function metrics(d: DashboardData, from: number, to: number) {
   const inRange = (t: number) => t >= from && t < to;
   const chats = d.chats.filter((c) => inRange(c.t));
   const checkouts = d.checkouts.filter((c) => inRange(c.t));
+  // One per conversation: paid if any of its checkouts went through
+  const starts = new Map<string, { country: string | null; done: boolean }>();
+  for (const s of d.starts.filter((s) => inRange(s.t))) {
+    const prev = starts.get(s.chatId);
+    starts.set(s.chatId, { country: s.country, done: s.done || !!prev?.done });
+  }
   const sales = checkouts.filter((c) => !c.free && c.amount > 0);
   const revenue = sales.reduce((a, c) => a + c.amount, 0);
   const fees = d.fees.filter((f) => inRange(f.t)).reduce((a, f) => a + f.fee, 0);
@@ -183,6 +191,8 @@ function metrics(d: DashboardData, from: number, to: number) {
     freeCost: chats.filter((c) => !c.paid).reduce((a, c) => a + c.reader + c.writer, 0),
     chats,
     salesList: sales,
+    starts: [...starts.values()],
+    started: starts.size,
   };
 }
 
@@ -613,6 +623,7 @@ function Funnel({ m }: { m: Metrics }) {
   const steps = [
     { label: "Conversations envoyées", value: m.uploads, color: "#3f3f46" },
     { label: "Aperçus lus", value: m.previews, color: C.violet },
+    { label: "Paiements commencés", value: m.started, color: C.blue },
     { label: "Rapports payés", value: m.paid, color: C.accent },
     { label: "Approfondissements", value: m.followUps, color: C.amber },
   ];
@@ -658,10 +669,10 @@ const flag = (code: string) => String.fromCodePoint(...[...code.toUpperCase()].m
 
 /** Conversion and revenue per visitor country, with the price that country sees today */
 function Countries({ m }: { m: Metrics }) {
-  const rows = new Map<string, { uploads: number; previews: number; paid: number; revenue: number }>();
+  const rows = new Map<string, { uploads: number; previews: number; started: number; left: number; paid: number; revenue: number }>();
   const row = (c: string | null) => {
     const key = c ?? "?";
-    if (!rows.has(key)) rows.set(key, { uploads: 0, previews: 0, paid: 0, revenue: 0 });
+    if (!rows.has(key)) rows.set(key, { uploads: 0, previews: 0, started: 0, left: 0, paid: 0, revenue: 0 });
     return rows.get(key)!;
   };
   for (const c of m.chats) {
@@ -671,17 +682,24 @@ function Countries({ m }: { m: Metrics }) {
     if (c.paid) r.paid++;
   }
   for (const s of m.salesList) row(s.country).revenue += s.amount;
+  for (const s of m.starts) {
+    const r = row(s.country);
+    r.started++;
+    if (!s.done) r.left++;
+  }
   const list = [...rows.entries()].sort((a, b) => b[1].revenue - a[1].revenue || b[1].previews - a[1].previews);
   if (!list.length) return <p className="text-sm" style={{ color: C.muted }}>Pas encore de conversations.</p>;
   return (
     <div className="-mx-1 overflow-x-auto">
-      <table className="w-full min-w-[640px] text-sm tabular-nums">
+      <table className="w-full min-w-[820px] text-sm tabular-nums">
         <thead>
           <tr className="text-left text-xs" style={{ color: C.muted }}>
             <th className="px-1 pb-2 font-normal">Pays</th>
             <th className="px-1 pb-2 font-normal">Prix du rapport</th>
             <th className="px-1 pb-2 text-right font-normal">Conversations</th>
             <th className="px-1 pb-2 text-right font-normal">Aperçus</th>
+            <th className="px-1 pb-2 text-right font-normal" title="Ont cliqué sur payer et vu le prix sur Stripe">Paiements commencés</th>
+            <th className="px-1 pb-2 text-right font-normal" title="Ont vu le prix sur Stripe et sont partis sans payer">Abandon</th>
             <th className="px-1 pb-2 text-right font-normal">Payés</th>
             <th className="px-1 pb-2 text-right font-normal">Conversion</th>
             <th className="px-1 pb-2 text-right font-normal">CA</th>
@@ -705,6 +723,8 @@ function Countries({ m }: { m: Metrics }) {
                 </td>
                 <td className="px-1 py-2 text-right">{int(r.uploads)}</td>
                 <td className="px-1 py-2 text-right">{int(r.previews)}</td>
+                <td className="px-1 py-2 text-right">{int(r.started)}</td>
+                <td className="px-1 py-2 text-right" style={{ color: r.started >= 5 && r.left / r.started > 0.6 ? C.red : undefined }}>{r.started ? pct(r.left / r.started) : "—"}</td>
                 <td className="px-1 py-2 text-right">{int(r.paid)}</td>
                 <td className="px-1 py-2 text-right">{r.previews ? pct(r.paid / r.previews) : "—"}</td>
                 <td className="px-1 py-2 text-right">{eur(r.revenue)}</td>

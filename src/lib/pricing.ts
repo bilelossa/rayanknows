@@ -43,14 +43,14 @@ const ZONES = {
     currency: "usd",
     report: 1099,
     followUp: 899,
-    countries: "HU BG RS BA MK AL MD UA GE AM TR ZA AR CL CO PE UY EC CR PA DO GT MY TH CN",
+    countries: "HU BG RS BA MK AL MD UA BY GE AM AZ KZ TR ZA AR CL CO PE UY EC CR PA DO GT JM TT MY TH CN JO LB IQ BW NA MU",
   },
   // Low: the floor (~7 €)
   usdLow: {
     currency: "usd",
     report: 849,
     followUp: 799,
-    countries: "IN PK BD LK NP PH ID VN EG MA DZ TN NG KE GH ET UG TZ SN CI CM BO PY HN NI SV VE",
+    countries: "IN PK BD LK NP PH ID VN KH LA MM MN KG UZ TJ AF YE EG MA DZ TN LY SD NG KE GH ET UG TZ RW SN CI CM CG CD BJ BF ML NE TG GN GA MG MZ ZM ZW MW AO SL LR GM HT BO PY HN NI SV VE CU",
   },
 } satisfies Record<string, Zone>;
 
