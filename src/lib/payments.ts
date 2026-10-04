@@ -5,7 +5,9 @@ import { siteUrl } from "./email";
 import { runFollowUp, runReport } from "./jobs";
 import { messages } from "@/i18n";
 import { sendPurchase, type AdsContext } from "./meta";
-import { priceOf } from "./pricing";
+import { portraitPriceOf, priceOf } from "./pricing";
+import { runPortrait } from "./portrait/jobs";
+import { claimPortrait } from "./portrait/store";
 import { paymentOf } from "./payment-kind";
 import { claimFollowUp, claimReport, type Payment } from "./store";
 
@@ -17,7 +19,10 @@ export function payments() {
   return (stripe ??= new Stripe(process.env.STRIPE_SECRET_KEY));
 }
 
-type Purchase = { chatId: string; type: "report" } | { chatId: string; type: "followup"; followUpId: string };
+type Purchase =
+  | { chatId: string; type: "report" }
+  | { chatId: string; type: "followup"; followUpId: string }
+  | { portraitId: string; type: "portrait" };
 
 /** Stripe Checkout's own page language, from the site language */
 const STRIPE_LOCALE = { fr: "fr", en: "en", es: "es", it: "it", pt: "pt-BR", de: "de" } as const;
@@ -26,7 +31,13 @@ const STRIPE_LOCALE = { fr: "fr", en: "en", es: "es", it: "it", pt: "pt-BR", de:
 export async function createCheckout(
   purchase: Purchase,
   email: string | null,
-  opts: { locale: keyof typeof STRIPE_LOCALE; country: string | null; ads: AdsContext | null },
+  opts: {
+    locale: keyof typeof STRIPE_LOCALE;
+    country: string | null;
+    ads: AdsContext | null;
+    /** Portrait only: this visitor really paid a report by card, so its price is taken off */
+    boughtReport?: boolean;
+  },
 ): Promise<string | null> {
   const client = payments();
   if (!client) {
@@ -34,7 +45,9 @@ export async function createCheckout(
     await startPurchase(purchase, null, { method: "none", amount: 0, currency: "EUR", code: null, discount: 0, sessionId: null, at: new Date().toISOString() });
     return null;
   }
-  const price = priceOf(purchase.type === "report" ? "report" : "followUp", opts.country);
+  const price =
+    purchase.type === "portrait" ? portraitPriceOf(opts.country, !!opts.boughtReport) : priceOf(purchase.type === "report" ? "report" : "followUp", opts.country);
+  const back = purchase.type === "portrait" ? `/${opts.locale}/p/${purchase.portraitId}` : `/${opts.locale}/c/${purchase.chatId}`;
   const names = messages(opts.locale).stripe;
   const session = await client.checkout.sessions.create({
     mode: "payment",
@@ -44,7 +57,10 @@ export async function createCheckout(
         price_data: {
           currency: price.currency,
           unit_amount: price.amount,
-          product_data: { name: purchase.type === "report" ? names.report : names.followUp, images: [`${siteUrl()}/rayan/avatar.webp`] },
+          product_data: {
+            name: purchase.type === "portrait" ? names.portrait : purchase.type === "report" ? names.report : names.followUp,
+            images: [`${siteUrl()}/rayan/avatar.webp`],
+          },
         },
       },
     ],
@@ -55,22 +71,29 @@ export async function createCheckout(
     // Stripe drops undefined values; ads is empty when the buyer refused ad cookies
     metadata: { ...purchase, locale: opts.locale, country: opts.country ?? "", ads: opts.ads ? JSON.stringify(opts.ads) : "" },
     success_url: `${siteUrl()}/api/checkout/return?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${siteUrl()}/${opts.locale}/c/${purchase.chatId}`,
+    cancel_url: `${siteUrl()}${back}`,
   });
   return session.url;
 }
 
-/** Called from the success redirect and from the webhook: whichever comes first starts the generation. */
+/**
+ * Called from the success redirect and from the webhook: whichever comes first starts the generation.
+ * Returns the page to send the buyer to ("/c/<chat>" or "/p/<portrait>").
+ */
 export async function confirmCheckout(sessionId: string): Promise<string | null> {
   const client = payments();
   if (!client) return null;
   const session = await client.checkout.sessions.retrieve(sessionId, { expand: ["discounts.promotion_code"] });
   const meta = session.metadata ?? {};
-  if (!meta.chatId) return null;
+  if (!meta.chatId && !meta.portraitId) return null;
+  const page = meta.portraitId ? `/p/${meta.portraitId}` : `/c/${meta.chatId}`;
   // A 100 % promo code completes the checkout with "no_payment_required"
   if (session.status === "complete" && (session.payment_status === "paid" || session.payment_status === "no_payment_required")) {
-    const purchase: Purchase =
-      meta.type === "followup" ? { chatId: meta.chatId, type: "followup", followUpId: meta.followUpId! } : { chatId: meta.chatId, type: "report" };
+    const purchase: Purchase = meta.portraitId
+      ? { portraitId: meta.portraitId, type: "portrait" }
+      : meta.type === "followup"
+        ? { chatId: meta.chatId, type: "followup", followUpId: meta.followUpId! }
+        : { chatId: meta.chatId, type: "report" };
     const claimed = await startPurchase(purchase, session.id, paymentOf(session));
     // Only the first of the return page and the webhook gets here; 100 % codes aren't sales
     if (claimed && meta.ads && session.amount_total) {
@@ -82,13 +105,13 @@ export async function confirmCheckout(sessionId: string): Promise<string | null>
           currency: session.currency ?? "eur",
           email: session.customer_details?.email ?? null,
           country: meta.country || null,
-          url: `${siteUrl()}/${meta.locale || "en"}/c/${meta.chatId}`,
+          url: `${siteUrl()}/${meta.locale || "en"}${page}`,
           ads,
         }),
       );
     }
   }
-  return meta.chatId;
+  return page;
 }
 
 /** Starts the generation once; true for the call that claimed it */
@@ -98,7 +121,10 @@ export async function startPurchase(
   /** Left out when re-running a report that failed: its payment is already recorded */
   payment?: Payment,
 ): Promise<boolean> {
-  if (purchase.type === "report") {
+  if (purchase.type === "portrait") {
+    if (!(await claimPortrait(purchase.portraitId, stripeSessionId, payment))) return false;
+    after(() => runPortrait(purchase.portraitId));
+  } else if (purchase.type === "report") {
     if (!(await claimReport(purchase.chatId, stripeSessionId, payment))) return false;
     after(() => runReport(purchase.chatId));
   } else {

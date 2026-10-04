@@ -35,12 +35,12 @@ type Props = {
   reviewed: boolean;
   /** Quoted messages are drawn like the app the chat came from */
   look: ChatLook;
-  /** This report was paid by card: the portrait is offered with its price deducted */
-  paidByCard: boolean;
+  /** The portrait as this visitor would pay it (this report's price taken off when paid by card) */
+  portraitPrice: { portrait: string; full: string | null; report: string };
   initial: LiveState;
 };
 
-export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, reviewed, look, paidByCard, initial }: Props) {
+export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, reviewed, look, portraitPrice, initial }: Props) {
   const { t, num } = useI18n();
   const [state, setState] = useState<LiveState>(initial);
   const [paying, setPaying] = useState(false);
@@ -109,12 +109,13 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
         {state.reportStatus === "done" && <FollowUps id={id} participants={participants} me={me} lang={lang} look={look} state={state} setState={setState} />}
         {state.reportStatus === "done" && (
           <PortraitUpsell
-            href={`/${lang === "ar" ? "en" : lang}/portrait`}
+            href={`/${lang === "ar" ? "en" : lang}/portrait/start?from=${id}`}
             title={t.portrait.upsellTitle(Object.entries(participants).find(([a]) => a !== me)?.[1] ?? "")}
             text={t.portrait.upsellText}
             cta={t.portrait.upsellCta}
-            discounted={paidByCard}
-            discountNote={t.portrait.accountText}
+            price={portraitPrice.portrait}
+            full={portraitPrice.full}
+            note={portraitPrice.full ? t.portrait.accountText(portraitPrice.report) : null}
           />
         )}
         {state.reportStatus === "done" && <ReviewForm id={id} alreadySent={reviewed} />}

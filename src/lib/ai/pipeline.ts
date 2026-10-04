@@ -76,7 +76,7 @@ export type ReportInput = {
 };
 
 let anthropic: Anthropic | null = null;
-const client = () => (anthropic ??= new Anthropic());
+export const client = () => (anthropic ??= new Anthropic());
 
 const ctx = (input: ReportInput) =>
   contextBlock({
@@ -325,7 +325,7 @@ function rawExcerpts(blocks: DayBlock[]) {
   return `<raw_excerpts note="A sample of real days, so you can hear their voices and quote exactly.">\n${joinDays(sample)}\n</raw_excerpts>`;
 }
 
-function textOf(message: Anthropic.Message) {
+export function textOf(message: Anthropic.Message) {
   if (message.stop_reason === "refusal") throw new Error("Le modèle a refusé de traiter cette conversation.");
   return message.content
     .filter((b): b is Anthropic.TextBlock => b.type === "text")
@@ -333,7 +333,7 @@ function textOf(message: Anthropic.Message) {
     .join("");
 }
 
-async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T, i: number) => Promise<R>) {
+export async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T, i: number) => Promise<R>) {
   const results: R[] = new Array(items.length);
   let next = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {

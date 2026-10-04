@@ -3,6 +3,8 @@ import { ownedRecord } from "@/lib/access";
 import { siteUrl } from "@/lib/email";
 import { getReviewForChat, listFollowUps } from "@/lib/store";
 import { SiteHeader } from "@/app/components/site-header";
+import { siteLocale } from "@/i18n";
+import { portraitPrices } from "@/lib/portrait/prices";
 import { ChatView } from "./chat-view";
 
 export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
@@ -25,7 +27,7 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
         lang={record.lang}
         reviewed={!!(await getReviewForChat(record.id).catch(() => null))}
         look={record.stats.source === "instagram" ? "instagram" : "whatsapp"}
-        paidByCard={record.payment?.method === "card"}
+        portraitPrice={await portraitPrices(siteLocale(lang), { bought: record.payment?.method === "card" })}
         shareUrl={`${siteUrl()}/${lang}/s/${record.shareId}`}
         initial={{
           preview: record.preview,

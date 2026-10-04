@@ -251,7 +251,7 @@ export async function claimFollowUp(id: string, stripeSessionId: string | null, 
 }
 
 /** Fills in how an older purchase was paid (recorded before payments were stored) */
-export async function savePayment(table: "chats" | "follow_ups", id: string, payment: Payment) {
+export async function savePayment(table: "chats" | "follow_ups" | "portraits", id: string, payment: Payment) {
   const { error } = await db().from(table).update({ payment }).eq("id", id).is("payment", null);
   if (error) throw error;
 }
@@ -528,3 +528,5 @@ export async function optOut(email: string) {
   const { error } = await db().from("email_optouts").upsert({ email: email.toLowerCase() });
   if (error) throw error;
 }
+
+export { db };

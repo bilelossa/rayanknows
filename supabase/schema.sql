@@ -99,3 +99,36 @@ alter table public.chats add column if not exists country text;
 -- "card" is the only real sale (a live Stripe payment); promo = 100 % code, test = Stripe test mode, none = unlocked without Stripe
 alter table public.chats add column if not exists payment jsonb;
 alter table public.follow_ups add column if not exists payment jsonb;
+
+-- "Ton portrait": one report about the uploader, written from 2 to 5 of their conversations.
+-- Each conversation is stored in the chats bucket as portraits/<id>/<n>.json (or reused from a bought report).
+create table if not exists public.portraits (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  owner_session text not null,
+  email text,
+  lang text not null,
+  user_note text,
+  -- [{n, relation, label, source, me, participants, stats, fromChatId?}]
+  chats jsonb not null,
+  -- the uploader's name, the same in every conversation
+  me_name text not null,
+  preview text,
+  report text,
+  -- none | writing | done | error
+  report_status text not null default 'none',
+  paid boolean not null default false,
+  payment jsonb,
+  stripe_session_id text,
+  -- reading notes per conversation, reused if the report is rewritten
+  notes jsonb,
+  usage jsonb not null default '[]'::jsonb,
+  access_key text not null default replace(gen_random_uuid()::text, '-', ''),
+  email_sent_at timestamptz,
+  ip_hash text,
+  country text
+);
+create index if not exists portraits_owner on public.portraits (owner_session);
+alter table public.portraits enable row level security;
+grant select, insert, update, delete on public.portraits to service_role;
+revoke all on public.portraits from anon, authenticated;

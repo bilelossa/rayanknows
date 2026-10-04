@@ -10,7 +10,7 @@ const PEOPLE = [
 ];
 
 /** Home page window onto the second product, placed once the visitor has understood the first one */
-export function PortraitTeaser({ p, href }: { p: Messages["portrait"]; href: string }) {
+export function PortraitTeaser({ p, href, price }: { p: Messages["portrait"]; href: string; price: string }) {
   return (
     <div className="relative overflow-hidden rounded-[32px] bg-[#faf3ea] px-5 pb-7 pt-8 text-center sm:px-8">
       <span aria-hidden className="absolute -left-20 -top-24 h-64 w-64 rounded-full bg-accent/15 blur-3xl" />
@@ -57,7 +57,7 @@ export function PortraitTeaser({ p, href }: { p: Messages["portrait"]; href: str
         {p.teaserCta}
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent transition-transform duration-300 group-hover:translate-x-1">→</span>
       </Link>
-      <p className="relative mt-3 text-sm text-muted">{p.teaserMeta}</p>
+      <p className="relative mt-3 text-sm text-muted">{p.teaserMeta(price)}</p>
       <style>{`
         .teaser-thread { animation: teaser-thread 1.2s linear infinite }
         @keyframes teaser-thread { to { stroke-dashoffset: -22 } }
