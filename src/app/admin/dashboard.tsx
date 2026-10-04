@@ -18,7 +18,8 @@ export type DashboardData = {
   loadedFrom: string;
   stripeError: string | null;
   metaError: string | null;
-  metaConnected: boolean;
+  /** When the Meta spend was last read (live: now; hourly copy: its time); null when Meta isn't connected */
+  metaUpdatedAt: number | null;
   /** Meta ad spend in euros per Paris day (t = midnight) and country */
   spend: { t: number; country: string | null; spend: number; clicks: number }[];
   /** Stripe's fee on each card payment */
@@ -319,7 +320,7 @@ export function Dashboard({
           <Kpi i={1} label="Marge nette" value={cur.margin} prev={prev.margin} format={(n) => eur(n)} spark={series.map((s) => s.margin)} color={C.green} compare={compare}
             foot={cur.revenue ? `${pct(cur.marginRate)} du CA, après pub, Stripe et Claude` : "après pub, Stripe et Claude"} />
           <Kpi i={2} label="Dépenses pub Meta" value={cur.ads} prev={prev.ads} format={(n) => eur(n)} spark={series.map((s) => s.ads)} color={C.red} compare={compare} lowerIsBetter
-            foot={!data.metaConnected ? "Meta pas encore connecté" : cur.ads ? `ROAS ${cur.roas.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} · ${eur(cur.revenue)} pour ${eur(cur.ads)}` : "aucune dépense"} />
+            foot={data.metaUpdatedAt === null ? "Meta pas encore connecté" : cur.ads ? `ROAS ${cur.roas.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} · ${eur(cur.revenue)} pour ${eur(cur.ads)}` : "aucune dépense"} />
           <Kpi i={3} label="Coût pub par vente" value={cur.costPerSale} prev={prev.costPerSale} format={(n) => eur(n)} spark={series.map((s) => s.costPerSale)} color={C.amber} compare={compare} lowerIsBetter
             foot={cur.sales ? `${cur.sales} vente${cur.sales > 1 ? "s" : ""} · panier moyen ${eur(cur.basket)}` : "pas encore de vente"} />
           <Kpi i={4} label="Rapports payés" value={cur.paid} prev={prev.paid} format={int} spark={series.map((s) => s.paid)} color={C.blue} compare={compare}
@@ -368,7 +369,7 @@ export function Dashboard({
         </div>
 
         <p className="mt-6 text-center text-xs" style={{ color: C.muted }}>
-          Coûts Claude convertis à {EUR_PER_USD.toLocaleString("fr-FR")} €/$ · frais Stripe réels · pub Meta par jour (heure de Paris) · actualisation toutes les 30 s
+          Coûts Claude convertis à {EUR_PER_USD.toLocaleString("fr-FR")} €/$ · frais Stripe réels · pub Meta par jour (heure de Paris){data.metaUpdatedAt && data.now - data.metaUpdatedAt > 5 * 60_000 ? `, relevée il y a ${ago(data.now - data.metaUpdatedAt)}` : ""} · actualisation toutes les 30 s
         </p>
       </div>
 

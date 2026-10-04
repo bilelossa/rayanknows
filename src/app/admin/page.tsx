@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { adminLogin, adminLogout, isAdmin } from "@/lib/admin";
 import { payments } from "@/lib/payments";
 import { addDays, daysBetween, dayStart, isDay, parisDay } from "@/lib/paris";
-import { listChatsSince, listFollowUpsSince, listAllReviews, setReviewApproved } from "@/lib/store";
+import { listChatsSince, listFollowUpsSince, listAllReviews, readMetaSpendFile, setReviewApproved } from "@/lib/store";
 import { Dashboard, type DashboardData } from "./dashboard";
 
 // The founder's dashboard: sales, AI costs, and anything that went wrong.
@@ -76,10 +76,16 @@ async function stripeSince(since: Date): Promise<Pick<DashboardData, "fees" | "c
   }
 }
 
-/** Meta ad spend per day and country (ad account in euros, Paris time). Needs META_ADS_TOKEN with ads_read. */
-async function metaSince(since: string): Promise<{ spend: DashboardData["spend"]; error: string | null }> {
+/** Meta ad spend per day and country (ad account in euros, Paris time): live with META_ADS_TOKEN (ads_read),
+ * otherwise the copy that scripts/push-meta-spend.mjs saves every hour */
+async function metaSince(since: string): Promise<{ spend: DashboardData["spend"]; error: string | null; updatedAt: number | null }> {
   const token = process.env.META_ADS_TOKEN;
-  if (!token) return { spend: [], error: null };
+  if (!token) {
+    const file = await readMetaSpendFile().catch(() => null);
+    if (!file) return { spend: [], error: null, updatedAt: null };
+    const spend = file.rows.filter((r) => r.day >= since).map((r) => ({ t: dayStart(r.day), country: r.country, spend: r.spend, clicks: r.clicks }));
+    return { spend, error: null, updatedAt: Date.parse(file.updatedAt) };
+  }
   const account = process.env.META_AD_ACCOUNT_ID ?? "1099645462577216";
   const params = new URLSearchParams({
     level: "account",
@@ -106,9 +112,9 @@ async function metaSince(since: string): Promise<{ spend: DashboardData["spend"]
       }
       url = body.paging?.next;
     }
-    return { spend, error: null };
+    return { spend, error: null, updatedAt: Date.now() };
   } catch (error) {
-    return { spend, error: error instanceof Error ? error.message : String(error) };
+    return { spend, error: error instanceof Error ? error.message : String(error), updatedAt: null };
   }
 }
 
@@ -148,7 +154,7 @@ async function load(range: { from: string; to: string }): Promise<DashboardData>
     loadedFrom: sinceDay,
     stripeError: stripe.error,
     metaError: meta.error,
-    metaConnected: !!process.env.META_ADS_TOKEN,
+    metaUpdatedAt: meta.updatedAt,
     spend: meta.spend,
     fees: stripe.fees,
     checkouts: stripe.checkouts,

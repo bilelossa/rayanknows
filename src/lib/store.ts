@@ -242,6 +242,12 @@ export async function countRecent(opts: { ownerSession?: string; ipHash?: string
 
 // ---------- founder dashboard ----------
 
+/** Meta ad spend saved by scripts/push-meta-spend.mjs (used when the site has no Meta token) */
+export async function readMetaSpendFile(): Promise<{ updatedAt: string; rows: { day: string; country: string | null; spend: number; clicks: number }[] } | null> {
+  const { data } = await db().storage.from(BUCKET).download("admin/meta-spend.json");
+  return data ? JSON.parse(await data.text()) : null;
+}
+
 export type AdminChat = {
   id: string;
   createdAt: string;
