@@ -14,10 +14,10 @@ export default async function PortraitEntryPreview(props: PageProps<"/[lang]/por
       <SiteHeader locale={locale} />
       <main className="mx-auto w-full max-w-xl px-5 pb-20 pt-8">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted">1 · Fin du rapport, client qui a payé par carte</p>
-        <PortraitUpsell href={`/${locale}/portrait`} title={p.upsellTitle("Léa")} text={p.upsellText} cta={p.upsellCta} discounted />
+        <PortraitUpsell href={`/${locale}/portrait`} title={p.upsellTitle("Léa")} text={p.upsellText} cta={p.upsellCta} discountNote={p.accountText} discounted />
 
         <p className="mt-14 text-sm font-semibold uppercase tracking-[0.2em] text-muted">2 · Fin du rapport, code promo ou ancien test</p>
-        <PortraitUpsell href={`/${locale}/portrait`} title={p.upsellTitle("Léa")} text={p.upsellText} cta={p.upsellCta} discounted={false} />
+        <PortraitUpsell href={`/${locale}/portrait`} title={p.upsellTitle("Léa")} text={p.upsellText} cta={p.upsellCta} discountNote={p.accountText} discounted={false} />
 
         <p className="mt-14 text-sm font-semibold uppercase tracking-[0.2em] text-muted">3 · Mon compte</p>
         <div className="mt-4 overflow-hidden rounded-[28px] border border-line bg-white">

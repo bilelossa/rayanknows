@@ -2,7 +2,22 @@ import Link from "next/link";
 import { RayanAvatar } from "./rayan";
 
 /** End of a report: Rayan offers the portrait, at 17 € for someone who really paid this report */
-export function PortraitUpsell({ href, title, text, cta, discounted }: { href: string; title: string; text: string; cta: string; discounted: boolean }) {
+export function PortraitUpsell({
+  href,
+  title,
+  text,
+  cta,
+  discounted,
+  discountNote,
+}: {
+  href: string;
+  title: string;
+  text: string;
+  cta: string;
+  discounted: boolean;
+  /** "your 12.99 € deducted" */
+  discountNote: string;
+}) {
   return (
     <section className="relative mt-14 overflow-hidden rounded-[30px] bg-ink p-6 text-white">
       <span aria-hidden className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-accent/40 blur-3xl" />
@@ -18,17 +33,19 @@ export function PortraitUpsell({ href, title, text, cta, discounted }: { href: s
       </div>
       <p className="relative mt-4 font-serif text-[1.9rem] leading-tight">{title}</p>
       <p className="relative mt-2 text-white/70">{text}</p>
-      <Link href={href} className="group relative mt-5 flex items-center justify-center gap-3 rounded-2xl bg-white px-6 py-4 text-lg font-semibold text-ink">
+      <p className="relative mt-5 flex items-baseline gap-2">
+        {discounted ? (
+          <>
+            <s className="text-white/50">29,99&nbsp;€</s>
+            <span className="font-serif text-[2rem] leading-none text-accent">17&nbsp;€</span>
+            <span className="text-sm text-white/60">{discountNote}</span>
+          </>
+        ) : (
+          <span className="font-serif text-[2rem] leading-none">29,99&nbsp;€</span>
+        )}
+      </p>
+      <Link href={href} className="group relative mt-4 flex items-center justify-center gap-3 rounded-2xl bg-white px-6 py-4 text-lg font-semibold text-ink">
         {cta}
-        <span className="text-[15px] font-medium">
-          {discounted ? (
-            <>
-              <s className="text-muted">29,99 €</s> 17 €
-            </>
-          ) : (
-            "29,99 €"
-          )}
-        </span>
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-white transition-transform group-hover:translate-x-1">→</span>
       </Link>
     </section>
