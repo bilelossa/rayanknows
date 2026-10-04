@@ -7,10 +7,10 @@ import { useI18n } from "@/i18n/client";
 // their chat; dashed threads carry them to him while he reads, then "your portrait" rises underneath.
 
 const SPOTS = [
-  { x: "left-0", y: "top-[18px]", color: "#e1306c", tilt: -5, line: "M 92 64 C 140 90, 160 120, 186 150" },
-  { x: "right-0", y: "top-[6px]", color: "#8b5cf6", tilt: 4, line: "M 288 52 C 250 80, 230 115, 214 150" },
-  { x: "left-[6px]", y: "top-[196px]", color: "#20b8a6", tilt: 3, line: "M 96 214 C 135 205, 160 195, 182 186" },
-  { x: "right-[2px]", y: "top-[204px]", color: "#f59e0b", tilt: -4, line: "M 292 222 C 255 210, 235 196, 218 186" },
+  { emoji: "👩", x: "left-0", y: "top-[18px]", color: "#e1306c", tilt: -5, line: "M 92 64 C 140 90, 160 120, 186 150" },
+  { emoji: "❤️", x: "right-0", y: "top-[6px]", color: "#8b5cf6", tilt: 4, line: "M 288 52 C 250 80, 230 115, 214 150" },
+  { emoji: "💔", x: "left-[6px]", y: "top-[196px]", color: "#20b8a6", tilt: 3, line: "M 96 214 C 135 205, 160 195, 182 186" },
+  { emoji: "🍻", x: "right-[2px]", y: "top-[204px]", color: "#f59e0b", tilt: -4, line: "M 292 222 C 255 210, 235 196, 218 186" },
 ];
 
 export function PortraitStage() {
@@ -48,8 +48,8 @@ export function PortraitStage() {
           <div className="pt-pop" style={{ animationDelay: `${300 + i * 260}ms`, ["--tilt" as string]: `${s.tilt}deg` }}>
             <div className="pt-float w-[118px] rounded-2xl bg-white p-2 shadow-[0_12px_28px_-14px_rgba(0,0,0,0.4)] ring-1 ring-black/5" style={{ animationDelay: `${i * 400}ms` }}>
               <p className="flex items-center gap-1.5 text-[12px] font-bold">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] text-white" style={{ background: s.color }}>
-                  {p.people[i].charAt(0).toUpperCase()}
+                <span className="flex h-5 w-5 items-center justify-center rounded-full text-[11px]" style={{ background: `${s.color}22` }}>
+                  {s.emoji}
                 </span>
                 {p.people[i]}
               </p>

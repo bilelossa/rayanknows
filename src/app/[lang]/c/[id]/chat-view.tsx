@@ -114,6 +114,7 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
             text={t.portrait.upsellText}
             cta={t.portrait.upsellCta}
             discounted={paidByCard}
+            discountNote={t.portrait.accountText}
           />
         )}
         {state.reportStatus === "done" && <ReviewForm id={id} alreadySent={reviewed} />}
