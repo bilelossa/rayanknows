@@ -102,6 +102,18 @@ export default async function PortraitPage(props: PageProps<"/[lang]/portrait">)
           </div>
         </section>
 
+        {/* The way back to the single-chat report */}
+        <Link href={`/${locale}`} className="group mt-4 block rounded-[26px] border border-line bg-white p-5 transition hover:border-ink/30">
+          <span className="flex items-center gap-3">
+            <RayanAvatar size={40} />
+            <span className="text-lg font-semibold">{p.backTitle}</span>
+          </span>
+          <span className="mt-2 block text-muted">{p.backText}</span>
+          <span className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-soft px-4 py-3 font-semibold transition group-hover:bg-ink group-hover:text-white">
+            {p.backCta} <span className="text-accent">→</span>
+          </span>
+        </Link>
+
         {/* A few questions, as Rayan's answers */}
         <section className="mt-16 flex flex-col gap-3">
           {p.faq.map((f) => (
