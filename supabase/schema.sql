@@ -94,3 +94,34 @@ update public.chats set nudge_sent_at = now() where nudge_sent_at is null;
 
 -- Visitor country (Vercel geolocation) at upload: conversion and revenue per country in /admin
 alter table public.chats add column if not exists country text;
+
+-- Creator program: applications from /creators, sorted by the founder in /admin/creators
+create table if not exists public.creator_applications (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  first_name text not null,
+  email text not null unique,
+  country text,
+  -- Visitor country (Vercel geolocation), to spot answers that don't match
+  ip_country text,
+  languages text[] not null default '{}',
+  tiktok text,
+  instagram text,
+  video_url text,
+  -- "new" (fresh account) | "lt1k" | "1k-10k" | "10k-50k" | "50k+"
+  followers text,
+  pitch text not null,
+  -- Page language (en, fr, es): replies are written in it
+  lang text not null default 'en',
+  -- new | shortlist | trial | team | rejected
+  status text not null default 'new',
+  score int check (score between 1 and 10),
+  notes text,
+  ip_hash text
+);
+create index if not exists creator_applications_created_idx on public.creator_applications (created_at desc);
+create index if not exists creator_applications_ip_idx on public.creator_applications (ip_hash, created_at desc);
+alter table public.creator_applications enable row level security;
+grant select, insert, update, delete on public.creator_applications to service_role;
+revoke all on public.creator_applications from anon, authenticated;

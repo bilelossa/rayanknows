@@ -471,3 +471,118 @@ export async function optOut(email: string) {
   const { error } = await db().from("email_optouts").upsert({ email: email.toLowerCase() });
   if (error) throw error;
 }
+
+// ---------- creator applications (/creators, sorted in /admin/creators) ----------
+
+export type CreatorStatus = "new" | "shortlist" | "trial" | "team" | "rejected";
+
+export type CreatorApplication = {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  firstName: string;
+  email: string;
+  country: string | null;
+  ipCountry: string | null;
+  languages: string[];
+  tiktok: string | null;
+  instagram: string | null;
+  videoUrl: string | null;
+  followers: string | null;
+  pitch: string;
+  lang: string;
+  status: CreatorStatus;
+  score: number | null;
+  notes: string | null;
+};
+
+type CreatorRow = {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  first_name: string;
+  email: string;
+  country: string | null;
+  ip_country: string | null;
+  languages: string[] | null;
+  tiktok: string | null;
+  instagram: string | null;
+  video_url: string | null;
+  followers: string | null;
+  pitch: string;
+  lang: string;
+  status: CreatorStatus;
+  score: number | null;
+  notes: string | null;
+};
+
+const fromCreatorRow = (r: CreatorRow): CreatorApplication => ({
+  id: r.id,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+  firstName: r.first_name,
+  email: r.email,
+  country: r.country,
+  ipCountry: r.ip_country,
+  languages: r.languages ?? [],
+  tiktok: r.tiktok,
+  instagram: r.instagram,
+  videoUrl: r.video_url,
+  followers: r.followers,
+  pitch: r.pitch,
+  lang: r.lang,
+  status: r.status,
+  score: r.score,
+  notes: r.notes,
+});
+
+/** Applying again with the same email updates the application (and keeps the founder's status, score and notes) */
+export async function saveCreatorApplication(a: Omit<CreatorApplication, "id" | "createdAt" | "updatedAt" | "status" | "score" | "notes"> & { ipHash: string }) {
+  const { data: before } = await db().from("creator_applications").select("id").eq("email", a.email.toLowerCase()).maybeSingle();
+  const { data, error } = await db()
+    .from("creator_applications")
+    .upsert(
+      {
+        first_name: a.firstName,
+        email: a.email.toLowerCase(),
+        country: a.country,
+        ip_country: a.ipCountry,
+        languages: a.languages,
+        tiktok: a.tiktok,
+        instagram: a.instagram,
+        video_url: a.videoUrl,
+        followers: a.followers,
+        pitch: a.pitch,
+        lang: a.lang,
+        ip_hash: a.ipHash,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "email" },
+    )
+    .select()
+    .single<CreatorRow>();
+  if (error) throw error;
+  return { application: fromCreatorRow(data), again: !!before };
+}
+
+export async function countRecentCreatorApplications(ipHash: string, since: string) {
+  const { count, error } = await db()
+    .from("creator_applications")
+    .select("id", { count: "exact", head: true })
+    .eq("ip_hash", ipHash)
+    .gte("updated_at", since);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+export async function listCreatorApplications(limit = 500): Promise<CreatorApplication[]> {
+  const { data, error } = await db().from("creator_applications").select().order("created_at", { ascending: false }).limit(limit).returns<CreatorRow[]>();
+  if (error) throw error;
+  return (data ?? []).map(fromCreatorRow);
+}
+
+export async function updateCreatorApplication(id: string, patch: { status?: CreatorStatus; score?: number | null; notes?: string | null }) {
+  if (!UUID.test(id)) return;
+  const { error } = await db().from("creator_applications").update(patch).eq("id", id);
+  if (error) throw error;
+}

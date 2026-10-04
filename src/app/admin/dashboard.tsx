@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChatKind } from "@/lib/chat/types";
@@ -289,6 +290,9 @@ export function Dashboard({
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <Link href="/admin/creators" className="rounded-full px-3 py-2 text-sm" style={{ color: C.muted }}>
+              Créateurs
+            </Link>
             <DateRangePicker value={range} today={today} onChange={pick} />
             <form action={logout}>
               <button className="rounded-full px-3 py-2 text-sm" style={{ color: C.muted }}>

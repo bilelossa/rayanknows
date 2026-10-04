@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { I18nProvider } from "@/i18n/client";
 import { isLocale, LOCALES, messages } from "@/i18n";
+import { creatorsCopy, isCreatorLocale } from "@/i18n/creators";
 import { MetaPixel, RefuseAdCookies } from "../components/meta-pixel";
 
 export function generateStaticParams() {
@@ -30,6 +31,11 @@ export default async function LangLayout(props: LayoutProps<"/[lang]">) {
         <a href="mailto:support@rayanknows.com" className="underline">
           support@rayanknows.com
         </a>
+        <div className="mt-2 text-xs">
+          <a href={`/${isCreatorLocale(lang) ? lang : "en"}/creators`} className="underline">
+            {creatorsCopy(lang).footerLink}
+          </a>
+        </div>
         <div className="mt-2 text-xs">
           <RefuseAdCookies />
         </div>

@@ -2,6 +2,8 @@ import "server-only";
 import { Resend } from "resend";
 import { createHmac } from "node:crypto";
 import { messages } from "@/i18n";
+import { creatorsCopy } from "@/i18n/creators";
+import type { CreatorApplication } from "./store";
 import { splitReport } from "./report-format";
 
 // Sent from the one real mailbox (support@, redirected to the founder): its Google account carries Rayan's photo in Gmail
@@ -214,5 +216,49 @@ export async function sendAlert(subject: string, details: string) {
     });
   } catch (error) {
     console.error("sendAlert", error);
+  }
+}
+
+// ---------- creator program ----------
+
+/** "Got your application" to the applicant (in the page's language) + a heads-up to the founder. Never throws. */
+export async function sendCreatorApplicationEmails(a: CreatorApplication, again: boolean) {
+  if (!process.env.RESEND_API_KEY || process.env.NODE_ENV !== "production") return console.warn("creator application", a.email, a.firstName);
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const t = creatorsCopy(a.lang).email;
+  const start = `${siteUrl()}/${a.lang}/start`;
+  const paragraphs = t.body.split("\n\n");
+  const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
+  <div style="max-width:520px;margin:0 auto;padding:32px 20px">
+    <div style="background:#fff;border-radius:20px;padding:28px">
+      <img src="${siteUrl()}/rayan/avatar.webp" width="56" height="56" alt="Rayan" style="border-radius:50%">
+      <h1 style="font-family:Georgia,serif;font-weight:400;font-size:28px;margin:18px 0 8px">${escapeHtml(t.title(a.firstName))}</h1>
+      ${paragraphs.map((p) => `<p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 16px">${escapeHtml(p)}</p>`).join("")}
+      <a href="${start}" style="display:block;margin-top:8px;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${escapeHtml(t.cta)}</a>
+      <p style="font-size:14px;color:#888;margin:22px 0 0">${escapeHtml(t.sign)}</p>
+    </div>
+  </div></body></html>`;
+  const text = [t.title(a.firstName), "", ...paragraphs.flatMap((p) => [p, ""]), `${t.cta} : ${start}`, "", t.sign].join("\n");
+
+  const handles = [a.tiktok && `TikTok : https://www.tiktok.com/@${a.tiktok}`, a.instagram && `Instagram : https://www.instagram.com/${a.instagram}`].filter(Boolean);
+  const founder = [
+    `${a.firstName} <${a.email}>${again ? " (a déjà postulé, candidature mise à jour)" : ""}`,
+    `Pays : ${a.country ?? "—"}${a.ipCountry ? ` (connexion depuis ${a.ipCountry})` : ""} · Langues : ${a.languages.join(", ")} · Abonnés : ${a.followers ?? "—"}`,
+    ...handles,
+    `Vidéo : ${a.videoUrl ?? "—"}`,
+    "",
+    a.pitch,
+    "",
+    `Trier les candidatures : ${siteUrl()}/admin/creators`,
+  ].join("\n");
+
+  try {
+    const sends: Promise<unknown>[] = [
+      resend.emails.send({ from: FROM, to: SUPPORT_EMAIL, replyTo: a.email, subject: `🎬 Candidature créateur : ${a.firstName} (${a.country ?? "?"})`, text: founder }),
+    ];
+    if (!again) sends.push(resend.emails.send({ from: FROM, to: a.email, replyTo: SUPPORT_EMAIL, subject: t.subject, html, text }));
+    await Promise.all(sends);
+  } catch (error) {
+    console.error("creator application emails", error);
   }
 }
