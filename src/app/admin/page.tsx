@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 import { adminLogin, adminLogout, isAdmin } from "@/lib/admin";
 import { payments } from "@/lib/payments";
+import { addDays, daysBetween, dayStart, isDay, parisDay } from "@/lib/paris";
 import { listChatsSince, listFollowUpsSince, listAllReviews, setReviewApproved } from "@/lib/store";
 import { Dashboard, type DashboardData } from "./dashboard";
 
 // The founder's dashboard: sales, AI costs, and anything that went wrong.
-// The server gathers 60 days of raw events; the client buckets them per period and animates.
+// The server gathers raw events for the chosen dates, the period before and the last 60 days;
+// the client buckets them, switches dates instantly when it already has the data, and animates.
 
 export const metadata = { title: "Rayan · Tableau de bord", robots: { index: false, follow: false } };
 
@@ -71,19 +73,63 @@ async function stripeSince(since: Date): Promise<Pick<DashboardData, "fees" | "c
   }
 }
 
-/** 60 days of data (the current period and the one before it), read at request time */
-async function load(): Promise<DashboardData> {
+/** Meta ad spend per day and country (ad account in euros, Paris time). Needs META_ADS_TOKEN with ads_read. */
+async function metaSince(since: string): Promise<{ spend: DashboardData["spend"]; error: string | null }> {
+  const token = process.env.META_ADS_TOKEN;
+  if (!token) return { spend: [], error: null };
+  const account = process.env.META_AD_ACCOUNT_ID ?? "1099645462577216";
+  const params = new URLSearchParams({
+    level: "account",
+    breakdowns: "country",
+    time_increment: "1",
+    fields: "spend,impressions,clicks",
+    time_range: JSON.stringify({ since, until: parisDay(Date.now()) }),
+    limit: "500",
+    access_token: token,
+  });
+  const spend: DashboardData["spend"] = [];
+  try {
+    let url: string | undefined = `https://graph.facebook.com/v24.0/act_${account}/insights?${params}`;
+    while (url) {
+      const res: Response = await fetch(url, { cache: "no-store" });
+      const body = (await res.json()) as {
+        data?: { date_start: string; country: string; spend: string; impressions?: string; clicks?: string }[];
+        paging?: { next?: string };
+        error?: { message: string };
+      };
+      if (body.error) throw new Error(body.error.message);
+      for (const r of body.data ?? []) {
+        spend.push({ t: dayStart(r.date_start), country: r.country === "unknown" ? null : r.country, spend: Number(r.spend), clicks: Number(r.clicks ?? 0) });
+      }
+      url = body.paging?.next;
+    }
+    return { spend, error: null };
+  } catch (error) {
+    return { spend, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Dates from the URL (?from=YYYY-MM-DD&to=YYYY-MM-DD, Paris days); the last 7 days by default */
+function rangeOf(sp: Record<string, string | string[] | undefined>) {
+  const today = parisDay(Date.now());
+  if (isDay(sp.from) && isDay(sp.to) && sp.from <= sp.to && sp.to <= today) return { from: sp.from, to: sp.to };
+  return { from: addDays(today, -6), to: today };
+}
+
+/** Data from the start of the period before the chosen dates (or 60 days ago, if earlier) up to now */
+async function load(range: { from: string; to: string }): Promise<DashboardData> {
   const now = Date.now();
-  const since = new Date(now - 60 * DAY);
-  const [chats, followUps, stripe] = await Promise.all([listChatsSince(since), listFollowUpsSince(since), stripeSince(since)]);
-  // Midnight in Paris (summer and winter time)
-  const paris = new Date(new Date(now).toLocaleString("en-US", { timeZone: "Europe/Paris" }));
-  const todayStart = now - (paris.getHours() * 3600 + paris.getMinutes() * 60 + paris.getSeconds()) * 1000;
+  const today = parisDay(now);
+  const prevFrom = addDays(range.from, -daysBetween(range.from, range.to));
+  const sinceDay = [prevFrom, addDays(today, -60)].sort()[0];
+  const since = new Date(dayStart(sinceDay));
+  const [chats, followUps, stripe, meta] = await Promise.all([listChatsSince(since), listFollowUpsSince(since), stripeSince(since), metaSince(sinceDay)]);
 
   const stuckAfter = 20 * 60_000;
   const problems: DashboardData["problems"] = [];
   for (const c of chats) {
     const who = { names: c.names, t: Date.parse(c.createdAt), email: c.email, id: c.id.slice(0, 8) };
+    if (now - who.t > 60 * DAY) continue;
     if (c.reportStatus === "error") problems.push({ ...who, what: "Rapport en erreur" });
     if (c.reportStatus === "writing" && now - who.t > stuckAfter) problems.push({ ...who, what: "Rapport bloqué en écriture" });
     if (c.reportStatus === "done" && c.email && !c.emailSentAt && who.t > EMAIL_TRACKED_SINCE) problems.push({ ...who, what: "E-mail non envoyé" });
@@ -95,8 +141,12 @@ async function load(): Promise<DashboardData> {
 
   return {
     now,
-    todayStart,
+    range,
+    loadedFrom: sinceDay,
     stripeError: stripe.error,
+    metaError: meta.error,
+    metaConnected: !!process.env.META_ADS_TOKEN,
+    spend: meta.spend,
     fees: stripe.fees,
     checkouts: stripe.checkouts,
     starts: stripe.starts,
@@ -150,5 +200,5 @@ export default async function AdminPage(props: PageProps<"/admin">) {
       </main>
     );
   }
-  return <Dashboard data={await load()} logout={logout} setApproved={setApproved} />;
+  return <Dashboard data={await load(rangeOf(await props.searchParams))} logout={logout} setApproved={setApproved} />;
 }

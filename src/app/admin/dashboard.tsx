@@ -3,15 +3,23 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChatKind } from "@/lib/chat/types";
+import { addDays, dayStart, daysBetween, parisDay } from "@/lib/paris";
 import { priceOf, zoneOf, type ZoneId } from "@/lib/pricing";
+import { DateRangePicker, rangeLabel, type DayRange } from "./date-range";
 
 // Founder dashboard. Raw events come from the server (60 days); everything is bucketed here
-// so switching period is instant, and every number tweens to its new value.
+// so switching dates is instant when the data is already there, and every number tweens to its new value.
 
 export type DashboardData = {
   now: number;
-  todayStart: number;
+  /** Chosen dates (Paris days, inclusive) and the first day the server loaded */
+  range: DayRange;
+  loadedFrom: string;
   stripeError: string | null;
+  metaError: string | null;
+  metaConnected: boolean;
+  /** Meta ad spend in euros per Paris day (t = midnight) and country */
+  spend: { t: number; country: string | null; spend: number; clicks: number }[];
   /** Stripe's fee on each card payment */
   fees: { t: number; fee: number }[];
   /** amount in euros, as received; country from Vercel geolocation at checkout */
@@ -40,7 +48,6 @@ export type DashboardData = {
 
 /** Claude bills in dollars, Stripe pays in euros */
 const EUR_PER_USD = 0.86;
-const DAY = 86_400_000;
 const HOUR = 3_600_000;
 
 const C = {
@@ -66,13 +73,6 @@ const KINDS: Record<ChatKind, { label: string; color: string }> = {
   work: { label: "Travail", color: C.amber },
   other: { label: "Autre", color: C.muted },
 };
-
-const PERIODS = [
-  { id: 1, label: "Aujourd'hui" },
-  { id: 7, label: "7 jours" },
-  { id: 30, label: "30 jours" },
-] as const;
-type PeriodId = (typeof PERIODS)[number]["id"];
 
 const eur = (n: number, digits = 2) =>
   n.toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -131,19 +131,22 @@ function useShown() {
 
 type Bucket = { start: number; end: number; label: string };
 
-function bucketsFor(period: PeriodId, todayStart: number): Bucket[] {
-  if (period === 1) {
-    return Array.from({ length: 24 }, (_, h) => ({ start: todayStart + h * HOUR, end: todayStart + (h + 1) * HOUR, label: `${h}h` }));
+/** Hours for a single day, days up to three months, weeks beyond */
+function bucketsFor(range: DayRange): Bucket[] {
+  const days = daysBetween(range.from, range.to);
+  const start = dayStart(range.from);
+  if (days === 1) return Array.from({ length: 24 }, (_, h) => ({ start: start + h * HOUR, end: start + (h + 1) * HOUR, label: `${h}h` }));
+  const step = days > 92 ? 7 : 1;
+  const out: Bucket[] = [];
+  for (let d = range.from; d <= range.to; d = addDays(d, step)) {
+    const next = addDays(d, step);
+    out.push({
+      start: dayStart(d),
+      end: dayStart(next > range.to ? addDays(range.to, 1) : next),
+      label: new Date(dayStart(d) + 12 * HOUR).toLocaleDateString("fr-FR", { day: "numeric", month: days > 14 ? "numeric" : "short", timeZone: "Europe/Paris" }),
+    });
   }
-  return Array.from({ length: period }, (_, i) => {
-    const start = todayStart - (period - 1 - i) * DAY;
-    const d = new Date(start + 12 * HOUR);
-    return {
-      start,
-      end: start + DAY,
-      label: d.toLocaleDateString("fr-FR", { day: "numeric", month: period === 7 ? "short" : "numeric", timeZone: "Europe/Paris" }),
-    };
-  });
+  return out;
 }
 
 type Metrics = ReturnType<typeof metrics>;
@@ -167,7 +170,9 @@ function metrics(d: DashboardData, from: number, to: number) {
   const previews = chats.filter((c) => c.preview).length;
   const paidCost = paid.reduce((a, c) => a + c.reader + c.writer, 0);
   const aiEur = (reader + writer) * EUR_PER_USD;
-  const margin = revenue - fees - aiEur;
+  const spend = d.spend.filter((x) => inRange(x.t));
+  const ads = spend.reduce((a, x) => a + x.spend, 0);
+  const margin = revenue - fees - aiEur - ads;
   return {
     uploads: chats.length,
     previews,
@@ -183,6 +188,10 @@ function metrics(d: DashboardData, from: number, to: number) {
     writer,
     ai: reader + writer,
     aiEur,
+    ads,
+    roas: ads ? revenue / ads : 0,
+    costPerSale: sales.length ? ads / sales.length : 0,
+    spendList: spend,
     margin,
     marginRate: revenue ? margin / revenue : 0,
     conversion: previews ? paid.length / previews : 0,
@@ -208,7 +217,7 @@ export function Dashboard({
   setApproved: (id: string, approved: boolean) => Promise<void>;
 }) {
   const router = useRouter();
-  const [period, setPeriod] = useState<PeriodId>(7);
+  const [range, setRange] = useState<DayRange>(data.range);
 
   // Live: new numbers every 30 s, they glide to their new value
   useEffect(() => {
@@ -216,15 +225,27 @@ export function Dashboard({
     return () => clearInterval(id);
   }, [router]);
 
-  const buckets = useMemo(() => bucketsFor(period, data.todayStart), [period, data.todayStart]);
+  // New dates: instant when the server already sent that data, otherwise the server loads it
+  const pick = (r: DayRange) => {
+    setRange(r);
+    const url = `/admin?from=${r.from}&to=${r.to}`;
+    if (addDays(r.from, -daysBetween(r.from, r.to)) < data.loadedFrom) router.replace(url, { scroll: false });
+    else window.history.replaceState(null, "", url);
+  };
+
+  const buckets = useMemo(() => bucketsFor(range), [range]);
   const from = buckets[0].start;
-  const to = period === 1 ? data.now + 1 : buckets.at(-1)!.end;
+  // Today only counts up to now, and is compared with the same hours of the period before
+  const to = Math.min(buckets.at(-1)!.end, data.now + 1);
   const len = to - from;
   const cur = useMemo(() => metrics(data, from, to), [data, from, to]);
   const prev = useMemo(() => metrics(data, from - len, from), [data, from, len]);
   const series = useMemo(() => buckets.map((b) => metrics(data, b.start, b.end)), [data, buckets]);
   const updated = new Date(data.now).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
-  const compare = period === 1 ? "vs hier" : `vs ${period} j précédents`;
+  const today = parisDay(data.now);
+  const prevRange = { from: parisDay(from - len), to: parisDay(from - 1) };
+  const compare = range.from === today ? "vs hier à la même heure" : `vs ${rangeLabel(prevRange, today)}`;
+  const key = `${range.from}_${range.to}`;
 
   return (
     <div className="fixed inset-0 z-10 overflow-y-auto" style={{ background: C.bg, color: C.text }}>
@@ -235,7 +256,7 @@ export function Dashboard({
       />
       <div className="relative mx-auto w-full max-w-6xl px-4 pb-24 pt-8 sm:px-6">
         {/* Header */}
-        <header className="dash-rise flex flex-wrap items-end justify-between gap-4">
+        <header className="dash-rise relative z-30 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: C.accent }}>
               Rayan · Pilotage
@@ -250,7 +271,7 @@ export function Dashboard({
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <Segmented value={period} onChange={setPeriod} />
+            <DateRangePicker value={range} today={today} onChange={pick} />
             <form action={logout}>
               <button className="rounded-full px-3 py-2 text-sm" style={{ color: C.muted }}>
                 Quitter
@@ -265,30 +286,40 @@ export function Dashboard({
           </p>
         )}
 
+        {data.metaError && (
+          <p className="mt-4 rounded-xl px-4 py-2 text-sm" style={{ background: "#2a1414", color: C.red }}>
+            Meta : {data.metaError}
+          </p>
+        )}
+
         <Health problems={data.problems} />
 
         {/* KPIs */}
-        <section key={period} className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <section key={key} className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi i={0} label="Chiffre d'affaires" value={cur.revenue} prev={prev.revenue} format={(n) => eur(n)} spark={series.map((s) => s.revenue)} color={C.accent} compare={compare}
             foot={`${cur.sales} vente${cur.sales > 1 ? "s" : ""}${cur.freeCodes ? ` · ${cur.freeCodes} code${cur.freeCodes > 1 ? "s" : ""} 100 %` : ""}`} />
           <Kpi i={1} label="Marge nette" value={cur.margin} prev={prev.margin} format={(n) => eur(n)} spark={series.map((s) => s.margin)} color={C.green} compare={compare}
-            foot={cur.revenue ? `${pct(cur.marginRate)} du CA, après Stripe et Claude` : "après Stripe et Claude"} />
-          <Kpi i={2} label="Rapports payés" value={cur.paid} prev={prev.paid} format={int} spark={series.map((s) => s.paid)} color={C.blue} compare={compare}
+            foot={cur.revenue ? `${pct(cur.marginRate)} du CA, après pub, Stripe et Claude` : "après pub, Stripe et Claude"} />
+          <Kpi i={2} label="Dépenses pub Meta" value={cur.ads} prev={prev.ads} format={(n) => eur(n)} spark={series.map((s) => s.ads)} color={C.red} compare={compare} lowerIsBetter
+            foot={!data.metaConnected ? "Meta pas encore connecté" : cur.ads ? `ROAS ${cur.roas.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} · ${eur(cur.revenue)} pour ${eur(cur.ads)}` : "aucune dépense"} />
+          <Kpi i={3} label="Coût pub par vente" value={cur.costPerSale} prev={prev.costPerSale} format={(n) => eur(n)} spark={series.map((s) => s.costPerSale)} color={C.amber} compare={compare} lowerIsBetter
+            foot={cur.sales ? `${cur.sales} vente${cur.sales > 1 ? "s" : ""} · panier moyen ${eur(cur.basket)}` : "pas encore de vente"} />
+          <Kpi i={4} label="Rapports payés" value={cur.paid} prev={prev.paid} format={int} spark={series.map((s) => s.paid)} color={C.blue} compare={compare}
             foot={`${cur.followUps} approfondissement${cur.followUps > 1 ? "s" : ""}`} />
-          <Kpi i={3} label="Conversion aperçu → achat" value={cur.conversion} prev={prev.conversion} format={pct} spark={series.map((s) => s.conversion)} color={C.violet} compare={compare}
+          <Kpi i={5} label="Conversion aperçu → achat" value={cur.conversion} prev={prev.conversion} format={pct} spark={series.map((s) => s.conversion)} color={C.violet} compare={compare}
             foot={`${cur.paid} sur ${cur.previews} aperçus`} />
-          <Kpi i={4} label="Panier moyen" value={cur.basket} prev={prev.basket} format={(n) => eur(n)} spark={series.map((s) => s.basket)} color={C.amber} compare={compare}
+          <Kpi i={6} label="Panier moyen" value={cur.basket} prev={prev.basket} format={(n) => eur(n)} spark={series.map((s) => s.basket)} color={C.amber} compare={compare}
             foot={cur.followUpRevenue ? `dont ${eur(cur.followUpRevenue)} d'approfondissements` : "rapport + approfondissements"} />
-          <Kpi i={5} label="Coût Claude par rapport" value={cur.costPerReport} prev={prev.costPerReport} format={usd} spark={series.map((s) => s.costPerReport)} color={C.teal} compare={compare} lowerIsBetter
+          <Kpi i={7} label="Coût Claude par rapport" value={cur.costPerReport} prev={prev.costPerReport} format={usd} spark={series.map((s) => s.costPerReport)} color={C.teal} compare={compare} lowerIsBetter
             foot={`aperçus gratuits : ${usd(cur.freeCost)}`} />
         </section>
 
         {/* Main chart */}
-        <Card key={`chart-${period}`} className="mt-3" delay={6} title="Ventes et conversations" right={<Legend items={[["Chiffre d'affaires", C.accent], ["Conversations envoyées", "#3a3a40"]]} />}>
+        <Card key={`chart-${key}`} className="mt-3" delay={6} title="Ventes et conversations" right={<Legend items={[["Chiffre d'affaires", C.accent], ["Conversations envoyées", "#3a3a40"]]} />}>
           <MainChart buckets={buckets} series={series} />
         </Card>
 
-        <div key={`row-${period}`} className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-5">
+        <div key={`row-${key}`} className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-5">
           <Card className="lg:col-span-3" delay={7} title="Entonnoir">
             <Funnel m={cur} />
           </Card>
@@ -316,7 +347,7 @@ export function Dashboard({
         </div>
 
         <p className="mt-6 text-center text-xs" style={{ color: C.muted }}>
-          Coûts Claude convertis à {EUR_PER_USD.toLocaleString("fr-FR")} €/$ · frais Stripe réels · actualisation toutes les 30 s
+          Coûts Claude convertis à {EUR_PER_USD.toLocaleString("fr-FR")} €/$ · frais Stripe réels · pub Meta par jour (heure de Paris) · actualisation toutes les 30 s
         </p>
       </div>
 
@@ -372,28 +403,6 @@ function smooth(pts: (readonly [number, number])[]) {
   return d;
 }
 
-function Segmented({ value, onChange }: { value: PeriodId; onChange: (p: PeriodId) => void }) {
-  const index = PERIODS.findIndex((p) => p.id === value);
-  return (
-    <div className="relative grid grid-cols-3 rounded-full p-1" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-      <span
-        aria-hidden
-        className="absolute bottom-1 top-1 rounded-full transition-transform duration-300 ease-out"
-        style={{ width: "calc((100% - 0.5rem) / 3)", left: "0.25rem", transform: `translateX(${index * 100}%)`, background: C.text }}
-      />
-      {PERIODS.map((p) => (
-        <button
-          key={p.id}
-          onClick={() => onChange(p.id)}
-          className="relative z-10 rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-300 sm:px-4"
-          style={{ color: p.id === value ? C.bg : C.muted }}
-        >
-          {p.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function Health({ problems }: { problems: DashboardData["problems"] }) {
   const [open, setOpen] = useState(false);
@@ -593,6 +602,7 @@ function MainChart({ buckets, series }: { buckets: Bucket[]; series: Metrics[] }
         >
           <p className="mb-1 font-medium">{buckets[hover].label}</p>
           <Row label="Chiffre d'affaires" value={eur(h.revenue)} color={C.accent} />
+          {h.ads > 0 && <Row label="Pub Meta" value={eur(h.ads)} color={C.red} />}
           <Row label="Conversations" value={int(h.uploads)} />
           <Row label="Rapports payés" value={int(h.paid)} />
           <Row label="Coût Claude" value={usd(h.ai)} />
@@ -669,10 +679,10 @@ const flag = (code: string) => String.fromCodePoint(...[...code.toUpperCase()].m
 
 /** Conversion and revenue per visitor country, with the price that country sees today */
 function Countries({ m }: { m: Metrics }) {
-  const rows = new Map<string, { uploads: number; previews: number; started: number; left: number; paid: number; revenue: number }>();
+  const rows = new Map<string, { uploads: number; previews: number; started: number; left: number; paid: number; revenue: number; ads: number; claude: number }>();
   const row = (c: string | null) => {
     const key = c ?? "?";
-    if (!rows.has(key)) rows.set(key, { uploads: 0, previews: 0, started: 0, left: 0, paid: 0, revenue: 0 });
+    if (!rows.has(key)) rows.set(key, { uploads: 0, previews: 0, started: 0, left: 0, paid: 0, revenue: 0, ads: 0, claude: 0 });
     return rows.get(key)!;
   };
   for (const c of m.chats) {
@@ -680,7 +690,9 @@ function Countries({ m }: { m: Metrics }) {
     r.uploads++;
     if (c.preview) r.previews++;
     if (c.paid) r.paid++;
+    r.claude += (c.reader + c.writer) * EUR_PER_USD;
   }
+  for (const x of m.spendList) row(x.country).ads += x.spend;
   for (const s of m.salesList) row(s.country).revenue += s.amount;
   for (const s of m.starts) {
     const r = row(s.country);
@@ -691,7 +703,7 @@ function Countries({ m }: { m: Metrics }) {
   if (!list.length) return <p className="text-sm" style={{ color: C.muted }}>Pas encore de conversations.</p>;
   return (
     <div className="-mx-1 overflow-x-auto">
-      <table className="w-full min-w-[820px] text-sm tabular-nums">
+      <table className="w-full min-w-[980px] text-sm tabular-nums">
         <thead>
           <tr className="text-left text-xs" style={{ color: C.muted }}>
             <th className="px-1 pb-2 font-normal">Pays</th>
@@ -704,6 +716,8 @@ function Countries({ m }: { m: Metrics }) {
             <th className="px-1 pb-2 text-right font-normal">Conversion</th>
             <th className="px-1 pb-2 text-right font-normal">CA</th>
             <th className="px-1 pb-2 text-right font-normal">CA par aperçu</th>
+            <th className="px-1 pb-2 text-right font-normal">Pub Meta</th>
+            <th className="px-1 pb-2 text-right font-normal" title="CA − pub Meta − Claude (hors frais Stripe)">Bénéfice</th>
           </tr>
         </thead>
         <tbody>
@@ -729,6 +743,8 @@ function Countries({ m }: { m: Metrics }) {
                 <td className="px-1 py-2 text-right">{r.previews ? pct(r.paid / r.previews) : "—"}</td>
                 <td className="px-1 py-2 text-right">{eur(r.revenue)}</td>
                 <td className="px-1 py-2 text-right" style={{ color: C.accent }}>{r.previews ? eur(r.revenue / r.previews) : "—"}</td>
+                <td className="px-1 py-2 text-right">{r.ads ? eur(r.ads) : "—"}</td>
+                <td className="px-1 py-2 text-right" style={{ color: r.revenue - r.ads - r.claude < 0 ? C.red : C.green }}>{eur(r.revenue - r.ads - r.claude)}</td>
               </tr>
             );
           })}
@@ -794,8 +810,9 @@ function Kinds({ chats }: { chats: Metrics["chats"] }) {
 
 function Waterfall({ m }: { m: Metrics }) {
   const shown = useShown();
-  const total = Math.max(m.revenue, m.fees + m.aiEur, 0.01);
+  const total = Math.max(m.revenue, m.fees + m.aiEur + m.ads, 0.01);
   const parts = [
+    { label: "Pub Meta", value: m.ads, color: C.red },
     { label: "Frais Stripe", value: m.fees, color: "#6366f1" },
     { label: "Claude · lecture (Haiku)", value: m.reader * EUR_PER_USD, color: C.teal },
     { label: "Claude · écriture (Opus)", value: m.writer * EUR_PER_USD, color: C.blue },
@@ -838,7 +855,7 @@ function Waterfall({ m }: { m: Metrics }) {
       </ul>
       {m.margin < 0 && (
         <p className="mt-3 text-xs" style={{ color: C.red }}>
-          Marge négative sur la période : les aperçus gratuits coûtent plus que ce qui a été vendu.
+          Marge négative sur la période : la pub et les aperçus gratuits coûtent plus que ce qui a été vendu.
         </p>
       )}
     </div>

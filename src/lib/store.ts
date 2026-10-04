@@ -264,7 +264,7 @@ export async function listChatsSince(since: Date): Promise<AdminChat[]> {
     .select("id, created_at, kind, paid, report_status, email, email_sent_at, usage, participants, total:stats->totalMessages, has_preview:preview, country")
     .gte("created_at", since.toISOString())
     .order("created_at", { ascending: false })
-    .limit(2000)
+    .limit(10000)
     .returns<
       (Pick<Row, "id" | "created_at" | "kind" | "paid" | "report_status" | "email" | "email_sent_at" | "usage" | "participants"> & {
         total: number;
