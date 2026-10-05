@@ -39,6 +39,9 @@ const PRICES: Record<string, [number, number]> = {
   "claude-sonnet-5-5": [2, 10],
   "claude-haiku-4-5": [1, 5],
   "claude-fable-5-1": [10, 50],
+  // Fallbacks when the writer declines a chat (see FALLBACKS)
+  "claude-opus-5": [5, 25],
+  "claude-opus-4-8": [5, 25],
   "claude-haiku-4-5-20251001": [1, 5],
 };
 
@@ -64,6 +67,12 @@ export const DEFAULT_WRITER: WriterConfig = {
 };
 
 const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1"]);
+/**
+ * When the writer declines a chat (policy decline on intimate content), the API retries on these, in
+ * order, inside the same call. Opus 5 first: the "default" chain went to the older Opus 4.8, which
+ * misread more and wrote less well.
+ */
+export const FALLBACKS = [{ model: "claude-opus-5" }, { model: "claude-opus-4-8" }];
 const FAST_MODELS = new Set(["claude-opus-5-5"]);
 
 export type ReportInput = {
@@ -76,7 +85,7 @@ export type ReportInput = {
 };
 
 let anthropic: Anthropic | null = null;
-const client = () => (anthropic ??= new Anthropic());
+export const client = () => (anthropic ??= new Anthropic());
 
 const ctx = (input: ReportInput) =>
   contextBlock({
@@ -232,10 +241,10 @@ export async function streamReport(
     output_config: { effort: writer.effort },
     // On a policy decline, the API retries on a fallback model inside the same call
     betas: [
-      ...(withFallback ? ["server-side-fallback-2026-07-01"] : []),
+      ...(withFallback ? ["server-side-fallback-2026-06-01"] : []),
       ...(fast ? ["fast-mode-2026-02-01"] : []),
     ],
-    ...(withFallback ? { fallbacks: "default" as const } : {}),
+    ...(withFallback ? { fallbacks: FALLBACKS } : {}),
     ...(fast ? { speed: "fast" as const } : {}),
     ...(writer.noThinking && writer.model === "claude-sonnet-5-5" ? { thinking: { type: "between_tools" as const } } : {}),
     system: [{ type: "text", text: reportSystemPrompt(input.lang, writer.prompt, writer.prompt === "v1" ? "" : styleBlock()), cache_control: { type: "ephemeral" } }],
@@ -325,7 +334,7 @@ function rawExcerpts(blocks: DayBlock[]) {
   return `<raw_excerpts note="A sample of real days, so you can hear their voices and quote exactly.">\n${joinDays(sample)}\n</raw_excerpts>`;
 }
 
-function textOf(message: Anthropic.Message) {
+export function textOf(message: Anthropic.Message) {
   if (message.stop_reason === "refusal") throw new Error("Le modèle a refusé de traiter cette conversation.");
   return message.content
     .filter((b): b is Anthropic.TextBlock => b.type === "text")
@@ -333,7 +342,7 @@ function textOf(message: Anthropic.Message) {
     .join("");
 }
 
-async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T, i: number) => Promise<R>) {
+export async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T, i: number) => Promise<R>) {
   const results: R[] = new Array(items.length);
   let next = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {

@@ -1,4 +1,5 @@
 import "server-only";
+import { redactChat } from "./chat/redact";
 import { streamReport, suggestFollowUps, usageOf, type ReportInput } from "./ai/pipeline";
 import { fixQuotes } from "./ai/quotes";
 import { sendAlert, sendReportReady } from "./email";
@@ -13,7 +14,8 @@ const FLUSH_MS = 1200;
 
 async function inputFor(record: ChatRecord): Promise<ReportInput> {
   return {
-    chat: await loadChat(record.id),
+    // Links, codes and account details never reach the model (see chat/redact.ts)
+    chat: redactChat(await loadChat(record.id)),
     stats: record.stats,
     kind: record.kind,
     lang: record.lang,
@@ -39,7 +41,14 @@ async function writeWithFlush(
   const final = await run.stream.finalMessage();
   await pending;
   if (final.stop_reason === "refusal") throw new Error("refusal");
-  return { text: final.content.filter((b) => b.type === "text").map((b) => b.text).join(""), final };
+  const handovers = final.content.filter((b) => (b as { type: string }).type === "fallback");
+  if (handovers.length) console.log("report fallback", final.model, JSON.stringify(handovers).slice(0, 300));
+  // Text before and after a mid-stream handover is in separate blocks: never glue two words together
+  const joined = final.content
+    .filter((b) => b.type === "text")
+    .map((b) => b.text)
+    .reduce((all, part) => (all && /\w$/.test(all) && /^\w/.test(part) ? `${all} ${part}` : all + part), "");
+  return { text: joined, final };
 }
 
 /** Writes the paid report. Caller must have claimed it (claimReport). */

@@ -16,8 +16,8 @@ export function siteUrl() {
 }
 
 /** Link that opens the report on any device and restores the session there */
-export function magicLink(chatId: string, accessKey: string) {
-  return `${siteUrl()}/api/open?c=${chatId}&k=${accessKey}`;
+export function magicLink(chatId: string, accessKey: string, kind: "chat" | "portrait" = "chat") {
+  return `${siteUrl()}/api/open?${kind === "portrait" ? "p" : "c"}=${chatId}&k=${accessKey}`;
 }
 
 export async function sendReportReady(opts: {
@@ -28,14 +28,17 @@ export async function sendReportReady(opts: {
   /** Report language: the email is written in it (site languages only, others get English) */
   lang: string;
   followUp?: boolean;
+  /** A portrait: chatId is then the portrait's id, names the people it was written from */
+  portrait?: boolean;
   /** The report as a PDF, attached so people keep it */
   pdf?: { filename: string; content: Buffer };
 }) {
   if (!process.env.RESEND_API_KEY) return { id: null, error: "RESEND_API_KEY manquante" };
   const t = messages(opts.lang).email;
-  const link = magicLink(opts.chatId, opts.accessKey);
-  const subject = opts.followUp ? t.subjectFollowUp : t.subjectReady;
-  const title = opts.followUp ? t.titleFollowUp : t.titleReady;
+  const link = magicLink(opts.chatId, opts.accessKey, opts.portrait ? "portrait" : "chat");
+  const subject = opts.portrait ? t.subjectPortrait : opts.followUp ? t.subjectFollowUp : t.subjectReady;
+  const title = opts.portrait ? t.titlePortrait : opts.followUp ? t.titleFollowUp : t.titleReady;
+  const intro = opts.portrait ? t.introPortrait(opts.names) : t.intro(opts.names);
   const cta = opts.pdf ? t.ctaContinue : t.ctaRead;
   const bold = (text: string) => escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
@@ -43,7 +46,7 @@ export async function sendReportReady(opts: {
     <div style="background:#fff;border-radius:20px;padding:28px">
       <img src="${siteUrl()}/rayan/avatar.webp" width="56" height="56" alt="Rayan" style="border-radius:50%">
       <h1 style="font-family:Georgia,serif;font-weight:400;font-size:28px;margin:18px 0 8px">${escapeHtml(title)}</h1>
-      <p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 18px">${escapeHtml(t.intro(opts.names))}</p>
+      <p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 18px">${escapeHtml(intro)}</p>
       ${opts.pdf ? `<p style="font-size:16px;line-height:1.6;color:#111;margin:0 0 22px">${bold(t.pdfAttached)}</p>` : ""}
       <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${escapeHtml(cta)}</a>
       <p style="font-size:13px;line-height:1.5;color:#888;margin:22px 0 0">${escapeHtml(t.linkNote)}<br><br>${escapeHtml(t.question)}<br><br>${escapeHtml(t.addContact)}</p>
@@ -53,7 +56,7 @@ export async function sendReportReady(opts: {
   const text = [
     title,
     "",
-    t.intro(opts.names),
+    intro,
     opts.pdf ? t.pdfAttached.replace(/\*\*/g, "").replace(/^📎 /, "") : "",
     "",
     `${cta.replace(/ →$/, "")} : ${link}`,

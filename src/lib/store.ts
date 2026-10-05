@@ -251,7 +251,7 @@ export async function claimFollowUp(id: string, stripeSessionId: string | null, 
 }
 
 /** Fills in how an older purchase was paid (recorded before payments were stored) */
-export async function savePayment(table: "chats" | "follow_ups", id: string, payment: Payment) {
+export async function savePayment(table: "chats" | "follow_ups" | "portraits", id: string, payment: Payment) {
   const { error } = await db().from(table).update({ payment }).eq("id", id).is("payment", null);
   if (error) throw error;
 }
@@ -643,3 +643,5 @@ export async function updateCreatorApplication(id: string, patch: { status?: Cre
   const { error } = await db().from("creator_applications").update(patch).eq("id", id);
   if (error) throw error;
 }
+
+export { db };

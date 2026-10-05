@@ -23,14 +23,16 @@ type Props = {
   pdfUrl?: string;
   /** Quoted messages are drawn like the app the chat came from */
   look?: ChatLook;
+  /** Who the report is about, shown next to the kicker (default: the first participants) */
+  about?: string;
 };
 
-export function ReportView({ markdown, participants, uploaderAlias, lang, kicker, shareUrl, pdfUrl, look }: Props) {
+export function ReportView({ markdown, participants, uploaderAlias, lang, kicker, shareUrl, pdfUrl, look, about }: Props) {
   const { t } = useI18n();
   const { title, intro, chapters } = splitReport(markdown);
 
   const order = Object.keys(participants);
-  const names = order.slice(0, 4).join(" & ");
+  const names = about ?? order.slice(0, 4).join(" & ");
   const me = uploaderAlias && participants[uploaderAlias] ? uploaderAlias : null;
 
   const renderSegments = (text: string) =>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ChatLook } from "@/app/components/motion";
+import { PortraitUpsell } from "@/app/components/portrait-upsell";
 import { ReportView } from "@/app/components/report-view";
 import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/errors";
@@ -34,10 +35,12 @@ type Props = {
   reviewed: boolean;
   /** Quoted messages are drawn like the app the chat came from */
   look: ChatLook;
+  /** The portrait as this visitor would pay it (this report's price taken off when paid by card) */
+  portraitPrice: { portrait: string; full: string | null; report: string };
   initial: LiveState;
 };
 
-export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, reviewed, look, initial }: Props) {
+export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, reviewed, look, portraitPrice, initial }: Props) {
   const { t, num } = useI18n();
   const [state, setState] = useState<LiveState>(initial);
   const [paying, setPaying] = useState(false);
@@ -104,6 +107,17 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
         )}
         {state.reportStatus === "error" && <Retry onRetry={unlock} text={t.chat.retryText} button={t.chat.retry} />}
         {state.reportStatus === "done" && <FollowUps id={id} participants={participants} me={me} lang={lang} look={look} state={state} setState={setState} />}
+        {state.reportStatus === "done" && (
+          <PortraitUpsell
+            href={`/${lang === "ar" ? "en" : lang}/portrait/start?from=${id}`}
+            title={t.portrait.upsellTitle(Object.entries(participants).find(([a]) => a !== me)?.[1] ?? "")}
+            text={t.portrait.upsellText}
+            cta={t.portrait.upsellCta}
+            price={portraitPrice.portrait}
+            full={portraitPrice.full}
+            note={portraitPrice.full ? t.portrait.accountText(portraitPrice.report) : null}
+          />
+        )}
         {state.reportStatus === "done" && <ReviewForm id={id} alreadySent={reviewed} />}
       </>
     );
