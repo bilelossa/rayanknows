@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { PROGRAM } from "@/i18n/creators";
+import { PRICES, PROGRAM } from "@/i18n/creators";
 import type { CreatorApplication, CreatorStatus } from "@/lib/store";
 
 const C = {
@@ -272,7 +272,7 @@ function Card({ a, now, patch }: { a: CreatorApplication; now: number; patch: (p
           className="rounded-full px-3.5 py-2 text-sm font-medium"
           style={{ background: C.accent, color: "#fff" }}
         >
-          ✉ Proposer l&apos;essai
+          ✉ Proposer la chauffe
         </a>
         <a
           href={mailto(a, "reject")}
@@ -306,14 +306,14 @@ function Ext({ href, label, accent }: { href: string; label: string; accent?: bo
 
 /** Ready-made replies, in the language of the page they applied from */
 function mailto(a: CreatorApplication, kind: "trial" | "reject") {
-  const p = PROGRAM;
+  const p = { ...PROGRAM, ...(a.lang === "fr" || a.lang === "es" ? PRICES.eur : PRICES.usd) };
   const name = a.firstName.split(" ")[0];
   const lang = a.lang === "fr" || a.lang === "es" ? a.lang : "en";
   const T = {
     en: {
       trial: {
-        subject: "Rayan Knows creators: let's do a trial week 🎬",
-        body: `Hi ${name},\n\nLoved your application, we'd like to do a trial week with you!\n\nHow it works:\n• ${p.trialVideos} videos (20-45 s) with a ready-made Rayan report we send you (a made-up conversation, nothing personal), posted on your TikTok and Reels\n• €${p.trialPay}, paid within 7 days of delivery\n• Bonuses: +€${p.bonus100k} for a video over 100k views, +€${p.bonus1m} over 1 million\n\nCould you reply with:\n1. The week you can start\n2. Your WhatsApp number (for the creators group)\n3. How you'd like to be paid (PayPal, Wise, bank transfer…)\n\nI'll then send you the brief and a one-page agreement.\n\nBilel\nFounder, Rayan Knows`,
+        subject: "Rayan Knows creators: let's start your warm-up week 🎬",
+        body: `Hi ${name},\n\nLoved your application, we'd like to start with you!\n\nHow it works:\n• Warm-up week ($${p.warmupPay}): open a new TikTok + Instagram account just for this, spend 15-20 min a day for 5 days on relationship / texting content, then post ${p.warmupVideos} test videos reacting to a ready-made Rayan report we send you (made-up chat, nothing personal)\n• Trial week ($${p.trialPay}): ${p.weeklyVideos} videos on the warmed-up account, paid if they reach ${p.trialMinViews.toLocaleString("en-US")} views in total\n• Then: ${p.weeklyVideos} videos a week for $${p.weeklyPay}, paid every week\n• Bonuses: +$${p.bonus100k} for a video over 100k views, +$${p.bonus1m} over 1 million\n\nCould you reply with:\n1. The week you can start\n2. Your WhatsApp number (for the creators group)\n3. How you'd like to be paid (PayPal, Wise, bank transfer…)\n\nI'll then send you the brief and a one-page agreement.\n\nBilel\nFounder, Rayan Knows`,
       },
       reject: {
         subject: "Your Rayan Knows creator application",
@@ -322,8 +322,8 @@ function mailto(a: CreatorApplication, kind: "trial" | "reject") {
     },
     fr: {
       trial: {
-        subject: "Créateurs Rayan Knows : on fait une semaine d'essai 🎬",
-        body: `Coucou ${name},\n\nJ'ai adoré ta candidature, on aimerait faire une semaine d'essai avec toi !\n\nComment ça marche :\n• ${p.trialVideos} vidéos (20-45 s) avec un rapport Rayan tout prêt qu'on t'envoie (une conversation inventée, rien de perso), publiées sur ton TikTok et tes Reels\n• ${p.trialPay} €, payés sous 7 jours après la livraison\n• Bonus : +${p.bonus100k} € pour une vidéo à plus de 100 000 vues, +${p.bonus1m} € au-delà du million\n\nTu peux me répondre avec :\n1. La semaine où tu peux commencer\n2. Ton numéro WhatsApp (pour le groupe des créateurs)\n3. Comment tu veux être payé·e (PayPal, Wise, virement…)\n\nJe t'enverrai ensuite le brief et un accord d'une page.\n\nBilel\nFondateur, Rayan Knows`,
+        subject: "Créateurs Rayan Knows : on démarre ta semaine de chauffe 🎬",
+        body: `Coucou ${name},\n\nJ'ai adoré ta candidature, on aimerait commencer avec toi !\n\nComment ça marche :\n• Semaine de chauffe (${p.warmupPay} €) : tu ouvres un nouveau compte TikTok + Instagram rien que pour ça, tu passes 15-20 min par jour pendant 5 jours sur du contenu couple / messages, puis tu postes ${p.warmupVideos} vidéos test en réagissant à un rapport Rayan tout prêt (conversation inventée, rien de perso)\n• Semaine d'essai (${p.trialPay} €) : ${p.weeklyVideos} vidéos sur le compte chauffé, payées si elles font ${p.trialMinViews.toLocaleString("fr-FR")} vues au total\n• Ensuite : ${p.weeklyVideos} vidéos par semaine pour ${p.weeklyPay} €, payées chaque semaine\n• Bonus : +${p.bonus100k} € pour une vidéo à plus de 100 000 vues, +${p.bonus1m} € au-delà du million\n\nTu peux me répondre avec :\n1. La semaine où tu peux commencer\n2. Ton numéro WhatsApp (pour le groupe des créateurs)\n3. Comment tu veux être payé·e (PayPal, Wise, virement…)\n\nJe t'enverrai ensuite le brief et un accord d'une page.\n\nBilel\nFondateur, Rayan Knows`,
       },
       reject: {
         subject: "Ta candidature créateur Rayan Knows",
@@ -332,8 +332,8 @@ function mailto(a: CreatorApplication, kind: "trial" | "reject") {
     },
     es: {
       trial: {
-        subject: "Creadores Rayan Knows: hagamos una semana de prueba 🎬",
-        body: `¡Hola ${name}!\n\nNos encantó tu candidatura, ¡queremos hacer una semana de prueba contigo!\n\nAsí funciona:\n• ${p.trialVideos} videos (20-45 s) con un informe de Rayan ya hecho que te enviamos (una conversación inventada, nada personal), publicados en tu TikTok y tus Reels\n• ${p.trialPay} €, pagados en 7 días tras la entrega\n• Bonos: +${p.bonus100k} € por un video con más de 100.000 visualizaciones, +${p.bonus1m} € a partir del millón\n\nRespóndeme con:\n1. La semana en la que puedes empezar\n2. Tu número de WhatsApp (para el grupo de creadores)\n3. Cómo quieres cobrar (PayPal, Wise, transferencia…)\n\nLuego te mando el brief y un acuerdo de una página.\n\nBilel\nFundador, Rayan Knows`,
+        subject: "Creadores Rayan Knows: empecemos tu semana de calentamiento 🎬",
+        body: `¡Hola ${name}!\n\nNos encantó tu candidatura, ¡queremos empezar contigo!\n\nAsí funciona:\n• Semana de calentamiento (${p.warmupPay} €): abres una cuenta nueva de TikTok + Instagram solo para esto, pasas 15-20 min al día durante 5 días con contenido de pareja / mensajes, y luego publicas ${p.warmupVideos} videos de prueba reaccionando a un informe de Rayan ya hecho (conversación inventada, nada personal)\n• Semana de prueba (${p.trialPay} €): ${p.weeklyVideos} videos en la cuenta calentada, pagados si llegan a ${p.trialMinViews.toLocaleString("es-ES")} visualizaciones en total\n• Luego: ${p.weeklyVideos} videos a la semana por ${p.weeklyPay} €, pagados cada semana\n• Bonos: +${p.bonus100k} € por un video con más de 100.000 visualizaciones, +${p.bonus1m} € a partir del millón\n\nRespóndeme con:\n1. La semana en la que puedes empezar\n2. Tu número de WhatsApp (para el grupo de creadores)\n3. Cómo quieres cobrar (PayPal, Wise, transferencia…)\n\nLuego te mando el brief y un acuerdo de una página.\n\nBilel\nFundador, Rayan Knows`,
       },
       reject: {
         subject: "Tu candidatura de creador en Rayan Knows",

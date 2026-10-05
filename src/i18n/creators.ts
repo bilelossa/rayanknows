@@ -1,5 +1,5 @@
 // The creator program page (/creators) and its emails. English first; French and Spanish too.
-// Other site languages show the English page. Pay is in euros everywhere.
+// Other site languages show the English page. Dollars on the English page, euros on the French and Spanish ones.
 // Creators never film their own chats: we send them a ready-made Rayan report on a made-up conversation.
 
 export const CREATOR_LOCALES = ["en", "fr", "es"] as const;
@@ -8,33 +8,38 @@ export const isCreatorLocale = (v: string | null | undefined): v is CreatorLocal
 
 /** The deal, in one place: the page, the FAQ and the reply templates all read it */
 export const PROGRAM = {
-  trialPay: 60,
-  trialVideos: 7,
-  weeklyPay: 60,
+  /** Week 0: a new account dedicated to Rayan, warmed up in the niche, then a few test videos */
+  warmupVideos: 3,
+  /** Week 1: full pay only if the week's videos reach this many views in total */
+  trialMinViews: 10_000,
   weeklyVideos: 6,
-  /** Bonus per video once it passes these views (on one platform) */
-  bonus100k: 50,
-  bonus1m: 150,
   rightsMonths: 12,
   exclusivityDays: 30,
   replyHours: 48,
   pitchMaxWords: 200,
 };
 
+/** Amounts in dollars on the English page (SideShift pays in dollars), in euros on the French and Spanish ones */
+export const PRICES = {
+  usd: { warmupPay: 20, trialPay: 60, trialFallback: 20, weeklyPay: 70, bonus100k: 55, bonus1m: 165 },
+  eur: { warmupPay: 20, trialPay: 55, trialFallback: 20, weeklyPay: 60, bonus100k: 50, bonus1m: 150 },
+};
+export const pricesFor = (locale: string) => (locale === "en" ? PRICES.usd : PRICES.eur);
+export const moneyFor = (locale: string) => (n: number) => (locale === "en" ? `$${n}` : `${n}\u00a0€`);
+
 export const FOLLOWER_OPTIONS = ["new", "lt1k", "1k-10k", "10k-50k", "50k+"] as const;
 export type FollowerOption = (typeof FOLLOWER_OPTIONS)[number];
 export const LANGUAGE_OPTIONS = ["en", "fr", "es", "other"] as const;
 
-const eur = (locale: CreatorLocale, n: number) => (locale === "en" ? `€${n}` : `${n}\u00a0€`);
 
 function en() {
-  const p = PROGRAM;
-  const m = (n: number) => eur("en", n);
+  const p = { ...PROGRAM, ...PRICES.usd };
+  const m = moneyFor("en");
   return {
     footerLink: "Become a creator",
     meta: {
       title: "Rayan Knows Creators: get paid to film your texts",
-      description: `Make short videos reacting to a Rayan report we send you. ${m(p.trialPay)} trial week, then ${m(p.weeklyPay)} a week plus view bonuses. No followers needed.`,
+      description: `Make short videos reacting to a Rayan report we send you. Paid warm-up week, then ${m(p.weeklyPay)} a week plus view bonuses. No followers needed.`,
     },
     nav: { tag: "Creators", apply: "Apply" },
     hero: {
@@ -51,18 +56,18 @@ function en() {
       title: "How it works",
       items: [
         { title: "Apply", text: `Tell us who you are and why you'd be good at this. We answer every application within ${p.replyHours} hours.` },
-        { title: "Trial week", text: `We send you a ready-made Rayan report. You make ${p.trialVideos} videos with it and post them on your TikTok and Reels. Paid ${m(p.trialPay)}.` },
-        { title: "Join the team", text: `If it clicks: ${p.weeklyVideos} videos a week for ${m(p.weeklyPay)}, paid every week. Stop whenever you want.` },
-        { title: "Earn bonuses", text: `+${m(p.bonus100k)} when a video passes 100k views, +${m(p.bonus1m)} when it passes 1 million.` },
+        { title: "Warm-up week", text: `You open a new TikTok + Instagram account just for this, warm it up in the niche for a few days, then post ${p.warmupVideos} test videos. Paid ${m(p.warmupPay)}.` },
+        { title: "Trial week", text: `${p.weeklyVideos} videos on your warmed-up account. Paid ${m(p.trialPay)} if they reach ${p.trialMinViews.toLocaleString("en-US")} views in total (${m(p.trialFallback)} otherwise).` },
+        { title: "Join the team", text: `${p.weeklyVideos} videos a week for ${m(p.weeklyPay)}, paid every week, plus +${m(p.bonus100k)} per video over 100k views and +${m(p.bonus1m)} over 1M. Stop whenever you want.` },
       ],
     },
     pay: {
       title: "What you earn",
       cards: [
-        { amount: m(p.trialPay), label: "Trial week", note: `${p.trialVideos} videos` },
+        { amount: m(p.warmupPay), label: "Warm-up week", note: `new account + ${p.warmupVideos} test videos` },
+        { amount: m(p.trialPay), label: "Trial week", note: `${p.weeklyVideos} videos, ${p.trialMinViews.toLocaleString("en-US")} views in total` },
         { amount: m(p.weeklyPay), label: "Every week", note: `${p.weeklyVideos} videos, paid weekly` },
-        { amount: `+${m(p.bonus100k)}`, label: "100k views", note: "per video over 100,000 views" },
-        { amount: `+${m(p.bonus1m)}`, label: "1M views", note: "per video over 1 million views" },
+        { amount: `+${m(p.bonus100k)}`, label: "View bonuses", note: `per video over 100k views, +${m(p.bonus1m)} over 1M` },
       ],
       foot: "Paid within 7 days, wherever you live.",
     },
@@ -178,13 +183,13 @@ function en() {
 export type CreatorsCopy = ReturnType<typeof en>;
 
 function fr(): CreatorsCopy {
-  const p = PROGRAM;
-  const m = (n: number) => eur("fr", n);
+  const p = { ...PROGRAM, ...PRICES.eur };
+  const m = moneyFor("fr");
   return {
     footerLink: "Deviens créateur ou créatrice",
     meta: {
       title: "Créateurs Rayan Knows : sois payé·e pour filmer tes messages",
-      description: `Fais de courtes vidéos où tu réagis à un rapport Rayan qu'on t'envoie. Semaine d'essai à ${m(p.trialPay)}, puis ${m(p.weeklyPay)} par semaine et des bonus aux vues. Pas besoin d'abonnés.`,
+      description: `Fais de courtes vidéos où tu réagis à un rapport Rayan qu'on t'envoie. Semaine de chauffe payée, puis ${m(p.weeklyPay)} par semaine et des bonus aux vues. Pas besoin d'abonnés.`,
     },
     nav: { tag: "Créateurs", apply: "Postuler" },
     hero: {
@@ -201,18 +206,18 @@ function fr(): CreatorsCopy {
       title: "Comment ça marche",
       items: [
         { title: "Tu postules", text: `Dis-nous qui tu es et pourquoi tu serais bon·ne là-dedans. On répond à chaque candidature sous ${p.replyHours} h.` },
-        { title: "Semaine d'essai", text: `On t'envoie un rapport Rayan tout prêt. Tu fais ${p.trialVideos} vidéos avec et tu les publies sur ton TikTok et tes Reels. Payées ${m(p.trialPay)}.` },
-        { title: "Tu rejoins l'équipe", text: `Si ça colle : ${p.weeklyVideos} vidéos par semaine pour ${m(p.weeklyPay)}, payées chaque semaine. Tu arrêtes quand tu veux.` },
-        { title: "Tu gagnes des bonus", text: `+${m(p.bonus100k)} quand une vidéo dépasse 100 000 vues, +${m(p.bonus1m)} quand elle dépasse le million.` },
+        { title: "Semaine de chauffe", text: `Tu ouvres un nouveau compte TikTok + Instagram rien que pour ça, tu le chauffes quelques jours dans la niche, puis tu postes ${p.warmupVideos} vidéos test. Payée ${m(p.warmupPay)}.` },
+        { title: "Semaine d'essai", text: `${p.weeklyVideos} vidéos sur ton compte chauffé. Payées ${m(p.trialPay)} si elles font ${p.trialMinViews.toLocaleString("fr-FR")} vues au total (${m(p.trialFallback)} sinon).` },
+        { title: "Tu rejoins l'équipe", text: `${p.weeklyVideos} vidéos par semaine pour ${m(p.weeklyPay)}, payées chaque semaine, plus +${m(p.bonus100k)} par vidéo au-delà de 100k vues et +${m(p.bonus1m)} au-delà du million. Tu arrêtes quand tu veux.` },
       ],
     },
     pay: {
       title: "Ce que tu gagnes",
       cards: [
-        { amount: m(p.trialPay), label: "Semaine d'essai", note: `${p.trialVideos} vidéos` },
+        { amount: m(p.warmupPay), label: "Semaine de chauffe", note: `nouveau compte + ${p.warmupVideos} vidéos test` },
+        { amount: m(p.trialPay), label: "Semaine d'essai", note: `${p.weeklyVideos} vidéos, ${p.trialMinViews.toLocaleString("fr-FR")} vues au total` },
         { amount: m(p.weeklyPay), label: "Chaque semaine", note: `${p.weeklyVideos} vidéos, payées chaque semaine` },
-        { amount: `+${m(p.bonus100k)}`, label: "100k vues", note: "par vidéo au-delà de 100 000 vues" },
-        { amount: `+${m(p.bonus1m)}`, label: "1M de vues", note: "par vidéo au-delà d'un million de vues" },
+        { amount: `+${m(p.bonus100k)}`, label: "Bonus aux vues", note: `par vidéo au-delà de 100k vues, +${m(p.bonus1m)} au-delà du million` },
       ],
       foot: "Payé sous 7 jours, où que tu vives.",
     },
@@ -326,13 +331,13 @@ function fr(): CreatorsCopy {
 }
 
 function es(): CreatorsCopy {
-  const p = PROGRAM;
-  const m = (n: number) => eur("es", n);
+  const p = { ...PROGRAM, ...PRICES.eur };
+  const m = moneyFor("es");
   return {
     footerLink: "Hazte creador o creadora",
     meta: {
       title: "Creadores Rayan Knows: cobra por grabar tus chats",
-      description: `Haz videos cortos reaccionando a un informe de Rayan que te enviamos. Semana de prueba de ${m(p.trialPay)}, luego ${m(p.weeklyPay)} a la semana y bonos por visualizaciones. No necesitas seguidores.`,
+      description: `Haz videos cortos reaccionando a un informe de Rayan que te enviamos. Semana de calentamiento pagada, luego ${m(p.weeklyPay)} a la semana y bonos por visualizaciones. No necesitas seguidores.`,
     },
     nav: { tag: "Creadores", apply: "Postular" },
     hero: {
@@ -349,18 +354,18 @@ function es(): CreatorsCopy {
       title: "Cómo funciona",
       items: [
         { title: "Postulas", text: `Cuéntanos quién eres y por qué lo harías bien. Respondemos a todas las candidaturas en ${p.replyHours} horas.` },
-        { title: "Semana de prueba", text: `Te enviamos un informe de Rayan ya hecho. Haces ${p.trialVideos} videos con él y los publicas en tu TikTok y tus Reels. Pagados ${m(p.trialPay)}.` },
-        { title: "Entras al equipo", text: `Si encaja: ${p.weeklyVideos} videos a la semana por ${m(p.weeklyPay)}, pagados cada semana. Lo dejas cuando quieras.` },
-        { title: "Ganas bonos", text: `+${m(p.bonus100k)} cuando un video pasa las 100.000 visualizaciones, +${m(p.bonus1m)} cuando pasa el millón.` },
+        { title: "Semana de calentamiento", text: `Abres una cuenta nueva de TikTok + Instagram solo para esto, la calientas unos días en el nicho y luego publicas ${p.warmupVideos} videos de prueba. Pagada ${m(p.warmupPay)}.` },
+        { title: "Semana de prueba", text: `${p.weeklyVideos} videos en tu cuenta calentada. Pagados ${m(p.trialPay)} si llegan a ${p.trialMinViews.toLocaleString("es-ES")} visualizaciones en total (${m(p.trialFallback)} si no).` },
+        { title: "Entras al equipo", text: `${p.weeklyVideos} videos a la semana por ${m(p.weeklyPay)}, pagados cada semana, más +${m(p.bonus100k)} por video con más de 100k visualizaciones y +${m(p.bonus1m)} a partir del millón. Lo dejas cuando quieras.` },
       ],
     },
     pay: {
       title: "Lo que ganas",
       cards: [
-        { amount: m(p.trialPay), label: "Semana de prueba", note: `${p.trialVideos} videos` },
+        { amount: m(p.warmupPay), label: "Semana de calentamiento", note: `cuenta nueva + ${p.warmupVideos} videos de prueba` },
+        { amount: m(p.trialPay), label: "Semana de prueba", note: `${p.weeklyVideos} videos, ${p.trialMinViews.toLocaleString("es-ES")} visualizaciones en total` },
         { amount: m(p.weeklyPay), label: "Cada semana", note: `${p.weeklyVideos} videos, pago semanal` },
-        { amount: `+${m(p.bonus100k)}`, label: "100k visualizaciones", note: "por video con más de 100.000 visualizaciones" },
-        { amount: `+${m(p.bonus1m)}`, label: "1M de visualizaciones", note: "por video con más de un millón de visualizaciones" },
+        { amount: `+${m(p.bonus100k)}`, label: "Bonos por visualizaciones", note: `por video con más de 100k, +${m(p.bonus1m)} a partir del millón` },
       ],
       foot: "Pago en 7 días, vivas donde vivas.",
     },

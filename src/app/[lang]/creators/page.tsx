@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CREATOR_LOCALES, creatorsCopy, isCreatorLocale, PROGRAM } from "@/i18n/creators";
+import { CREATOR_LOCALES, creatorsCopy, isCreatorLocale, pricesFor } from "@/i18n/creators";
 import { RayanAvatar } from "../../components/rayan";
 import { ApplyForm, InstaGlyph, TikTokIcon } from "./apply-form";
 
@@ -294,7 +294,8 @@ function Section({ id, title, lead, narrow, children }: { id?: string; title?: s
 
 /** A creator's TikTok as it would look: the hook on top, the report on screen, a payment landing next to it */
 function PhoneMock({ caption, report, sticker, lang }: { caption: string; report: string[]; sticker: string; lang: string }) {
-  const paid = lang === "en" ? `€${PROGRAM.weeklyPay}.00` : `${PROGRAM.weeklyPay},00 €`;
+  const weekly = pricesFor(lang).weeklyPay;
+  const paid = lang === "en" ? `$${weekly}.00` : `${weekly},00 €`;
   return (
     <div className="relative mx-auto w-full max-w-[330px]" aria-hidden>
       <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[38px] border-[7px] border-ink bg-ink shadow-[0_40px_80px_-30px_rgba(0,0,0,0.55)]">
