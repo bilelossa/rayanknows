@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { ipHash } from "@/lib/abuse";
 import { sendAlert, sendCreatorApplicationEmails } from "@/lib/email";
 import { countRecentCreatorApplications, saveCreatorApplication } from "@/lib/store";
-import { countWords, FOLLOWER_OPTIONS, isCreatorLocale, LANGUAGE_OPTIONS, PROGRAM } from "@/i18n/creators";
+import { countWords, FOLLOWER_OPTIONS, isCreatorLocale, LANGUAGE_OPTIONS, normalizeWhatsapp, PROGRAM } from "@/i18n/creators";
 
 // Applications from the /creators page. Applying again with the same email updates the application.
 
@@ -44,6 +44,7 @@ export async function POST(request: Request) {
   const languages = (Array.isArray(body.languages) ? body.languages : []).filter((l): l is string => (LANGUAGE_OPTIONS as readonly string[]).includes(String(l)));
   const tiktok = handle(body.tiktok);
   const instagram = handle(body.instagram);
+  const whatsapp = normalizeWhatsapp(String(body.whatsapp ?? ""));
   const videoUrl = link(body.videoUrl);
   const followers = (FOLLOWER_OPTIONS as readonly string[]).includes(String(body.followers)) ? String(body.followers) : null;
   const pitch = String(body.pitch ?? "").trim().slice(0, 3000);
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
   const errors: Record<string, string> = {};
   if (!firstName) errors.firstName = "required";
   if (!EMAIL.test(email)) errors.email = "email";
+  if (!whatsapp) errors.whatsapp = "whatsapp";
   if (!country) errors.country = "required";
   if (!languages.length) errors.languages = "languages";
   if (!tiktok && !instagram) errors.handles = "handle";
@@ -75,6 +77,7 @@ export async function POST(request: Request) {
       languages,
       tiktok,
       instagram,
+      whatsapp,
       videoUrl,
       followers,
       pitch,
@@ -84,7 +87,7 @@ export async function POST(request: Request) {
   } catch (error) {
     // Never lose an application silently: the founder gets it by email with the error
     console.error("creator application", error);
-    after(() => sendAlert("Candidature créateur non enregistrée", `${firstName} <${email}>, ${country}\nTikTok ${tiktok ?? "—"} · Insta ${instagram ?? "—"} · ${videoUrl ?? "—"}\n\n${pitch}\n\nErreur : ${JSON.stringify(error)}`));
+    after(() => sendAlert("Candidature créateur non enregistrée", `${firstName} <${email}>, WhatsApp ${whatsapp}, ${country}\nTikTok ${tiktok ?? "—"} · Insta ${instagram ?? "—"} · ${videoUrl ?? "—"}\n\n${pitch}\n\nErreur : ${JSON.stringify(error)}`));
     return Response.json({ error: "generic" }, { status: 500 });
   }
   const { application, again } = saved;

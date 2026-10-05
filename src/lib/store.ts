@@ -544,6 +544,8 @@ export type CreatorApplication = {
   languages: string[];
   tiktok: string | null;
   instagram: string | null;
+  /** International format, digits only after the + (e.g. +15551234567) */
+  whatsapp: string | null;
   videoUrl: string | null;
   followers: string | null;
   pitch: string;
@@ -564,6 +566,7 @@ type CreatorRow = {
   languages: string[] | null;
   tiktok: string | null;
   instagram: string | null;
+  whatsapp: string | null;
   video_url: string | null;
   followers: string | null;
   pitch: string;
@@ -584,6 +587,7 @@ const fromCreatorRow = (r: CreatorRow): CreatorApplication => ({
   languages: r.languages ?? [],
   tiktok: r.tiktok,
   instagram: r.instagram,
+  whatsapp: r.whatsapp,
   videoUrl: r.video_url,
   followers: r.followers,
   pitch: r.pitch,
@@ -607,6 +611,7 @@ export async function saveCreatorApplication(a: Omit<CreatorApplication, "id" | 
         languages: a.languages,
         tiktok: a.tiktok,
         instagram: a.instagram,
+        whatsapp: a.whatsapp,
         video_url: a.videoUrl,
         followers: a.followers,
         pitch: a.pitch,

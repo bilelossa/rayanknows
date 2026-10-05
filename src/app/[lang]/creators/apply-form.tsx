@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { countWords, creatorsCopy, FOLLOWER_OPTIONS, LANGUAGE_OPTIONS, PROGRAM, type CreatorLocale } from "@/i18n/creators";
+import { countWords, creatorsCopy, FOLLOWER_OPTIONS, LANGUAGE_OPTIONS, normalizeWhatsapp, PROGRAM, type CreatorLocale } from "@/i18n/creators";
 
-type Field = "firstName" | "email" | "country" | "languages" | "handles" | "followers" | "pitch" | "adult" | "consent";
+type Field = "firstName" | "email" | "whatsapp" | "country" | "languages" | "handles" | "followers" | "pitch" | "adult" | "consent";
 type ErrorKey = keyof ReturnType<typeof creatorsCopy>["form"]["errors"];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const ORDER: Field[] = ["firstName", "email", "country", "languages", "handles", "followers", "pitch", "adult", "consent"];
+const ORDER: Field[] = ["firstName", "email", "whatsapp", "country", "languages", "handles", "followers", "pitch", "adult", "consent"];
 
 /** The application form: checked here first (same rules as the API), then sent to /api/creators/apply */
 export function ApplyForm({ lang }: { lang: CreatorLocale }) {
@@ -16,6 +16,7 @@ export function ApplyForm({ lang }: { lang: CreatorLocale }) {
   const [v, setV] = useState({
     firstName: "",
     email: "",
+    whatsapp: "",
     country: "",
     languages: [lang] as string[],
     tiktok: "",
@@ -42,6 +43,7 @@ export function ApplyForm({ lang }: { lang: CreatorLocale }) {
     const e: Partial<Record<Field, ErrorKey>> = {};
     if (!v.firstName.trim()) e.firstName = "required";
     if (!EMAIL.test(v.email.trim())) e.email = v.email.trim() ? "email" : "required";
+    if (!normalizeWhatsapp(v.whatsapp)) e.whatsapp = "whatsapp";
     if (!v.country.trim()) e.country = "required";
     if (!v.languages.length) e.languages = "languages";
     if (!v.tiktok.trim() && !v.instagram.trim()) e.handles = "handle";
@@ -131,6 +133,18 @@ export function ApplyForm({ lang }: { lang: CreatorLocale }) {
         </Row>
         <Row field="email" label={f.email} hint={f.emailHint} error={errors.email && f.errors[errors.email]}>
           <input className={input(errors.email)} type="email" inputMode="email" value={v.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" maxLength={200} />
+        </Row>
+        <Row field="whatsapp" label={f.whatsapp} hint={f.whatsappHint} error={errors.whatsapp && f.errors[errors.whatsapp]}>
+          <input
+            className={input(errors.whatsapp)}
+            type="tel"
+            inputMode="tel"
+            value={v.whatsapp}
+            onChange={(e) => set("whatsapp", e.target.value)}
+            placeholder={f.whatsappPlaceholder}
+            autoComplete="tel"
+            maxLength={30}
+          />
         </Row>
         <Row field="country" label={f.country} error={errors.country && f.errors[errors.country]}>
           <input className={input(errors.country)} value={v.country} onChange={(e) => set("country", e.target.value)} autoComplete="country-name" maxLength={60} />

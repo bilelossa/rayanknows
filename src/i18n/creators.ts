@@ -137,6 +137,9 @@ function en() {
       instagram: "Instagram",
       handlePlaceholder: "@yourname",
       handlesHint: "At least one. A brand-new account is fine.",
+      whatsapp: "WhatsApp number",
+      whatsappHint: "With your country code, e.g. +1 555 123 4567. We send reports and updates here.",
+      whatsappPlaceholder: "+1 555 123 4567",
       followers: "Followers on your biggest account",
       followerNames: { new: "None yet / I'd open a new account", lt1k: "Under 1,000", "1k-10k": "1,000 to 10,000", "10k-50k": "10,000 to 50,000", "50k+": "Over 50,000" },
       pitch: "Why you?",
@@ -152,6 +155,7 @@ function en() {
         required: "Please fill this in.",
         email: "This email doesn't look right.",
         handle: "Add your TikTok or your Instagram.",
+        whatsapp: "Add your WhatsApp number with the country code (e.g. +1 555 123 4567).",
         pitchShort: "Tell us a bit more (2 or 3 sentences).",
         pitchLong: `Keep it under ${p.pitchMaxWords} words.`,
         languages: "Pick at least one language.",
@@ -283,6 +287,9 @@ function fr(): CreatorsCopy {
       instagram: "Instagram",
       handlePlaceholder: "@tonpseudo",
       handlesHint: "Au moins un des deux. Un compte tout neuf, ça va.",
+      whatsapp: "Numéro WhatsApp",
+      whatsappHint: "Avec l'indicatif du pays, ex. +33 6 12 34 56 78. On t'envoie les rapports et les infos ici.",
+      whatsappPlaceholder: "+33 6 12 34 56 78",
       followers: "Abonnés sur ton plus gros compte",
       followerNames: { new: "Aucun / j'ouvrirais un nouveau compte", lt1k: "Moins de 1 000", "1k-10k": "1 000 à 10 000", "10k-50k": "10 000 à 50 000", "50k+": "Plus de 50 000" },
       pitch: "Pourquoi toi ?",
@@ -298,6 +305,7 @@ function fr(): CreatorsCopy {
         required: "Ce champ est à remplir.",
         email: "Cet e-mail n'a pas l'air correct.",
         handle: "Ajoute ton TikTok ou ton Instagram.",
+        whatsapp: "Ajoute ton numéro WhatsApp avec l'indicatif (ex. +33 6 12 34 56 78).",
         pitchShort: "Dis-nous-en un peu plus (2 ou 3 phrases).",
         pitchLong: `Reste sous les ${p.pitchMaxWords} mots.`,
         languages: "Choisis au moins une langue.",
@@ -427,6 +435,9 @@ function es(): CreatorsCopy {
       instagram: "Instagram",
       handlePlaceholder: "@tunombre",
       handlesHint: "Al menos uno. Una cuenta nueva vale.",
+      whatsapp: "Número de WhatsApp",
+      whatsappHint: "Con el prefijo del país, ej. +34 612 34 56 78. Te enviamos los informes y novedades aquí.",
+      whatsappPlaceholder: "+34 612 34 56 78",
       followers: "Seguidores en tu cuenta más grande",
       followerNames: { new: "Ninguno / abriría una cuenta nueva", lt1k: "Menos de 1.000", "1k-10k": "De 1.000 a 10.000", "10k-50k": "De 10.000 a 50.000", "50k+": "Más de 50.000" },
       pitch: "¿Por qué tú?",
@@ -442,6 +453,7 @@ function es(): CreatorsCopy {
         required: "Rellena este campo.",
         email: "Este email no parece correcto.",
         handle: "Añade tu TikTok o tu Instagram.",
+        whatsapp: "Añade tu número de WhatsApp con el prefijo (ej. +34 612 34 56 78).",
         pitchShort: "Cuéntanos un poco más (2 o 3 frases).",
         pitchLong: `Menos de ${p.pitchMaxWords} palabras.`,
         languages: "Elige al menos un idioma.",
@@ -465,6 +477,12 @@ const COPY: Record<CreatorLocale, CreatorsCopy> = { en: en(), fr: fr(), es: es()
 
 export function creatorsCopy(locale: string | null | undefined): CreatorsCopy {
   return COPY[isCreatorLocale(locale) ? locale : "en"];
+}
+
+/** "+1 (555) 123-4567" -> "+15551234567"; null unless it looks like an international number */
+export function normalizeWhatsapp(raw: string) {
+  const digits = raw.replace(/[^\d+]/g, "").replace(/^00/, "+");
+  return /^\+\d{8,15}$/.test(digits) ? digits : null;
 }
 
 /** Words in a pitch, the way people count them */

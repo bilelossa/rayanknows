@@ -163,3 +163,6 @@ create index if not exists portraits_owner on public.portraits (owner_session);
 alter table public.portraits enable row level security;
 grant select, insert, update, delete on public.portraits to service_role;
 revoke all on public.portraits from anon, authenticated;
+
+-- Creator applications: WhatsApp number (international format), to reach applicants directly
+alter table public.creator_applications add column if not exists whatsapp text;

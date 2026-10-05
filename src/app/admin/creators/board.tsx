@@ -203,6 +203,7 @@ function Card({ a, now, patch }: { a: CreatorApplication; now: number; patch: (p
       <div className="mt-3 flex flex-wrap gap-2 text-sm">
         {a.tiktok && <Ext href={`https://www.tiktok.com/@${a.tiktok}`} label={`TikTok @${a.tiktok}`} />}
         {a.instagram && <Ext href={`https://www.instagram.com/${a.instagram}/`} label={`Insta @${a.instagram}`} />}
+        {a.whatsapp && <Ext href={`https://wa.me/${a.whatsapp.slice(1)}`} label={`WhatsApp ${a.whatsapp}`} />}
         {a.videoUrl && <Ext href={a.videoUrl} label="▶ Sa vidéo" accent />}
       </div>
 

@@ -246,6 +246,7 @@ export async function sendCreatorApplicationEmails(a: CreatorApplication, again:
   const handles = [a.tiktok && `TikTok : https://www.tiktok.com/@${a.tiktok}`, a.instagram && `Instagram : https://www.instagram.com/${a.instagram}`].filter(Boolean);
   const founder = [
     `${a.firstName} <${a.email}>${again ? " (a déjà postulé, candidature mise à jour)" : ""}`,
+    `WhatsApp : ${a.whatsapp ? `https://wa.me/${a.whatsapp.slice(1)}` : "—"}`,
     `Pays : ${a.country ?? "—"}${a.ipCountry ? ` (connexion depuis ${a.ipCountry})` : ""} · Langues : ${a.languages.join(", ")} · Abonnés : ${a.followers ?? "—"}`,
     ...handles,
     `Vidéo : ${a.videoUrl ?? "—"}`,
