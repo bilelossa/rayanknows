@@ -332,7 +332,7 @@ export const de: Messages = {
     openInstagram: "Instagram-Export öffnen →",
     exportTiming: {
       whatsappShort: "WhatsApp: **sofort**",
-      instagramShort: "Instagram: **bis zu ein paar Stunden**",
+      instagramShort: "Instagram: **etwas länger, aber es lohnt sich**",
       whatsapp: "⚡ **Sofort**: Die Datei ist in 30 Sekunden fertig, du kannst sie mir direkt schicken.",
       instagram: "⏳ Bei Instagram bereitet Meta deine Datei vor: **manchmal ein paar Minuten, manchmal ein paar Stunden**. Starte den Export jetzt und komm zurück, sobald die Benachrichtigung da ist. Ich bleib hier.",
     },
