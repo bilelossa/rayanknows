@@ -77,13 +77,11 @@ export function Wizard() {
   /** The Instagram account holder, then their alias once a conversation is picked (pre-selected in "who are you") */
   const igOwner = useRef<string | null>(null);
   const ownerRaw = useRef<string | null>(null);
-  const [pickedGuide, setGuide] = useState<"whatsapp" | "instagram" | null>(null);
+  const [guide, setGuide] = useState<"whatsapp" | "instagram">("whatsapp");
   const input = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const inApp = useInApp();
-  // Came from Instagram (the ads): its export guide first
-  const guide = pickedGuide ?? (inApp?.app === "instagram" ? "instagram" : "whatsapp");
 
   // Everything after the rename step sees the cleaned names
   const chat = useMemo(() => (rawChat ? renameParticipants(rawChat, names).chat : null), [rawChat, names]);
