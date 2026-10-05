@@ -2,7 +2,7 @@ import { chunkDays, joinDays, sampleDays, toDayBlocks } from "../chat/compact";
 import type { ParsedChat, ReportLang } from "../chat/types";
 import type { Facet } from "../portrait/compare";
 import type { PortraitChat, Relation } from "../portrait/types";
-import { client, DEFAULT_WRITER, mapWithConcurrency, MODELS, textOf, usageOf, type Usage } from "./pipeline";
+import { client, DEFAULT_WRITER, FALLBACKS, mapWithConcurrency, MODELS, textOf, usageOf, type Usage } from "./pipeline";
 import { INSTAGRAM_CONTEXT, LANGUAGE_NAMES, RAYAN_PERSONA_V2, reportFormat, TYPOGRAPHY } from "./prompts";
 import { fixQuotes } from "./quotes";
 import { styleBlock } from "./style";
@@ -202,8 +202,8 @@ export function streamPortrait(input: PortraitInput, notes: string[][]) {
     max_tokens: 32_000,
     output_config: { effort: DEFAULT_WRITER.effort },
     // On a policy decline, the API retries on a fallback model inside the same call
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default" as const,
+    betas: ["server-side-fallback-2026-06-01"],
+    fallbacks: FALLBACKS,
     system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: parts.join("\n\n") }],
   });
