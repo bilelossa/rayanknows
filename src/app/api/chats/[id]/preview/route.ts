@@ -1,5 +1,4 @@
 import { generatePreview } from "@/lib/ai/pipeline";
-import { redactChat } from "@/lib/chat/redact";
 import { ipHash, previewAllowed } from "@/lib/abuse";
 import { ownedRecord } from "@/lib/access";
 import { loadChat, updateRecord } from "@/lib/store";
@@ -17,7 +16,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/chats/[id]
     return Response.json({ error: "tooManyPreviews" }, { status: 429 });
   }
   try {
-    const { text, usage } = await generatePreview({ ...record, chat: redactChat(await loadChat(id)) });
+    const { text, usage } = await generatePreview({ ...record, chat: await loadChat(id) });
     await updateRecord(id, { preview: text, usage: [...record.usage, usage] });
     return Response.json({ preview: text });
   } catch (error) {

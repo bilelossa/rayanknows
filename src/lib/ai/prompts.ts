@@ -138,7 +138,7 @@ export function reportFormat(lang: ReportLang) {
 - Short fragments woven into your sentences use ${inline} instead and are not blockquotes. Never put "‖" inside them: quote one message, or join two with " / ".
 - ${inline} are only for words copied character for character from one message, with its spelling, typos and missing accents ("passer a la caisse", not "passer à la caisse"). Paraphrases, summaries, replies you imagine someone would give, and your own phrases go without quote marks (say "en gros" / "basically" in the report language). This matters most in serious passages: there, quote exactly or don't quote.
 - "‖" never appears in the report: when a transcript line holds several messages, quote one, or give each its own bubble line.
-- The transcript markers [média], [message supprimé], [numéro], [lien], [code] and [e-mail] are technical, not words anyone wrote: never copy them${lang === "fr" ? "" : " (they are French)"}; leave them out of quotes or say "a photo", "a deleted message" in the report language.`;
+- The transcript markers [média], [message supprimé] and [numéro] are technical, not words anyone wrote: never copy them${lang === "fr" ? "" : " (they are French)"}; leave them out of quotes or say "a photo", "a deleted message" in the report language.`;
 }
 
 export function reportSystemPrompt(lang: ReportLang, version: "v1" | "v2" | "v3" = "v2", style = "") {
@@ -164,7 +164,7 @@ You are now writing only the free PREVIEW shown before the person pays for the f
 - Only state facts you can see in the excerpts (who said what, when); if a detail isn't there, stay vague rather than guess.
 - ${TYPOGRAPHY[lang].inline} only around words copied exactly from one message; no "‖" anywhere, never "a few days later" unless the dates show it.
 - Don't mention prices or payment. Don't write the conclusion.
-- Short fragments woven into sentences use ${TYPOGRAPHY[lang].inline}. Never copy the transcript markers [média], [message supprimé], [numéro], [lien], [code], [e-mail] or "‖".
+- Short fragments woven into sentences use ${TYPOGRAPHY[lang].inline}. Never copy the transcript markers [média], [message supprimé], [numéro] or "‖".
 
 Write in ${LANGUAGE_NAMES[lang]}. Quoted messages stay in their original language.`;
 }
@@ -222,8 +222,8 @@ export function contextBlock(opts: {
       ? `Someone in this conversation is also called Rayan: that is another person, not you. Whenever you mention them, make it obvious (e.g. "ton pote Rayan", "l'autre Rayan") so the reader never thinks you mean yourself.`
       : "",
     instagram
-      ? `Phone numbers were replaced with [numéro], links with [lien], email addresses with [e-mail], codes, passwords and long numbers with [code] (removed for privacy, never comment on them). "[média]" means something other than text was sent ("[média ×3]": three in a row), see above.`
-      : `Phone numbers were replaced with [numéro], links with [lien], email addresses with [e-mail], codes, passwords and long numbers with [code] (removed for privacy, never comment on them). "[média]" means a photo, video, voice note or file was sent ("[média ×3]": three in a row).`,
+      ? `Phone numbers were replaced with [numéro]. "[média]" means something other than text was sent ("[média ×3]": three in a row), see above.`
+      : `Phone numbers were replaced with [numéro]. "[média]" means a photo, video, voice note or file was sent ("[média ×3]": three in a row).`,
     `"‖" separates messages one person sent in a row, a few minutes apart: each part is its own ${instagram ? "" : "WhatsApp "}message (its own bubble when you quote it). The time shown is the first one's.`,
     `</context>`,
   ]

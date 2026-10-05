@@ -96,7 +96,7 @@ function contextOf(input: PortraitInput) {
     ...lines,
     input.chats.some((c) => c.source === "instagram") ? `About the Instagram conversations: ${INSTAGRAM_CONTEXT}` : "",
     input.userNote ? `What ${input.meName} told you before you read: "${input.userNote}"` : "",
-    `Phone numbers were replaced with [numéro], links with [lien], email addresses with [e-mail], codes, passwords and long numbers with [code] (removed for privacy, never comment on them or copy them). "[média]" means something other than text was sent. "‖" separates messages one person sent in a row (each part is its own message).`,
+    `Phone numbers were replaced with [numéro]. "[média]" means something other than text was sent. "‖" separates messages one person sent in a row (each part is its own message).`,
     "</context>",
   ]
     .filter(Boolean)

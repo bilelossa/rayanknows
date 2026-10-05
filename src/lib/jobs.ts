@@ -1,5 +1,4 @@
 import "server-only";
-import { redactChat } from "./chat/redact";
 import { streamReport, suggestFollowUps, usageOf, type ReportInput } from "./ai/pipeline";
 import { fixQuotes } from "./ai/quotes";
 import { sendAlert, sendReportReady } from "./email";
@@ -14,8 +13,7 @@ const FLUSH_MS = 1200;
 
 async function inputFor(record: ChatRecord): Promise<ReportInput> {
   return {
-    // Links, codes and account details never reach the model (see chat/redact.ts)
-    chat: redactChat(await loadChat(record.id)),
+    chat: await loadChat(record.id),
     stats: record.stats,
     kind: record.kind,
     lang: record.lang,

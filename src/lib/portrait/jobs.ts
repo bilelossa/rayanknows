@@ -1,5 +1,4 @@
 import "server-only";
-import { redactChat } from "../chat/redact";
 import { usageOf } from "../ai/pipeline";
 import { mergedChat, portraitNotes, streamPortrait, type PortraitInput } from "../ai/portrait";
 import { fixQuotes } from "../ai/quotes";
@@ -15,8 +14,7 @@ import type { PortraitRecord } from "./types";
 const FLUSH_MS = 1200;
 
 export async function portraitInput(record: PortraitRecord): Promise<PortraitInput> {
-  // Links, codes and account details never reach the model (see chat/redact.ts)
-  const messages = (await loadPortraitChats(record)).map(redactChat);
+  const messages = await loadPortraitChats(record);
   return {
     lang: record.lang,
     meName: record.meName,
