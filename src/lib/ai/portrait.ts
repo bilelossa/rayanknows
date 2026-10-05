@@ -154,14 +154,20 @@ export async function portraitNotes(input: PortraitInput, onProgress?: (done: nu
   );
   let done = 0;
   const results = await mapWithConcurrency(jobs, 16, async (job) => {
-    const response = await client().messages.create({
-      model: MODELS.reader,
-      max_tokens: 3_500,
-      system: PORTRAIT_NOTES_PROMPT(input.meName, input.chats[job.i].label),
-      messages: [{ role: "user", content: `${contextOf(input)}\n\n<slice conversation="${input.chats[job.i].n}" index="${job.k + 1}" of="${job.of}">\n${joinDays(job.chunk)}\n</slice>` }],
-    });
+    const ask = (model: string) =>
+      client().messages.create({
+        model,
+        max_tokens: 3_500,
+        system: PORTRAIT_NOTES_PROMPT(input.meName, input.chats[job.i].label),
+        messages: [{ role: "user", content: `${contextOf(input)}\n\n<slice conversation="${input.chats[job.i].n}" index="${job.k + 1}" of="${job.of}">\n${joinDays(job.chunk)}\n</slice>` }],
+      });
+    // Sonnet, not Haiku: in a portrait the notes are most of what the writer knows about long chats,
+    // and Haiku's slips (who said what, what an event was) ended up as misreadings. A slice Sonnet
+    // declines (intimate content) is read by Haiku instead, so one slice never sinks the portrait.
+    let response = await ask(MODELS.preview);
+    if (response.stop_reason === "refusal") response = await ask(MODELS.reader);
     onProgress?.(++done, jobs.length);
-    return { ...job, text: `# Slice ${job.k + 1}/${job.of}\n${textOf(response)}`, usage: usageOf(response) };
+    return { ...job, text: `# Slice ${job.k + 1}/${job.of}\n${response.stop_reason === "refusal" ? "(slice not readable)" : textOf(response)}`, usage: usageOf(response) };
   });
   const notes = input.messages.map((_, i) => results.filter((r) => r.i === i).sort((a, b) => a.k - b.k).map((r) => r.text));
   return { notes, usage: results.map((r) => r.usage) };

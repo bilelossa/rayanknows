@@ -53,7 +53,14 @@ export async function runPortrait(id: string) {
     const final = await stream.finalMessage();
     await pending;
     if (final.stop_reason === "refusal") throw new Error("refusal");
-    const written = final.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+    // Which model really wrote it: a policy decline hands over to a fallback inside the same call
+    const handovers = final.content.filter((b) => (b as { type: string }).type === "fallback");
+    if (handovers.length) console.log("portrait fallback", id, final.model, JSON.stringify(handovers).slice(0, 300));
+    // Text before and after a mid-stream handover is in separate blocks: never glue two words together
+    const written = final.content
+      .filter((b) => b.type === "text")
+      .map((b) => b.text)
+      .reduce((all, part) => (all && /\w$/.test(all) && /^\w/.test(part) ? `${all} ${part}` : all + part), "");
     // Every quote checked against the real messages of all the conversations
     const fix = fixQuotes(written, mergedChat(input));
     if (fix.replaced || fix.dropped || fix.unquoted) console.log("quotes", id, { replaced: fix.replaced, dropped: fix.dropped, unquoted: fix.unquoted });
