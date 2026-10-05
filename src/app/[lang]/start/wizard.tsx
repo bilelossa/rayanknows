@@ -16,6 +16,7 @@ import { InstagramIcon, WhatsAppIcon } from "../landing/demo";
 import { ComeBack } from "./come-back";
 import { InAppTip, useInApp } from "./in-app-tip";
 import { Story } from "./story";
+import { fileFacts, logIssue } from "@/lib/client-issues";
 
 const KINDS: { id: ChatKind; emoji: string; bg: string; fg: string; tilt: number }[] = [
   { id: "couple", emoji: "💘", bg: "#ffd0dc", fg: "#7a0f33", tilt: -8 },
@@ -90,12 +91,12 @@ export function Wizard() {
   const order = useMemo(() => stats?.participants.map((p) => p.alias) ?? [], [stats]);
 
   async function pick(f: File | undefined) {
-    if (f) await load(() => readUpload(f));
+    if (f) await load(() => readUpload(f), fileFacts(f));
   }
 
   /** Unzipped Instagram export (Safari on Mac unzips downloads): only its .json files matter */
   async function pickFolder(files: { path: string; file: File }[]) {
-    if (files.length) await load(() => readFolderUpload(files.filter((x) => x.path.endsWith(".json"))));
+    if (files.length) await load(() => readFolderUpload(files.filter((x) => x.path.endsWith(".json"))), { folder: files.length });
   }
 
   async function onDrop(e: React.DragEvent) {
@@ -106,7 +107,7 @@ export function Wizard() {
     else await pick(e.dataTransfer.files?.[0]);
   }
 
-  async function load(read: () => Promise<Upload>) {
+  async function load(read: () => Promise<Upload>, facts?: Record<string, unknown>) {
     setError(null);
     setReading(true);
     try {
@@ -122,6 +123,7 @@ export function Wizard() {
       }
     } catch (e) {
       setError(e instanceof ExportError ? t.errors[e.code] : t.errors.unreadable);
+      logIssue("start.file", e instanceof ExportError ? e.code : "unreadable", { message: e instanceof ExportError ? undefined : String(e), extra: facts });
       setRawChat(null);
     }
     setReading(false);
@@ -149,6 +151,7 @@ export function Wizard() {
       setThreads(null);
     } catch (e) {
       setError(e instanceof ExportError ? t.errors[e.code] : t.errors.unreadable);
+      logIssue("start.instagramThread", e instanceof ExportError ? e.code : "unreadable", { message: e instanceof ExportError ? undefined : String(e), extra: { messages: thread.messages } });
     }
     setReading(false);
   }

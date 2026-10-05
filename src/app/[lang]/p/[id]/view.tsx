@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { httpCode, logIssue } from "@/lib/client-issues";
 import type { ChatLook } from "@/app/components/motion";
 import { RayanAvatar } from "@/app/components/rayan";
 import { ReportView } from "@/app/components/report-view";
@@ -64,20 +65,27 @@ export function PortraitView({ id, meName, lang, participants, labels, look, fac
     asked.current = true;
     fetch(`/api/portraits/${id}/preview`, { method: "POST" })
       .then(async (res) => {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok) setState((s) => ({ ...s, preview: data.preview }));
-        else setError(errorText(t, data.error, "previewFailed"));
+        else {
+          logIssue("portrait.preview", httpCode(res.status, data.error), { extra: { portrait: id } });
+          setError(errorText(t, data.error, "previewFailed"));
+        }
       })
-      .catch(() => setError(t.errors.connection));
+      .catch((e: unknown) => {
+        logIssue("portrait.preview", "connection", { message: String(e), extra: { portrait: id } });
+        setError(t.errors.connection);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per portrait
   }, [id, state.preview]);
 
   async function unlock() {
     setPaying(true);
     setError(null);
-    const res = await fetch(`/api/portraits/${id}/checkout`, { method: "POST" });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
+    const res = await fetch(`/api/portraits/${id}/checkout`, { method: "POST" }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) {
+      logIssue("portrait.checkout", res ? httpCode(res.status, data.error) : "connection", { extra: { portrait: id } });
       setError(errorText(t, data.error, "paymentUnavailable"));
       setPaying(false);
       return;

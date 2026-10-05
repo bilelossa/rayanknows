@@ -1,0 +1,188 @@
+import "server-only";
+import { listIssuesSince, type IssueRow } from "./issues";
+import Stripe from "stripe";
+import { db } from "./store";
+
+// The founder's morning email (api/cron/daily-report) and Claude's daily check (scripts/daily-check.mts):
+// what visitors did in the last 24 h, where they dropped, and every problem they ran into.
+
+const FOUNDER = "bilelosa@gmail.com";
+
+type ChatRow = {
+  id: string;
+  created_at: string;
+  paid: boolean;
+  payment: { method?: string; amount?: number; currency?: string } | null;
+  preview: string | null;
+  report_status: string;
+  email: string | null;
+  owner_session: string | null;
+  lang: string | null;
+  country: string | null;
+};
+
+export type DailyReport = {
+  since: string;
+  funnel: {
+    chats: number;
+    previews: number;
+    previewMissing: number;
+    checkoutsOpened: number | null;
+    checkoutsPaid: number | null;
+    checkoutsAbandoned: number | null;
+    sales: number;
+    revenue: Record<string, number>;
+    promo: number;
+    portraits: number;
+    portraitsPaid: number;
+  };
+  reportErrors: number;
+  issues: { area: string; code: string; count: number; people: number; devices: string; countries: string; example: string }[];
+  issueCount: number;
+  issuePeople: number;
+  inApp: { issues: number; total: number };
+};
+
+const isReal = (r: { email: string | null; owner_session: string | null }) => r.owner_session !== "creator-kit" && r.email?.trim().toLowerCase() !== FOUNDER;
+
+function top(values: (string | null | undefined)[], n = 3) {
+  const counts = new Map<string, number>();
+  for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+    .map(([v, c]) => `${v} ×${c}`)
+    .join(", ");
+}
+
+/** Stripe checkouts opened since then (live only): paid, abandoned (expired or open for over an hour) */
+async function checkouts(since: Date) {
+  // Its own client: lib/payments pulls in the report writer and the PDF, not needed here
+  if (!process.env.STRIPE_SECRET_KEY) return null;
+  const client = new Stripe(process.env.STRIPE_SECRET_KEY);
+  let opened = 0;
+  let paid = 0;
+  let abandoned = 0;
+  const hourAgo = Date.now() / 1000 - 3600;
+  for await (const s of client.checkout.sessions.list({ created: { gte: Math.floor(since.getTime() / 1000) }, limit: 100 })) {
+    if (!s.livemode) continue;
+    opened++;
+    if (s.status === "complete") paid++;
+    else if (s.status === "expired" || s.created < hourAgo) abandoned++;
+  }
+  return { opened, paid, abandoned };
+}
+
+export async function buildDailyReport(since: Date): Promise<DailyReport> {
+  const iso = since.toISOString();
+  const [{ data: chatData }, { data: portraitData }, issuesAll, stripe] = await Promise.all([
+    db().from("chats").select("id,created_at,paid,payment,preview,report_status,email,owner_session,lang,country").gte("created_at", iso).limit(5000),
+    db().from("portraits").select("id,paid,email,owner_session,payment").gte("created_at", iso).limit(2000),
+    listIssuesSince(since).catch((e) => {
+      console.error("daily report issues", e);
+      return [] as IssueRow[];
+    }),
+    checkouts(since).catch((e) => {
+      console.error("daily report stripe", e);
+      return null;
+    }),
+  ]);
+  const chats = ((chatData ?? []) as ChatRow[]).filter(isReal);
+  const portraits = ((portraitData ?? []) as { paid: boolean; email: string | null; owner_session: string | null; payment: ChatRow["payment"] }[]).filter(isReal);
+  // Paid reports of the day, whenever the chat was sent
+  const { data: paidData } = await db().from("chats").select("id,payment,email,owner_session,report_status").gte("payment->>at", iso).limit(2000);
+  const paidToday = ((paidData ?? []) as (Pick<ChatRow, "payment" | "email" | "owner_session" | "report_status"> & { id: string })[]).filter(isReal);
+  const cards = [...paidToday.map((c) => c.payment), ...portraits.filter((p) => p.paid).map((p) => p.payment)].filter((p) => p?.method === "card");
+  const revenue: Record<string, number> = {};
+  for (const p of cards) revenue[(p!.currency ?? "EUR").toUpperCase()] = Math.round(((revenue[(p!.currency ?? "EUR").toUpperCase()] ?? 0) + (p!.amount ?? 0)) * 100) / 100;
+
+  // Issues from the founder's own tests are kept: they are real bugs too
+  const groups = new Map<string, IssueRow[]>();
+  for (const i of issuesAll) groups.set(`${i.area}|${i.code}`, [...(groups.get(`${i.area}|${i.code}`) ?? []), i]);
+  const issues = [...groups.values()]
+    .map((rows) => ({
+      area: rows[0].area,
+      code: rows[0].code,
+      count: rows.length,
+      people: new Set(rows.map((r) => r.session ?? r.id)).size,
+      devices: top(rows.map((r) => r.device)),
+      countries: top(rows.map((r) => r.country)),
+      example: (rows.find((r) => r.message)?.message ?? "").slice(0, 160),
+    }))
+    .sort((a, b) => b.people - a.people || b.count - a.count);
+  const inAppRows = issuesAll.filter((i) => /^(instagram|facebook|tiktok|snapchat)-/.test(i.device ?? ""));
+  const quarterAgo = Date.now() - 15 * 60_000;
+
+  return {
+    since: iso,
+    funnel: {
+      chats: chats.length,
+      previews: chats.filter((c) => c.preview).length,
+      previewMissing: chats.filter((c) => !c.preview && !c.paid && new Date(c.created_at).getTime() < quarterAgo).length,
+      checkoutsOpened: stripe?.opened ?? null,
+      checkoutsPaid: stripe?.paid ?? null,
+      checkoutsAbandoned: stripe?.abandoned ?? null,
+      sales: cards.length,
+      revenue,
+      promo: paidToday.filter((c) => c.payment?.method === "promo").length,
+      portraits: portraits.length,
+      portraitsPaid: portraits.filter((p) => p.payment?.method === "card").length,
+    },
+    reportErrors: paidToday.filter((c) => c.report_status === "error").length,
+    issues,
+    issueCount: issuesAll.length,
+    issuePeople: new Set(issuesAll.map((r) => r.session ?? r.id)).size,
+    inApp: { issues: inAppRows.length, total: issuesAll.length },
+  };
+}
+
+const AREA: Record<string, string> = {
+  "start.file": "Lecture du fichier (envoi d'une conv)",
+  "start.instagramThread": "Choix d'une conv Instagram",
+  "start.upload": "Envoi de la conv au serveur",
+  "start.preview": "Écriture de l'aperçu",
+  "start.comeBack": "« Envoie-moi le lien »",
+  "chat.preview": "Aperçu (page de la conv)",
+  "chat.checkout": "Ouverture du paiement (rapport)",
+  "followup.checkout": "Ouverture du paiement (approfondi)",
+  "portrait.file": "Portrait : lecture d'un fichier",
+  "portrait.instagramThreads": "Portrait : convs Instagram",
+  "portrait.upload": "Portrait : envoi des fichiers",
+  "portrait.submit": "Portrait : création",
+  "portrait.preview": "Portrait : aperçu",
+  "portrait.checkout": "Portrait : ouverture du paiement",
+  js: "Plantage JavaScript",
+};
+
+export function dailyReportText(r: DailyReport) {
+  const f = r.funnel;
+  const money = Object.entries(f.revenue)
+    .map(([c, v]) => `${v.toFixed(2)} ${c}`)
+    .join(" + ") || "0";
+  const lines = [
+    `Depuis le ${new Date(r.since).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} (heure de Paris)`,
+    "",
+    "PARCOURS",
+    `- Convs envoyées : ${f.chats}`,
+    `- Aperçus prêts : ${f.previews}${f.previewMissing ? ` (⚠️ ${f.previewMissing} sans aperçu)` : ""}`,
+    f.checkoutsOpened === null ? "- Pages de paiement : (Stripe indisponible)" : `- Pages de paiement ouvertes : ${f.checkoutsOpened} → payées ${f.checkoutsPaid}, abandonnées ${f.checkoutsAbandoned}`,
+    `- Ventes par carte : ${f.sales} (${money})${f.promo ? ` · codes promo : ${f.promo}` : ""}`,
+    `- Portraits : ${f.portraits} commencés, ${f.portraitsPaid} payés`,
+    ...(r.reportErrors ? [`- ⚠️ Rapports payés en échec : ${r.reportErrors}`] : []),
+    "",
+    `PROBLÈMES VUS PAR LES CLIENTS : ${r.issueCount} (${r.issuePeople} personne${r.issuePeople > 1 ? "s" : ""})`,
+    ...(r.issues.length
+      ? r.issues.map(
+          (i) =>
+            `- ${AREA[i.area] ?? i.area} · ${i.code} : ${i.count}× (${i.people} pers.) · ${i.devices}${i.countries ? ` · ${i.countries}` : ""}${i.example ? `\n    « ${i.example} »` : ""}`,
+        )
+      : ["- Aucun 🎉"]),
+  ];
+  return lines.join("\n");
+}
+
+export function dailyReportSubject(r: DailyReport) {
+  const f = r.funnel;
+  const warn = r.issuePeople || r.reportErrors || f.previewMissing ? ` · ⚠️ ${r.issuePeople} client${r.issuePeople > 1 ? "s" : ""} bloqué${r.issuePeople > 1 ? "s" : ""}` : " · aucun bug";
+  return `📊 Rayan : ${f.sales} vente${f.sales > 1 ? "s" : ""}, ${f.chats} conv${f.chats > 1 ? "s" : ""}${warn}`;
+}

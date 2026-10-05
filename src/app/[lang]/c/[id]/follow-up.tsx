@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { httpCode, logIssue } from "@/lib/client-issues";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { RayanSays } from "@/app/components/flow";
 import { RayanAvatar } from "@/app/components/rayan";
@@ -58,9 +59,10 @@ export function FollowUps({ id, participants, me, lang, look, state, setState }:
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ request }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
+    }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) {
+      logIssue("followup.checkout", res ? httpCode(res.status, data.error) : "connection", { chatId: id });
       setError(errorText(t, data.error, "paymentUnavailable"));
       setPaying(false);
       return;

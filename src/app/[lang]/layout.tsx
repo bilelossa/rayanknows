@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { I18nProvider } from "@/i18n/client";
 import { isLocale, LOCALES, messages } from "@/i18n";
 import { creatorsCopy, isCreatorLocale } from "@/i18n/creators";
+import { IssueCapture } from "../components/issue-capture";
 import { LandingParams } from "../components/landing-params";
 import { MetaPixel, RefuseAdCookies } from "../components/meta-pixel";
 
@@ -43,6 +44,7 @@ export default async function LangLayout(props: LayoutProps<"/[lang]">) {
       </footer>
       <MetaPixel />
       <LandingParams />
+      <IssueCapture />
     </I18nProvider>
   );
 }

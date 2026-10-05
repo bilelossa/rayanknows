@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { fileFacts, logIssue } from "@/lib/client-issues";
 import { useMemo, useRef, useState } from "react";
 import { FlowAnswers, FlowButton, FlowHeader, RayanSays } from "@/app/components/flow";
 import { Avatar, colorFor } from "@/app/components/motion";
@@ -121,6 +122,7 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
       }
     } catch (e) {
       setError(e instanceof ExportError ? t.errors[e.code] : t.errors.unreadable);
+      logIssue("portrait.file", e instanceof ExportError ? e.code : "unreadable", { message: e instanceof ExportError ? undefined : String(e), extra: fileFacts(file) });
     }
     setReading(false);
     if (input.current) input.current.value = "";
@@ -151,6 +153,7 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
       setPicker(null);
     } catch (e) {
       setError(e instanceof ExportError ? t.errors[e.code] : t.errors.unreadable);
+      logIssue("portrait.instagramThreads", e instanceof ExportError ? e.code : "unreadable", { message: e instanceof ExportError ? undefined : String(e), extra: { ticked: ticked.size } });
     }
     setReading(false);
   }
@@ -214,7 +217,10 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
         for (const [k, it] of files.entries()) {
           const { key, url } = data.uploads[k] as { key: string; url: string };
           const put = await fetch(url, { method: "PUT", headers: { "Content-Type": it.file!.type || "application/octet-stream" }, body: it.file });
-          if (!put.ok) throw new Error(t.errors.connection);
+          if (!put.ok) {
+            logIssue("portrait.upload", `storage_${put.status}`, { extra: fileFacts(it.file) });
+            throw new Error(t.errors.connection);
+          }
           keys.set(it.key, key);
         }
       }
@@ -245,6 +251,7 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
       if (!res.ok) throw new Error(errorText(t, data.error));
       router.push(path(`/p/${data.id}`));
     } catch (e) {
+      logIssue("portrait.submit", "failed", { message: e instanceof Error ? e.message : String(e), extra: { chats: items.length } });
       setError(e instanceof Error ? e.message : t.errors.connection);
       setSending(false);
     }

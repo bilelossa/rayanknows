@@ -418,6 +418,8 @@ export const de: Messages = {
     finishing: "Rayan liest die letzten Zeilen…",
   },
   chat: {
+    payInBrowser: (wallet: string, browser: string) => `Mit ${wallet} zahlen: in ${browser} öffnen`,
+    payInBrowserHint: "In der Instagram- oder Facebook-App werden Apple Pay und Google Pay oft nicht angezeigt. Deine Vorschau wartet in deinem Browser auf dich.",
     launchOffer: "Einführungsangebot läuft",
     previewKicker: "Vorschau",
     paywallTitle: "Ab hier wird's richtig ehrlich.",

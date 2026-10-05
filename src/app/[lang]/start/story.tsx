@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { fileFacts, httpCode, logIssue } from "@/lib/client-issues";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FlowAnswers, FlowButton, FlowHeader, RayanSays } from "@/app/components/flow";
 import { RayanClip } from "@/app/components/rayan-clip";
@@ -39,16 +40,27 @@ export function Story({ draft }: { draft: Draft }) {
       if (draft.note) form.set("note", draft.note);
       form.set("email", draft.email);
       form.set("names", JSON.stringify(draft.names));
+      const facts = { ...fileFacts(draft.file), messages: draft.stats.totalMessages, source: draft.chat.source };
       const res = await fetch("/api/chats", { method: "POST", body: form });
-      const data = await res.json();
-      if (!res.ok) return setError(errorText(t, data.error));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        logIssue("start.upload", httpCode(res.status, data.error), { extra: { ...facts, status: res.status } });
+        return setError(errorText(t, data.error));
+      }
       setId(data.id);
       track("Lead", { content_category: draft.kind }, data.id);
       const preview = await fetch(`/api/chats/${data.id}/preview`, { method: "POST" });
       // Daily free-preview limit reached: still let them through to buy the full report
-      if (!preview.ok && preview.status !== 429) return setError(errorText(t, (await preview.json()).error, "previewFailed"));
+      if (!preview.ok && preview.status !== 429) {
+        const err = (await preview.json().catch(() => ({}))).error;
+        logIssue("start.preview", httpCode(preview.status, err), { chatId: data.id, extra: { status: preview.status } });
+        return setError(errorText(t, err, "previewFailed"));
+      }
       setPreviewReady(true);
-    })().catch(() => setError(t.errors.connection));
+    })().catch((e: unknown) => {
+      logIssue("start.upload", "connection", { message: String(e), extra: { ...fileFacts(draft.file), messages: draft.stats.totalMessages } });
+      setError(t.errors.connection);
+    });
   }, [draft, t]);
 
   useEffect(() => {

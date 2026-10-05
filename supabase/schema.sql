@@ -166,3 +166,25 @@ revoke all on public.portraits from anon, authenticated;
 
 -- Creator applications: WhatsApp number (international format), to reach applicants directly
 alter table public.creator_applications add column if not exists whatsapp text;
+
+-- What went wrong for visitors, as they saw it (file unreadable, upload failed, payment unavailable, JS crash…).
+-- Never any chat content: a code, a short technical message, the page and the device. Daily digest by email.
+create table if not exists public.client_issues (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  area text not null,          -- where: start.file, start.upload, start.preview, chat.checkout, js…
+  code text not null,          -- stable error key: notWhatsApp, tooBig, http_500, TypeError…
+  message text,                -- short technical detail (never chat content)
+  path text,
+  lang text,
+  country text,
+  device text,                 -- instagram-ios, facebook-android, safari-ios, chrome-android, desktop…
+  user_agent text,
+  session text,                -- the visitor's session id, to count people rather than events
+  chat_id uuid,
+  extra jsonb
+);
+create index if not exists client_issues_created_at on public.client_issues (created_at desc);
+alter table public.client_issues enable row level security;
+grant select, insert, update, delete on public.client_issues to service_role;
+revoke all on public.client_issues from anon, authenticated;

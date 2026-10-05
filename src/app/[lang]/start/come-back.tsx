@@ -4,6 +4,7 @@ import { useState } from "react";
 import { landingQuery } from "@/app/components/landing-params";
 import { useI18n } from "@/i18n/client";
 import { errorText } from "@/i18n/errors";
+import { logIssue } from "@/lib/client-issues";
 
 // Shown with the Instagram export steps only: Meta can take a while to prepare the file, so the
 // visitor may leave an email to get the link back. Optional, never asked anywhere else.
@@ -32,6 +33,7 @@ export function ComeBack() {
         body: JSON.stringify({ email: email.trim(), lang: locale, query: landingQuery() }),
       });
       if (!res.ok) {
+        logIssue("start.comeBack", `http_${res.status}`);
         setError(errorText(t, (await res.json().catch(() => ({}))).error));
         return setState("idle");
       }

@@ -36,6 +36,12 @@ function wasDismissed() {
 
 const DISMISSED = "rk_inapp_dismissed";
 
+/** Opens a URL in the phone's real browser from an in-app one: Chrome by intent on Android, Safari on iOS 17+ */
+export function browserLink(url: string, os: "ios" | "android") {
+  const bare = url.replace(/^https?:\/\//, "");
+  return os === "android" ? `intent://${bare}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end` : `x-safari-https://${bare}`;
+}
+
 export function InAppTip({ inApp }: { inApp: InApp | null }) {
   const { t, path } = useI18n();
   const c = t.wizard.inApp;
@@ -47,13 +53,7 @@ export function InAppTip({ inApp }: { inApp: InApp | null }) {
 
   const query = landingQuery();
   const url = `${location.origin}${path("/start")}${query ? `?${query}` : ""}`;
-  const bare = url.replace(/^https?:\/\//, "");
-  const open =
-    inApp.os === "android"
-      ? `intent://${bare}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`
-      : inApp.os === "ios"
-        ? `x-safari-https://${bare}`
-        : null;
+  const open = inApp.os === "other" ? null : browserLink(url, inApp.os);
   const browser = inApp.os === "android" ? "Chrome" : "Safari";
 
   async function copy() {

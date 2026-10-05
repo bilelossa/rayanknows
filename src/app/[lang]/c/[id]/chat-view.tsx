@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { browserLink, useInApp } from "../../start/in-app-tip";
+import { httpCode, logIssue } from "@/lib/client-issues";
 import type { ChatLook } from "@/app/components/motion";
 import { PortraitUpsell } from "@/app/components/portrait-upsell";
 import { ReportView } from "@/app/components/report-view";
@@ -31,6 +33,8 @@ type Props = {
   me: string | null;
   lang: ReportLang;
   shareUrl: string;
+  /** Magic link to reopen this chat in the real browser (null once paid) */
+  browserUrl: string | null;
   /** The customer already left a review for this chat */
   reviewed: boolean;
   /** Quoted messages are drawn like the app the chat came from */
@@ -40,7 +44,8 @@ type Props = {
   initial: LiveState;
 };
 
-export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, reviewed, look, portraitPrice, initial }: Props) {
+export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, browserUrl, reviewed, look, portraitPrice, initial }: Props) {
+  const inApp = useInApp();
   const { t, num } = useI18n();
   const [state, setState] = useState<LiveState>(initial);
   const [paying, setPaying] = useState(false);
@@ -67,18 +72,25 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
       .then(async (res) => {
         const data = await res.json();
         if (res.ok) setState((s) => ({ ...s, preview: data.preview }));
-        else setError(errorText(t, data.error, "previewFailed"));
+        else {
+          logIssue("chat.preview", httpCode(res.status, data.error), { chatId: id });
+          setError(errorText(t, data.error, "previewFailed"));
+        }
       })
-      .catch(() => setError(t.errors.connection));
+      .catch((e: unknown) => {
+        logIssue("chat.preview", "connection", { chatId: id, message: String(e) });
+        setError(t.errors.connection);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per chat
   }, [id, state.preview]);
 
   async function unlock() {
     setPaying(true);
     setError(null);
-    const res = await fetch(`/api/chats/${id}/checkout`, { method: "POST" });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
+    const res = await fetch(`/api/chats/${id}/checkout`, { method: "POST" }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) {
+      logIssue("chat.checkout", res ? httpCode(res.status, data.error) : "connection", { chatId: id });
       setError(errorText(t, data.error, "paymentUnavailable"));
       setPaying(false);
       return;
@@ -167,6 +179,17 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-white transition-transform duration-300 group-hover:translate-x-1">→</span>
             </button>
             <p className="relative mt-3 text-center text-sm text-white/50">{t.chat.paymentMethods}</p>
+            {inApp && browserUrl && inApp.os !== "other" && (
+              <div className="relative mt-5 border-t border-white/10 pt-5 text-center">
+                <a
+                  href={browserLink(browserUrl, inApp.os)}
+                  className="block rounded-2xl border border-white/25 px-4 py-3.5 font-semibold text-white"
+                >
+                  {t.chat.payInBrowser(inApp.os === "ios" ? "Apple Pay" : "Google Pay", inApp.os === "ios" ? "Safari" : "Chrome")}
+                </a>
+                <p className="mt-2 text-xs leading-snug text-white/50">{t.chat.payInBrowserHint}</p>
+              </div>
+            )}
           </div>
         </div>
       )}
