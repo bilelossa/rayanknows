@@ -13,6 +13,8 @@ import { computeStats, type ChatStats } from "@/lib/chat/stats";
 import { renameParticipants, suggestedName } from "@/lib/chat/rename";
 import { OFFERED_REPORT_LANGS, type ChatKind, type ParsedChat, type ReportLang } from "@/lib/chat/types";
 import { InstagramIcon, WhatsAppIcon } from "../landing/demo";
+import { ComeBack } from "./come-back";
+import { InAppTip, useInApp } from "./in-app-tip";
 import { Story } from "./story";
 
 const KINDS: { id: ChatKind; emoji: string; bg: string; fg: string; tilt: number }[] = [
@@ -75,10 +77,13 @@ export function Wizard() {
   /** The Instagram account holder, then their alias once a conversation is picked (pre-selected in "who are you") */
   const igOwner = useRef<string | null>(null);
   const ownerRaw = useRef<string | null>(null);
-  const [guide, setGuide] = useState<"whatsapp" | "instagram">("whatsapp");
+  const [pickedGuide, setGuide] = useState<"whatsapp" | "instagram" | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const inApp = useInApp();
+  // Came from Instagram (the ads): its export guide first
+  const guide = pickedGuide ?? (inApp?.app === "instagram" ? "instagram" : "whatsapp");
 
   // Everything after the rename step sees the cleaned names
   const chat = useMemo(() => (rawChat ? renameParticipants(rawChat, names).chat : null), [rawChat, names]);
@@ -210,6 +215,7 @@ export function Wizard() {
         {step === 1 && (
           <>
             <RayanSays hint={threads ? undefined : w.importHint}>{threads ? w.pickThread : w.importTitle}</RayanSays>
+            {!threads && !stats && <InAppTip inApp={inApp} />}
             <FlowAnswers>
               {threads ? (
                 <ThreadPicker threads={threads} onPick={pickThread} onOther={() => input.current?.click()} busy={reading} />
@@ -267,6 +273,22 @@ export function Wizard() {
               {...{ webkitdirectory: "" }}
               onChange={(e) => pickFolder([...(e.target.files ?? [])].map((file) => ({ path: file.webkitRelativePath || file.name, file })))}
             />
+            {!threads && !stats && !reading && (
+              <div className="mt-3 flex flex-wrap justify-center gap-2 text-sm">
+                <span className="flex items-center gap-1.5 rounded-full bg-soft px-3 py-1.5">
+                  <WhatsAppIcon className="h-4 w-4" />
+                  <span>
+                    <Rich text={w.exportTiming.whatsappShort} />
+                  </span>
+                </span>
+                <span className="flex items-center gap-1.5 rounded-full bg-soft px-3 py-1.5">
+                  <InstagramIcon className="h-4 w-4" />
+                  <span>
+                    <Rich text={w.exportTiming.instagramShort} />
+                  </span>
+                </span>
+              </div>
+            )}
             {!threads && !stats && (
               <button type="button" onClick={() => folderInput.current?.click()} className="mt-3 hidden w-full text-center text-sm text-muted underline sm:block">
                 {w.pickFolder}
@@ -294,6 +316,9 @@ export function Wizard() {
                       </button>
                     ))}
                   </div>
+                  <p className={`mt-4 rounded-2xl px-4 py-3 text-[15px] leading-snug ${guide === "whatsapp" ? "bg-[#e7f8ee] text-[#0f5132]" : "bg-[#fdf0f6] text-[#7a1745]"}`}>
+                    <Rich text={w.exportTiming[guide]} />
+                  </p>
                   <ol className="mt-4 flex flex-col gap-3">
                     {(guide === "whatsapp" ? w.exportSteps : w.instagramSteps).map((stepText, i) => (
                       <li key={stepText} className="flex gap-3 text-muted">
@@ -314,6 +339,7 @@ export function Wizard() {
                       {w.openInstagram}
                     </a>
                   )}
+                  {guide === "instagram" && <ComeBack />}
                 </div>
               </details>
             )}

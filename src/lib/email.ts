@@ -266,3 +266,24 @@ export async function sendCreatorApplicationEmails(a: CreatorApplication, again:
     console.error("creator application emails", error);
   }
 }
+
+/** "Send me the link to come back": asked for while Meta prepares an Instagram export. Never marketing. */
+export async function sendComeBackLink(opts: { to: string; lang: string; query: string }) {
+  if (!process.env.RESEND_API_KEY) return { error: "RESEND_API_KEY manquante" };
+  const t = messages(opts.lang).comeBackEmail;
+  const link = `${siteUrl()}/${opts.lang}/start?${opts.query ? `${opts.query}&` : ""}from=comeback`;
+  const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
+  <div style="max-width:520px;margin:0 auto;padding:32px 20px">
+    <div style="background:#fff;border-radius:20px;padding:28px">
+      <img src="${siteUrl()}/rayan/avatar.webp" width="56" height="56" alt="Rayan" style="border-radius:50%">
+      <h1 style="font-family:Georgia,serif;font-weight:400;font-size:28px;line-height:1.15;margin:18px 0 10px">${escapeHtml(t.title)}</h1>
+      ${t.text.map((p) => `<p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 14px">${escapeHtml(p)}</p>`).join("")}
+      <a href="${link}" style="display:block;margin-top:10px;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${escapeHtml(t.cta)}</a>
+      <p style="font-size:13px;line-height:1.5;color:#888;margin:16px 0 0;text-align:center">${escapeHtml(t.note)}</p>
+    </div>
+  </div></body></html>`;
+  const text = [t.title, "", ...t.text.flatMap((p) => [p, ""]), `${t.cta.replace(/ →$/, "")} : ${link}`, "", t.note].join("\n");
+  const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({ from: FROM, to: opts.to, replyTo: SUPPORT_EMAIL, subject: t.subject, html, text });
+  if (error) console.error("resend comeback", error);
+  return { error: error ? `${error.name}: ${error.message}` : null };
+}

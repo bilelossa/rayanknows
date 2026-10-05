@@ -1,0 +1,105 @@
+"use client";
+
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { landingQuery } from "@/app/components/landing-params";
+import { useI18n } from "@/i18n/client";
+import { Rich } from "@/i18n/rich";
+
+// Visitors from the ads land in Instagram's or Facebook's own browser. Exporting a chat means leaving
+// that app, and the page is often gone when they come back: a tip (never a wall) to reopen it in the
+// real browser, with the ad's utm kept. Android can jump to Chrome; iOS 17+ understands x-safari-https,
+// otherwise a copy button and the "⋯ → Open in browser" hint.
+
+export type InApp = { app: "instagram" | "facebook"; os: "ios" | "android" | "other" };
+
+export function detectInApp(ua: string): InApp | null {
+  const app = /Instagram/i.test(ua) ? "instagram" : /FBAN|FBAV|FB_IAB/i.test(ua) ? "facebook" : null;
+  if (!app) return null;
+  return { app, os: /iPhone|iPad|iPod/i.test(ua) ? "ios" : /Android/i.test(ua) ? "android" : "other" };
+}
+
+const noSubscribe = () => () => {};
+
+/** Read after hydration only (the server renders the page without the tip) */
+export function useInApp() {
+  const ua = useSyncExternalStore(noSubscribe, () => navigator.userAgent, () => "");
+  return useMemo(() => detectInApp(ua), [ua]);
+}
+
+function wasDismissed() {
+  try {
+    return sessionStorage.getItem(DISMISSED) === "1";
+  } catch {
+    return false;
+  }
+}
+
+const DISMISSED = "rk_inapp_dismissed";
+
+export function InAppTip({ inApp }: { inApp: InApp | null }) {
+  const { t, path } = useI18n();
+  const c = t.wizard.inApp;
+  const dismissedBefore = useSyncExternalStore(noSubscribe, wasDismissed, () => false);
+  const [hidden, setHidden] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  if (!inApp || hidden || dismissedBefore) return null;
+
+  const query = landingQuery();
+  const url = `${location.origin}${path("/start")}${query ? `?${query}` : ""}`;
+  const bare = url.replace(/^https?:\/\//, "");
+  const open =
+    inApp.os === "android"
+      ? `intent://${bare}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`
+      : inApp.os === "ios"
+        ? `x-safari-https://${bare}`
+        : null;
+  const browser = inApp.os === "android" ? "Chrome" : "Safari";
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Older in-app webviews: the selection trick
+      const field = document.createElement("textarea");
+      field.value = url;
+      document.body.appendChild(field);
+      field.select();
+      document.execCommand("copy");
+      field.remove();
+    }
+    setCopied(true);
+  }
+
+  function dismiss() {
+    try {
+      sessionStorage.setItem(DISMISSED, "1");
+    } catch {}
+    setHidden(true);
+  }
+
+  return (
+    <div className="flow-pop mt-5 rounded-[22px] border border-accent/30 bg-[#fff3ec] p-4">
+      <p className="font-semibold">🧭 {c.title(browser)}</p>
+      <p className="mt-1 text-[15px] leading-snug text-ink/75">{c.text(inApp.app === "instagram" ? "Instagram" : "Facebook")}</p>
+      <div className="mt-3 flex flex-col gap-2">
+        {open && (
+          <a href={open} className="block rounded-2xl bg-ink px-4 py-3 text-center font-semibold text-white">
+            {c.open(browser)}
+          </a>
+        )}
+        <button type="button" onClick={copy} className="rounded-2xl border border-ink/15 bg-white px-4 py-3 font-semibold">
+          {copied ? c.copied : c.copy}
+        </button>
+      </div>
+      {inApp.os !== "android" && (
+        <p className="mt-3 text-sm text-ink/70">
+          <Rich text={c.menuHint} />
+        </p>
+      )}
+      <button type="button" onClick={dismiss} className="mt-2 text-sm text-muted underline">
+        {c.dismiss}
+      </button>
+    </div>
+  );
+}
