@@ -150,11 +150,18 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
             <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-2xl">🔒</span>
             <p className="relative mt-4 font-serif text-[2rem] leading-tight">{t.chat.paywallTitle}</p>
             <p className="relative mt-2 text-white/70">{t.chat.paywallText(num(totalMessages))}</p>
+            <p className="relative mt-5 flex items-center justify-center gap-2 text-sm font-semibold text-accent">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+              </span>
+              {t.chat.launchOffer}
+            </p>
             <button
               type="button"
               onClick={unlock}
               disabled={paying}
-              className="group relative mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-6 py-4 text-lg font-semibold text-ink transition active:scale-[0.99] disabled:opacity-60"
+              className="group relative mt-3 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-6 py-4 text-lg font-semibold text-ink transition active:scale-[0.99] disabled:opacity-60"
             >
               {(paying ? t.common.openingPayment : t.chat.unlock).replace(/\s*→$/, "")}
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-white transition-transform duration-300 group-hover:translate-x-1">→</span>

@@ -419,6 +419,7 @@ export const fr = {
     finishing: "Rayan termine sa lecture…",
   },
   chat: {
+    launchOffer: "Offre de lancement en cours",
     previewKicker: "Aperçu",
     paywallTitle: "La suite, c'est là que ça devient vrai.",
     paywallText: (total: string) => `Le rapport complet sur vos ${total} messages, chapitre par chapitre. Paiement unique.`,

@@ -418,6 +418,7 @@ export const es: Messages = {
     finishing: "Rayan está terminando de leer…",
   },
   chat: {
+    launchOffer: "Oferta de lanzamiento activa",
     previewKicker: "Vista previa",
     paywallTitle: "Lo que viene ahora es donde se pone serio.",
     paywallText: (total: string) => `El informe completo sobre los ${total} mensajes, capítulo a capítulo. Pago único.`,

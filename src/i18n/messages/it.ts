@@ -419,6 +419,7 @@ export const it: Messages = {
     finishing: "Rayan sta finendo di leggere…",
   },
   chat: {
+    launchOffer: "Offerta di lancio in corso",
     previewKicker: "Anteprima",
     paywallTitle: "Il bello arriva adesso. Qui si fa sul serio.",
     paywallText: (total: string) => `Il report completo sui vostri ${total} messaggi, capitolo per capitolo. Pagamento unico.`,
