@@ -3,9 +3,9 @@ import { after } from "next/server";
 import Stripe from "stripe";
 import { siteUrl } from "./email";
 import { runFollowUp, runReport } from "./jobs";
-import { messages } from "@/i18n";
+import { LOCALE_META, messages } from "@/i18n";
 import { sendPurchase, type AdsContext } from "./meta";
-import { portraitPriceOf, priceOf } from "./pricing";
+import { portraitPriceOf, priceOf, reportLaunchOf } from "./pricing";
 import { runPortrait } from "./portrait/jobs";
 import { claimPortrait } from "./portrait/store";
 import { paymentOf } from "./payment-kind";
@@ -49,6 +49,9 @@ export async function createCheckout(
     purchase.type === "portrait" ? portraitPriceOf(opts.country, !!opts.boughtReport) : priceOf(purchase.type === "report" ? "report" : "followUp", opts.country);
   const back = purchase.type === "portrait" ? `/${opts.locale}/p/${purchase.portraitId}` : `/${opts.locale}/c/${purchase.chatId}`;
   const names = messages(opts.locale).stripe;
+  // The report is at its launch price: Stripe can't strike a price, so its regular one is said under the name
+  const launch = purchase.type === "report" ? reportLaunchOf(opts.country) : null;
+  const money = (cents: number) => (cents / 100).toLocaleString(LOCALE_META[opts.locale].intl, { style: "currency", currency: price.currency.toUpperCase() });
   const session = await client.checkout.sessions.create({
     mode: "payment",
     line_items: [
@@ -60,6 +63,7 @@ export async function createCheckout(
           product_data: {
             name: purchase.type === "portrait" ? names.portrait : purchase.type === "report" ? names.report : names.followUp,
             images: [`${siteUrl()}/rayan/avatar.webp`],
+            ...(launch && launch.was > launch.amount ? { description: names.launchOffer(money(launch.was)) } : {}),
           },
         },
       },

@@ -537,6 +537,7 @@ export const en: Messages = {
     fileSuffix: " (deep dive)",
   },
   stripe: {
+    launchOffer: (was: string) => `Launch offer · instead of ${was}`,
     report: "Rayan Knows · Full report",
     followUp: "Rayan Knows · Deep-dive report",
     portrait: "Rayan Knows · Your portrait",

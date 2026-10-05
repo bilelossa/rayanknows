@@ -538,6 +538,7 @@ export const it: Messages = {
     fileSuffix: " (approfondito)",
   },
   stripe: {
+    launchOffer: (was: string) => `Offerta di lancio · invece di ${was}`,
     report: "Rayan Knows · Report completo",
     followUp: "Rayan Knows · Report approfondito",
     portrait: "Rayan Knows · Il tuo ritratto",
