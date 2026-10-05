@@ -28,7 +28,7 @@ export async function sendPurchase(p: {
 }) {
   const pixel = process.env.NEXT_PUBLIC_META_PIXEL_ID;
   const token = process.env.META_CAPI_TOKEN;
-  if (!pixel || !token) return;
+  if (!pixel || !token) return console.error("meta capi purchase not sent: pixel id or token missing", p.eventId);
   const event = {
     event_name: "Purchase",
     event_time: Math.floor(Date.now() / 1000),
@@ -52,6 +52,6 @@ export async function sendPurchase(p: {
     body: JSON.stringify({ data: [event], test_event_code: process.env.META_TEST_EVENT_CODE || undefined }),
   }).catch((e: unknown) => e);
   if (!(res instanceof Response) || !res.ok) {
-    console.error("meta capi purchase failed", res instanceof Response ? await res.text() : res);
-  }
+    console.error("meta capi purchase failed", p.eventId, res instanceof Response ? await res.text() : res);
+  } else console.log("meta capi purchase sent", p.eventId, p.value, p.currency, { fbp: !!p.ads.fbp, fbc: !!p.ads.fbc });
 }

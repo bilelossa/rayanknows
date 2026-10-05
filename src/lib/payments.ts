@@ -27,6 +27,24 @@ type Purchase =
 /** Stripe Checkout's own page language, from the site language */
 const STRIPE_LOCALE = { fr: "fr", en: "en", es: "es", it: "it", pt: "pt-BR", de: "de" } as const;
 
+// Stripe caps each metadata value at 500 characters: one JSON value with an in-app browser's long
+// user agent and an fbclid-based fbc went over it and the checkout failed. One key per field instead.
+const ADS_KEYS = { fbp: "ads_fbp", fbc: "ads_fbc", ip: "ads_ip", ua: "ads_ua" } as const;
+
+function adsMetadata(ads: AdsContext | null): Record<string, string> {
+  if (!ads) return { ads: "" };
+  return Object.fromEntries(
+    (Object.keys(ADS_KEYS) as (keyof AdsContext)[]).filter((k) => ads[k]).map((k) => [ADS_KEYS[k], ads[k]!.slice(0, 500)]),
+  );
+}
+
+/** null when the buyer refused ad cookies; sessions created before the split carry one JSON "ads" value */
+function adsFromMetadata(meta: Record<string, string>): AdsContext | null {
+  if (meta.ads) return JSON.parse(meta.ads) as AdsContext;
+  const ads = Object.fromEntries((Object.keys(ADS_KEYS) as (keyof AdsContext)[]).filter((k) => meta[ADS_KEYS[k]]).map((k) => [k, meta[ADS_KEYS[k]]]));
+  return "ads" in meta || !Object.keys(ads).length ? null : ads;
+}
+
 /** Returns the Stripe Checkout URL, or null when payments aren't configured (dev: unlocked for free). */
 export async function createCheckout(
   purchase: Purchase,
@@ -73,7 +91,7 @@ export async function createCheckout(
     // Lets friends, family and creators use 100 % codes created in Stripe
     allow_promotion_codes: true,
     // Stripe drops undefined values; ads is empty when the buyer refused ad cookies
-    metadata: { ...purchase, locale: opts.locale, country: opts.country ?? "", ads: opts.ads ? JSON.stringify(opts.ads) : "" },
+    metadata: { ...purchase, locale: opts.locale, country: opts.country ?? "", ...adsMetadata(opts.ads) },
     success_url: `${siteUrl()}/api/checkout/return?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${siteUrl()}${back}`,
   });
@@ -100,8 +118,9 @@ export async function confirmCheckout(sessionId: string): Promise<string | null>
         : { chatId: meta.chatId, type: "report" };
     const claimed = await startPurchase(purchase, session.id, paymentOf(session));
     // Only the first of the return page and the webhook gets here; 100 % codes aren't sales
-    if (claimed && meta.ads && session.amount_total) {
-      const ads = JSON.parse(meta.ads) as AdsContext;
+    const ads = adsFromMetadata(meta);
+    if (claimed && !ads) console.log("meta capi purchase skipped (ad cookies refused)", session.id);
+    if (claimed && ads && session.amount_total) {
       after(() =>
         sendPurchase({
           eventId: session.id,
