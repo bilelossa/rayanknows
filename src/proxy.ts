@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isLocale, LOCALE_COOKIE, localePath, pickLocale } from "./i18n/locales";
+import { browserLocale, isLocale, LOCALE_COOKIE, localePath, pickLocale } from "./i18n/locales";
 
 // Every page lives under /fr, /en, /es, /it, /pt, /de. A bare path (/, /c/123, links in old
 // emails, Stripe's return) is sent to the visitor's language: the one they picked before, else
@@ -12,6 +12,16 @@ export function proxy(request: NextRequest) {
   const first = pathname.split("/")[1];
 
   if (isLocale(first)) {
+    // The English ads run in many countries but link to /en: a visitor whose phone speaks another of our
+    // languages (German, Italian, Portuguese, Turkish…) lands in it, utm and fbclid kept. Only ad clicks,
+    // so someone who picks English on purpose stays in English.
+    const fromAd = request.nextUrl.searchParams.get("utm_source") === "meta" || request.nextUrl.searchParams.has("fbclid");
+    const spoken = first === "en" && fromAd ? browserLocale(request.headers.get("accept-language")) : null;
+    if (spoken && spoken !== "en") {
+      const url = request.nextUrl.clone();
+      url.pathname = localePath(spoken, pathname.slice(3) || "/");
+      return NextResponse.redirect(url);
+    }
     const headers = new Headers(request.headers);
     headers.set("x-rk-locale", first);
     const response = NextResponse.next({ request: { headers } });

@@ -135,7 +135,7 @@ type ComeBackInput = { to: string; chatId: string; accessKey: string; names: str
 /** Saw the free preview, never paid: Rayan writes back, out of his therapist's office, with the launch price */
 export function comeBackEmail(opts: ComeBackInput) {
   const t = campaignCopy(opts.lang).comeBack;
-  const intl = ({ fr: "fr-FR", en: "en-US", es: "es-ES" } as Record<string, string>)[opts.lang] ?? "en-US";
+  const intl = ({ fr: "fr-FR", en: "en-US", es: "es-ES", tr: "tr-TR" } as Record<string, string>)[opts.lang] ?? "en-US";
   const { title } = teaser(opts.preview);
   const paragraphs = t.paragraphs({ names: opts.names, count: opts.totalMessages.toLocaleString(intl), title, price: opts.price, was: opts.was });
   const { html, text } = rayanLetter({ ...t, paragraphs, link: magicLink(opts.chatId, opts.accessKey), unsubscribeLink: unsubscribeUrl(opts.to, opts.lang), preheader: paragraphs[0] });
@@ -250,7 +250,7 @@ export async function sendPreviewNudge(opts: NudgeInput) {
 
 export function nudgeEmail(opts: NudgeInput) {
   const t = messages(opts.lang).nudgeEmail;
-  const intl = ({ fr: "fr-FR", en: "en-US", es: "es-ES", it: "it-IT", pt: "pt-BR", de: "de-DE" } as Record<string, string>)[opts.lang] ?? "en-US";
+  const intl = ({ fr: "fr-FR", en: "en-US", es: "es-ES", it: "it-IT", pt: "pt-BR", de: "de-DE", tr: "tr-TR" } as Record<string, string>)[opts.lang] ?? "en-US";
   const count = opts.totalMessages.toLocaleString(intl);
   const link = magicLink(opts.chatId, opts.accessKey);
   const { title, cut } = teaser(opts.preview);

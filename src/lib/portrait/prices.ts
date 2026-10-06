@@ -1,6 +1,6 @@
 import "server-only";
 import { LOCALE_META, type Locale } from "@/i18n/locales";
-import { portraitPriceOf, priceOf } from "../pricing";
+import { formatMoney, portraitPriceOf, priceOf } from "../pricing";
 import { getSession } from "../session";
 import { hasBoughtReport } from "../store";
 import { visitor } from "../visitor";
@@ -22,6 +22,6 @@ export async function portraitPrices(locale: Locale, opts: { bought?: boolean } 
   const bought = opts.bought ?? (session ? await hasBoughtReport({ ownerSession: session }) : false);
   const p = portraitPriceOf(country, bought);
   const report = priceOf("report", country);
-  const money = (cents: number, currency: string) => (cents / 100).toLocaleString(LOCALE_META[locale].intl, { style: "currency", currency: currency.toUpperCase() });
+  const money = (cents: number, currency: string) => formatMoney(cents, currency, LOCALE_META[locale].intl);
   return { portrait: money(p.amount, p.currency), full: bought ? money(p.full, p.currency) : null, report: money(report.amount, report.currency), bought };
 }

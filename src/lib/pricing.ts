@@ -43,13 +43,15 @@ const ZONES = {
   ron: { currency: "ron", report: 4599, reportWas: 5999, followUp: 3799, portrait: 9999, countries: "RO" },
   brl: { currency: "brl", report: 5490, reportWas: 7190, followUp: 4490, portrait: 11990, countries: "BR" },
   mxn: { currency: "mxn", report: 19900, reportWas: 25900, followUp: 15900, portrait: 44900, countries: "MX" },
+  // Turkish lira, mid purchasing power (~9 € at 55 TRY/€ in Oct 2026). Inflation is high: recheck every few months
+  try: { currency: "try", report: 49900, reportWas: 69900, followUp: 39900, portrait: 119900, countries: "TR" },
   usdMid: {
     currency: "usd",
     report: 1099,
     reportWas: 1499,
     followUp: 899,
     portrait: 2499,
-    countries: "HU BG RS BA MK AL MD UA BY GE AM AZ KZ TR ZA AR CL CO PE UY EC CR PA DO GT JM TT MY TH CN JO LB IQ BW NA MU",
+    countries: "HU BG RS BA MK AL MD UA BY GE AM AZ KZ ZA AR CL CO PE UY EC CR PA DO GT JM TT MY TH CN JO LB IQ BW NA MU",
   },
   // Low: the floor (~7 €)
   usdLow: {
@@ -96,3 +98,9 @@ export function portraitPriceOf(country: string | null | undefined, boughtReport
 
 /** Every zone with its prices, for the admin and the price check script */
 export const PRICE_ZONES: Record<ZoneId, Zone> = ZONES;
+
+/** "12,99 €", "$14.99", and whole prices without decimals ("₺499", "199 Kč", "169 kr") */
+export function formatMoney(cents: number, currency: string, intl: string) {
+  const whole = cents % 100 === 0;
+  return (cents / 100).toLocaleString(intl, { style: "currency", currency: currency.toUpperCase(), ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}) });
+}

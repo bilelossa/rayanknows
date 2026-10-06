@@ -10,6 +10,7 @@ export const LANGUAGE_NAMES: Record<ReportLang, string> = {
   pt: "Brazilian Portuguese, natural spoken register with você, the way a witty 25-year-old from São Paulo texts and talks: pra/pro, tá/tô, a gente, esse rather than este, keep articles after prepositions (pro hospital, pro irmão), no calques from French (\"você se vende como\" → \"você posa de\", \"concretamente\" → \"na prática\")",
   it: "Italian, natural spoken register, the way a witty 25-year-old from Milan texts and talks: tu to the reader and voi to the group, la chat (feminine), l'11 / l'8, accents written (però, perché), no calques from French",
   de: "German, natural spoken register with du (and ihr for the group), the way a witty 25-year-old from Berlin texts and talks (never stiff or formal); check article and adjective agreement, and prefer German words over English filler",
+  tr: "Turkish (Türkiye), natural spoken register with sen (and siz only for the group as plural you, never formal siz to the reader), the way a witty 25-year-old from Istanbul texts and talks: everyday words over Ottoman or bookish ones, natural particles (ya, işte, bile, artık), correct vowel harmony and suffixes, Turkish letters always (ç ğ ı İ ö ş ü), no calques from French or English",
   ar: "Arabic. Use Modern Standard Arabic for structure, but quote messages exactly as written (Darija, Arabizi, French mix included)",
 };
 
@@ -21,6 +22,7 @@ export const TYPOGRAPHY: Record<ReportLang, { inline: string; colon: string }> =
   pt: { inline: "straight double quotes \"…\"", colon: ": " },
   it: { inline: "straight double quotes \"…\"", colon: ": " },
   de: { inline: "German quotes „…“", colon: ": " },
+  tr: { inline: "Turkish quotes “…”", colon: ": " },
   ar: { inline: "« »", colon: ": " },
 };
 

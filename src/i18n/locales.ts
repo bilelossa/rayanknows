@@ -1,6 +1,6 @@
 // Site languages. The report itself can be written in more languages (REPORT_LANGS).
 
-export const LOCALES = ["fr", "en", "es", "it", "pt", "de"] as const;
+export const LOCALES = ["fr", "en", "es", "it", "pt", "de", "tr"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_COOKIE = "rk_lang";
@@ -12,6 +12,7 @@ export const LOCALE_META: Record<Locale, { name: string; flag: string; intl: str
   it: { name: "Italiano", flag: "🇮🇹", intl: "it-IT" },
   pt: { name: "Português", flag: "🇧🇷", intl: "pt-BR" },
   de: { name: "Deutsch", flag: "🇩🇪", intl: "de-DE" },
+  tr: { name: "Türkçe", flag: "🇹🇷", intl: "tr-TR" },
 };
 
 export const isLocale = (value: string | null | undefined): value is Locale => !!value && (LOCALES as readonly string[]).includes(value);
@@ -23,6 +24,7 @@ const COUNTRY_LOCALE: Record<string, Locale> = {
   IT: "it", SM: "it", VA: "it",
   PT: "pt", BR: "pt", AO: "pt", MZ: "pt",
   DE: "de", AT: "de", CH: "de", LI: "de",
+  TR: "tr",
 };
 
 /**
@@ -31,7 +33,15 @@ const COUNTRY_LOCALE: Record<string, Locale> = {
  */
 export function pickLocale(opts: { cookie?: string | null; acceptLanguage?: string | null; country?: string | null }): Locale {
   if (isLocale(opts.cookie)) return opts.cookie;
-  const wanted = (opts.acceptLanguage ?? "")
+  const byBrowser = browserLocale(opts.acceptLanguage);
+  if (byBrowser) return byBrowser;
+  const byCountry = opts.country ? COUNTRY_LOCALE[opts.country.toUpperCase()] : undefined;
+  return byCountry ?? DEFAULT_LOCALE;
+}
+
+/** The first of the browser's languages that the site speaks, if any */
+export function browserLocale(acceptLanguage: string | null | undefined): Locale | null {
+  const wanted = (acceptLanguage ?? "")
     .split(",")
     .map((part) => {
       const [tag, q] = part.trim().split(";q=");
@@ -40,8 +50,7 @@ export function pickLocale(opts: { cookie?: string | null; acceptLanguage?: stri
     .filter((x) => x.lang && x.q > 0)
     .sort((a, b) => b.q - a.q);
   for (const { lang } of wanted) if (isLocale(lang)) return lang;
-  const byCountry = opts.country ? COUNTRY_LOCALE[opts.country.toUpperCase()] : undefined;
-  return byCountry ?? DEFAULT_LOCALE;
+  return null;
 }
 
 /** "/c/123" -> "/de/c/123" */

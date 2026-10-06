@@ -6,7 +6,7 @@ import { siteUrl } from "./email";
 import { runFollowUp, runReport } from "./jobs";
 import { LOCALE_META, messages } from "@/i18n";
 import { sendPurchase, type AdsContext } from "./meta";
-import { portraitPriceOf, priceOf, reportLaunchOf } from "./pricing";
+import { formatMoney, portraitPriceOf, priceOf, reportLaunchOf } from "./pricing";
 import { runPortrait } from "./portrait/jobs";
 import { claimPortrait } from "./portrait/store";
 import { paymentOf } from "./payment-kind";
@@ -26,7 +26,7 @@ type Purchase =
   | { portraitId: string; type: "portrait" };
 
 /** Stripe Checkout's own page language, from the site language */
-const STRIPE_LOCALE = { fr: "fr", en: "en", es: "es", it: "it", pt: "pt-BR", de: "de" } as const;
+const STRIPE_LOCALE = { fr: "fr", en: "en", es: "es", it: "it", pt: "pt-BR", de: "de", tr: "tr" } as const;
 
 // Stripe caps each metadata value at 500 characters: one JSON value with an in-app browser's long
 // user agent and an fbclid-based fbc went over it and the checkout failed. One key per field instead.
@@ -72,7 +72,7 @@ export async function createCheckout(
   const names = messages(opts.locale).stripe;
   // The report is at its launch price: Stripe can't strike a price, so its regular one is said under the name
   const launch = purchase.type === "report" ? reportLaunchOf(opts.country) : null;
-  const money = (cents: number) => (cents / 100).toLocaleString(LOCALE_META[opts.locale].intl, { style: "currency", currency: price.currency.toUpperCase() });
+  const money = (cents: number) => formatMoney(cents, price.currency, LOCALE_META[opts.locale].intl);
   // A usable review reward is applied up front; Stripe forbids it together with the promo code field
   const reward = purchase.type === "report" ? await usableReward(client, opts.reward) : null;
   const session = await client.checkout.sessions.create({

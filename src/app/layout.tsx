@@ -3,8 +3,8 @@ import { EB_Garamond, Inter } from "next/font/google";
 import { headers } from "next/headers";
 import "./globals.css";
 
-const sans = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const serif = EB_Garamond({ variable: "--font-garamond", subsets: ["latin"] });
+const sans = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] });
+const serif = EB_Garamond({ variable: "--font-garamond", subsets: ["latin", "latin-ext"] });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://rayanknows.com"),

@@ -1,7 +1,7 @@
-// Rayan's own emails (written in his voice, first person) and the review reward page. French, English and
-// Spanish; other site languages get English. Shown to the founder and approved before any send.
+// Rayan's own emails (written in his voice, first person) and the review reward page. French, English,
+// Spanish and Turkish; other site languages get English. Shown to the founder and approved before any send.
 
-export const CAMPAIGN_LOCALES = ["fr", "en", "es"] as const;
+export const CAMPAIGN_LOCALES = ["fr", "en", "es", "tr"] as const;
 type CampaignLocale = (typeof CAMPAIGN_LOCALES)[number];
 const pick = (lang: string): CampaignLocale => ((CAMPAIGN_LOCALES as readonly string[]).includes(lang) ? (lang as CampaignLocale) : "en");
 
@@ -14,6 +14,7 @@ function quoted(title: string, open: string, close: string) {
 const fr = (t: string) => quoted(t, "« ", " »");
 const en = (t: string) => quoted(t, "\u201c", "\u201d");
 const es = (t: string) => quoted(t, "«", "»");
+const tr = (t: string) => quoted(t, "\u201c", "\u201d");
 
 type Copy = {
   /** Saw the free preview, never paid: one email from Rayan, back from his therapist */
@@ -223,6 +224,60 @@ const COPY: Record<CampaignLocale, Copy> = {
       unavailable: "¡Tu opinión llegó, gracias! Tu código está en camino: escribe a support@rayanknows.com si no lo ves.",
       reportBanner: "🎁 Tu opinión = -50 % en tu próximo informe",
       seeCode: "Ver mi código -50 % →",
+    },
+  },
+  tr: {
+    comeBack: {
+      subject: (title) => `${tr(title)} (daha bitirmedim)`,
+      hello: "Selam,",
+      paragraphs: ({ names, count, title, price, was }) => [
+        `Psikoloğumdan yeni çıktım. Ona ${names} ile sohbetini anlattım. İlk sorusu: kaç mesaj okumuşum? ${count} dedim. Not almaya başladı. Bayağı not.`,
+        `Neyse. Sana önizlemeyi gönderdim, hani şu ${tr(title)} başlıklı olanı. Ama önizleme sadece başlangıç. Gerisini kendime sakladım: emeği gerçekten kim veriyor, işlerin koptuğu an, ikinizin de söylemediği şeyler ve senin yerinde olsam ne yapardım.`,
+        was
+          ? `Açık konuşayım: şu an lansman fiyatı geçerli. ${was} yerine ${price}, tek seferlik, abonelik yok. Uzun sürmeyecek.`
+          : `Açık konuşayım: ${price}, tek seferlik, abonelik yok.`,
+        "Raporun seni bekliyor. Kafamda yarısı çoktan yazıldı bile.",
+      ],
+      signature: "Rayan",
+      cta: "Raporumun tamamını oku →",
+      note: "Link sohbetini direkt açar. Gizli okunur, kimseye bir şey gönderilmez.",
+      unsubscribe: "Bu e-postalar artık gelmesin",
+    },
+    review: {
+      subject: "Fikrini söyle, sonraki raporun %50 indirimli 🎁",
+      hello: "Selam,",
+      paragraphs: ({ names, title }) => [
+        `${names} ile sohbetini okudum ve sana ${tr(title)} raporunu yazdım. O günden beri kafamda tek bir soru dönüp duruyor: tam isabet ettim mi?`,
+        "İki satırda anlat: ne sana dokundu, ne pek hoşuna gitmedi, sırada neyi okumamı istersin. Aklına gelen rastgele bir fikir bile olur. Hepsini okuyorum, cidden.",
+        "Teşekkür olarak: sonraki raporuna %50 indirim. Annen, eski sevgilin, kanka grubun, crush'ın… sohbeti sen seçiyorsun.",
+      ],
+      signature: "Rayan",
+      cta: "Fikrimi söyle, %50 indirimi aç →",
+      note: "Kodun 30 gün boyunca, bir kez, istediğin sohbet için geçerli.",
+      unsubscribe: "Bu e-postalar artık gelmesin",
+    },
+    reward: {
+      kicker: "FİKRİN · %50 İNDİRİM",
+      title: "Eee, tam isabet ettim mi?",
+      hint: "İki satır yeter: ne sana dokundu, ne pek hoşuna gitmedi, rastgele bir fikir bile olur. Hepsini okuyorum.",
+      giftTitle: "Sonraki raporun %50 indirimli",
+      giftLocked: "Kodunu açmak için fikrini gönder.",
+      placeholder: "Ne sana dokundu, ne pek hoşuna gitmedi, sırada ne istersin…",
+      send: "Gönder ve kodumu aç →",
+      sending: "Gönderiyorum…",
+      thanks: "Teşekkürler, cidden 🙏",
+      codeIntro: "%50 indirim kodun:",
+      copy: "Kodu kopyala",
+      copied: "Kopyalandı ✓",
+      applied: "Bu cihaza zaten kaydedildi: sonraki raporun otomatik olarak %50 indirimli olacak, hiçbir şey yazmana gerek yok.",
+      manual: "Başka bir telefondaysan, ödeme sırasında “Promosyon kodu ekle” kısmına gir.",
+      valid: (date) => `Bir kez geçerli, son gün: ${date}.`,
+      used: "Bu kod zaten kullanılmış. Fikrin için tekrar teşekkürler!",
+      nextTitle: "Şimdi hangi sohbeti okumamı istersin?",
+      nextCta: "Sohbetimi seç →",
+      unavailable: "Fikrin ulaştı, teşekkürler! Kodun yolda: göremezsen support@rayanknows.com adresine yaz.",
+      reportBanner: "🎁 Fikrin = sonraki raporuna %50 indirim",
+      seeCode: "%50 indirim kodumu gör →",
     },
   },
 };

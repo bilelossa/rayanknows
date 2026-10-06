@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { listRecipients, renderEmail, type CampaignId, type Recipient } from "@/lib/campaigns";
+import { nudgeEmail } from "@/lib/email";
 
 // Dev only: the founder's two campaign emails in each language on made-up data, and who would get them
 // (addresses masked). Nothing is sent from here.
@@ -32,6 +33,18 @@ export default async function DevEmails() {
   const lists = await Promise.all(campaigns.map((c) => listRecipients(c)));
   return (
     <main className="mx-auto max-w-6xl p-6 font-sans">
+      {(() => {
+        // The automatic reminder sent 1-48 h after a preview (before the founder's campaign)
+        const n = nudgeEmail({ to: SAMPLE.email, chatId: "dev", accessKey: "dev", names: SAMPLE.names, lang: "fr", preview: SAMPLE_PREVIEW, totalMessages: SAMPLE.totalMessages });
+        return (
+          <section className="mb-16">
+            <h1 className="text-2xl font-bold" data-subject="nudge-fr">
+              {n.subject}
+            </h1>
+            <iframe title="nudge-fr" srcDoc={n.html} className="mt-2 h-[820px] w-[420px] rounded-xl border bg-white" />
+          </section>
+        );
+      })()}
       {campaigns.map((c, i) => (
         <section key={c} className="mb-16">
           <h1 className="text-2xl font-bold">

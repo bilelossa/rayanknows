@@ -20,7 +20,7 @@ export type ParsedChat = {
 
 export type ChatKind = "couple" | "group" | "friend" | "family" | "work" | "other";
 
-export const REPORT_LANGS = ["fr", "en", "es", "pt", "it", "de", "ar"] as const;
+export const REPORT_LANGS = ["fr", "en", "es", "pt", "it", "de", "tr", "ar"] as const;
 export type ReportLang = (typeof REPORT_LANGS)[number];
 /** Languages offered in the upload flow; Arabic stays supported by the prompts but is hidden until it is tested */
-export const OFFERED_REPORT_LANGS: readonly ReportLang[] = ["fr", "en", "es", "pt", "it", "de"];
+export const OFFERED_REPORT_LANGS: readonly ReportLang[] = ["fr", "en", "es", "pt", "it", "de", "tr"];

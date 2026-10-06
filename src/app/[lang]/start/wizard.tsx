@@ -27,7 +27,7 @@ const KINDS: { id: ChatKind; emoji: string; bg: string; fg: string; tilt: number
   { id: "other", emoji: "✨", bg: "#ece9e5", fg: "#2b2b2b", tilt: 8 },
 ];
 
-const REPORT_FLAGS: Record<ReportLang, string> = { fr: "🇫🇷", en: "🇬🇧", es: "🇪🇸", pt: "🇧🇷", it: "🇮🇹", de: "🇩🇪", ar: "🇲🇦" };
+const REPORT_FLAGS: Record<ReportLang, string> = { fr: "🇫🇷", en: "🇬🇧", es: "🇪🇸", pt: "🇧🇷", it: "🇮🇹", de: "🇩🇪", tr: "🇹🇷", ar: "🇲🇦" };
 
 /** Report languages, named in the site language ("Englisch", "Inglés"…), the site's own first */
 export function reportLangs(intl: string, current: ReportLang) {

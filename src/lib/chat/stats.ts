@@ -14,7 +14,7 @@ const MAX_RELAUNCH_REPLY = 48 * HOUR;
 
 const EMOJI = /\p{Extended_Pictographic}\ufe0f?(\u200d\p{Extended_Pictographic}\ufe0f?)*/gu;
 const LAUGH =
-  /\b(mdr+|ptdr+|xptdr|lol+|lmao+|haha[ha]*|hihi[hi]*|jaja[ja]*|jaj[ajs]{2,}|jsjs[js]*|jeje[je]*|kkkk+|rsrs+|hahah*|ahah[ah]*|lmfao+)\b|😂|🤣|💀/giu;
+  /\b(mdr+|ptdr+|xptdr|lol+|lmao+|haha[ha]*|hihi[hi]*|jaja[ja]*|jaj[ajs]{2,}|jsjs[js]*|sksk[sk]*|jeje[je]*|kkkk+|rsrs+|hahah*|ahah[ah]*|lmfao+)\b|😂|🤣|💀/giu;
 const LOVE =
   /\b(je t'?aime|jtm|i love you|ily|love you|te quiero|te amo|ti amo|ti voglio bene|tvb|tvtb|ich liebe dich|hab dich lieb|hdl|hdgdl|tqm|amo você|amo vc|love u|luv u|bhebek|nhebek|كنبغيك|بحبك|احبك)\b|❤️|😍|🥰|😘/giu;
 const SORRY = /\b(d[ée]sol[ée]e?s?|pardon|sorry|perd[oó]n|perd[oó]name|lo siento|desculpa|foi mal|scusa|scusami|tut mir leid|entschuldigung|sry|excuse[- ]moi)\b/giu;
@@ -75,10 +75,18 @@ const STOPWORDS_BY_LANG = {
     "als ob mit von zu zum zur bei beim aus nach vor für auf an am im in ins um über unter durch gegen ohne bis seit hier dort jetzt " +
     "jz gerade grad sehr ganz gar halt eben eh einfach echt also okay ok oki gut immer mehr viel alles alle etwas wieder man gibt " +
     "geht gehen machen mach macht sagen sagt weiß glaub glaube denke komm komme kommt gibt's geht's hab's wie's heute vllt gesagt natürlich wegen gleich bisschen",
+  // Turkish, with the dotless/undotted spellings people type on phones (cok/çok, degil/değil, mı/mi)
+  tr:
+    "ve veya ya da de ki mi mı mu mü misin mısın musun müsün miyim mıyım bir bi bu şu su o ben sen biz siz onlar beni seni onu bizi " +
+    "bana sana ona bize size benim senin onun bizim sizin bende sende onda için icin ile gibi kadar daha çok cok en az ama fakat " +
+    "ama ya yani işte iste şey sey bişey bisey evet hayır hayir yok var değil degil olur oldu olsun olan olarak olmaz bence tamam tmm " +
+    "tm ok okey okay neden niye nasıl nasil nerede nerde nereye ne zaman şimdi simdi şuan suan sonra önce once hep hiç hic her bile " +
+    "artık artik zaten diye dedi dedim dedin demek biraz mesela aynen hadi peki tabi tabii bak gel git geldi gitti yaptı yaptım yapıyorum " +
+    "yapiyorum ediyorum etti mısın misin bunu şunu sunu bunu buna şuna onlar onları neyse falan filan böyle boyle öyle oyle",
 } as const;
 export const STOPWORDS = new Set(Object.values(STOPWORDS_BY_LANG).join(" ").split(/\s+/));
 // Laughter is counted separately (laughs); it would otherwise top every list ("jajajaja", "kkkkk", "ahahah")
-const LAUGH_WORD = /^(?:mdr+|ptdr+|xptdr|lol+|lmao+|lmfao+|a?h[ah]{2,}|h?[ei]h[eih]+|(?=(?:[^j]*j){2})[jaesiou]{4,}|k{3,}|(?:rs){2,}|xd+)$/;
+const LAUGH_WORD = /^(?:mdr+|ptdr+|xptdr|lol+|lmao+|lmfao+|a?h[ah]{2,}|h?[ei]h[eih]+|(?=(?:[^j]*j){2})[jaesiou]{4,}|k{3,}|(?:rs){2,}|(?:sk){2,}s?|s?(?:ks){2,}k?|xd+)$/;
 
 export type ParticipantStats = {
   alias: string;

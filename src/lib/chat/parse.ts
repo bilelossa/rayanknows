@@ -10,25 +10,47 @@ const INVISIBLE = /[‎‏‪-‮⁦-⁩﻿]/g;
 //   3/12/23, 9:45 PM - Marie: …            (Android, US)
 //   12.03.23, 21:45 - Marie: …             (Android, DE)
 //   2023-03-12 21:45 - Marie: …            (ISO)
+//   15.03.2024 21:45 - Ayşe: …             (Android, TR)
+//   [15.03.2024 21:45:12] Ayşe: …          (iOS, TR)
+//   15.03.2024 09:45 ÖS - Ayşe: …          (TR, 12-hour: ÖÖ = AM, ÖS = PM)
 const HEADER =
-  /^\[?(\d{1,4})[./-](\d{1,2})[./-](\d{1,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([AaPp]\.?\s?[Mm]\.?)?\]?\s*(?:[-–]\s*)?(.*)$/;
+  /^\[?(\d{1,4})[./-](\d{1,2})[./-](\d{1,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([AaPp]\.?\s?[Mm]\.?|(?:ÖÖ|ÖS|öö|ös)(?![\wçğıöşüÇĞİÖŞÜ]))?\]?\s*(?:[-–]\s*)?(.*)$/;
 
 const MEDIA_WRAPPED = /^<[^>]{3,80}>$/; // <Media omitted>, <Médias omis>, <Multimedia omitido>, <attached: …jpg>…
 // Placeholders of iOS exports, per locale: "image omitted", "imagen omitida", "immagine omessa",
-// "imagem ocultada", "áudio ocultado", "figurinha omitida", "Bild weggelassen"…
+// "imagem ocultada", "áudio ocultado", "figurinha omitida", "Bild weggelassen", "görüntü dahil edilmedi"…
+// Turkish: /iu does not fold İ↔i or I↔ı, hence the [ıI] / [İi] classes.
 const MEDIA_NOUN =
-  "image|video|vidéo|vídeo|audio|áudio|sticker|figurinha|autocollant|gif|document|documento|dokument|photo|foto|imagen|imagem|immagine|bild|carte de contact|contact card|tarjeta de contacto|scheda contatto|cartão de contato|kontaktkarte";
-const OMITTED = "omitted|omis|omise|absente?|omitid[oa]|ocultad[oa]|oculta|omess[oa]|weggelassen|ausgelassen|ausgeschlossen";
-const MEDIA_IOS = new RegExp(`^(?:${MEDIA_NOUN})\\b.{0,40}?(?:${OMITTED})$`, "iu");
+  "image|video|vidéo|vídeo|audio|áudio|sticker|figurinha|autocollant|gif|document|documento|dokument|photo|foto|imagen|imagem|immagine|bild|carte de contact|contact card|tarjeta de contacto|scheda contatto|cartão de contato|kontaktkarte" +
+  "|görüntü|resim|fotoğraf|ses|sesli mesaj|çıkartma|belge|k[İi]ş[İi] kart[ıI]|kartvizit";
+const OMITTED =
+  "omitted|omis|omise|absente?|omitid[oa]|ocultad[oa]|oculta|omess[oa]|weggelassen|ausgelassen|ausgeschlossen" +
+  "|dah[İi]l ed[İi]lmed[İi]|atland[ıI]|eklenmed[İi]";
+// (?![\p{L}\p{N}]) rather than \b: \b is ASCII-only and fails after "görüntü"
+const MEDIA_IOS = new RegExp(`^(?:${MEDIA_NOUN})(?![\\p{L}\\p{N}]).{0,40}?(?:${OMITTED})$`, "iu");
 const DOC_IOS = new RegExp(`\\.(?:pdf|docx?|xlsx?|pptx?|zip|jpg|jpeg|png|heic|mp4|mov|opus|webp|vcf)\\b.{0,60}(?:${OMITTED})$`, "iu");
 // iOS media sent with a caption: "lasagne de fou image omitted"
 const MEDIA_CAPTIONED = new RegExp(`\\s*(?<!\\p{L})(?:${MEDIA_NOUN})\\s+(?:${OMITTED})$`, "iu");
 // Android exports with media: "IMG-20240315-WA0001.jpg (file attached)", localized
-const ATTACHED = /^\S+\.\w{2,5} \((?:file attached|fichier joint|archivo adjunto|file allegato|arquivo anexado|ficheiro anexado|Datei angehängt)\)$/i;
+const ATTACHED = /^\S+\.\w{2,5} \((?:file attached|fichier joint|archivo adjunto|file allegato|arquivo anexado|ficheiro anexado|Datei angehängt|dosya ekli|dosya eklendi)\)$/i;
 const DELETED =
-  /^(this message was deleted|you deleted this message|ce message a été supprimé|vous avez supprimé ce message|se eliminó este mensaje|eliminaste este mensaje|mensagem apagada|(?:esta|essa) mensagem foi (?:apagada|eliminada)|você apagou esta mensagem|apagou esta mensagem|questo messaggio è stato eliminato|hai eliminato questo messaggio|diese nachricht wurde gelöscht|du hast diese nachricht gelöscht)\.?$/i;
-// "<This message was edited>", "<Se editó este mensaje.>", "<Mensagem editada>", "<Questo messaggio è stato modificato>"…
-const EDITED_SUFFIX = /\s*<[^>]*(edit|modifi|bearbeitet)[^>]*>\s*$/i;
+  /^(this message was deleted|you deleted this message|ce message a été supprimé|vous avez supprimé ce message|se eliminó este mensaje|eliminaste este mensaje|mensagem apagada|(?:esta|essa) mensagem foi (?:apagada|eliminada)|você apagou esta mensagem|apagou esta mensagem|questo messaggio è stato eliminato|hai eliminato questo messaggio|diese nachricht wurde gelöscht|du hast diese nachricht gelöscht|bu mesaj s[İi]l[İi]nd[İi]|bu mesaj[ıI] s[İi]ld[İi]n(?:[İi]z)?)\.?$/i;
+// "<This message was edited>", "<Se editó este mensaje.>", "<Mensagem editada>", "<Questo messaggio è stato modificato>",
+// "<Bu mesaj düzenlendi>"…
+const EDITED_SUFFIX = /\s*<[^>]*(edit|modifi|bearbeitet|düzenlen)[^>]*>\s*$/i;
+// System lines are normally recognised by their shape (no "Name: " on Android, an LRM after "Name: " on iOS).
+// Safety net for the unambiguous Turkish ones when the LRM got stripped (copy-pasted or re-saved exports),
+// so they don't become messages or turn the contact/group name into a participant.
+const SYSTEM_TEXT = new RegExp(
+  [
+    "^mesajlar ve aramalar uçtan uca şifrel[İi]d[İi]r",
+    "^cevaps[ıI]z (?:grup )?(?:sesl[İi]|görüntülü) arama",
+    "^bu k[İi]ş[İi]y[İi] engelled[İi]n[İi]z",
+    "^bu k[İi]ş[İi]n[İi]n engel[İi]n[İi] kald[ıI]rd[ıI]n[ıI]z",
+    "güvenl[İi]k kodunuz değ[İi]şt[İi]",
+  ].join("|"),
+  "iu",
+);
 const PHONE = /\+?\d[\d\s().-]{7,}\d/g;
 
 type RawMessage = {
@@ -76,7 +98,7 @@ export function parseWhatsAppExport(raw: string): ParsedChat {
   }
 
   const dateOrder = detectDateOrder(rawMessages);
-  const aliases = buildAliases(rawMessages.filter((r) => !r.lrm || isPlaceholder(r.text)));
+  const aliases = buildAliases(rawMessages.filter((r) => (!r.lrm || isPlaceholder(r.text)) && !SYSTEM_TEXT.test(r.text.trim())));
   const messages: Message[] = [];
 
   for (const r of rawMessages) {
@@ -92,6 +114,7 @@ export function parseWhatsAppExport(raw: string): ParsedChat {
     }
     // iOS system lines ("X added Y", encryption notice) come attributed to the group name
     if (r.lrm && !media && !deleted) continue;
+    if (SYSTEM_TEXT.test(text)) continue;
     if (deleted || (media && isMediaPlaceholder(text))) text = "";
     messages.push({
       ts,
@@ -132,7 +155,7 @@ function detectDateOrder(msgs: RawMessage[]): ParsedChat["dateOrder"] {
   if (firstOver12 && !secondOver12) return "DMY";
   if (secondOver12 && !firstOver12) return "MDY";
   // Ambiguous (all days ≤ 12): AM/PM exports are almost always US-style
-  return msgs.some((m) => m.ampm) ? "MDY" : "DMY";
+  return msgs.some((m) => m.ampm && /[ap]/i.test(m.ampm)) ? "MDY" : "DMY";
 }
 
 function toTimestamp(r: RawMessage, order: ParsedChat["dateOrder"]) {
@@ -144,7 +167,7 @@ function toTimestamp(r: RawMessage, order: ParsedChat["dateOrder"]) {
   if (year < 100) year += 2000;
   let hour = r.hour;
   if (r.ampm) {
-    const pm = /p/i.test(r.ampm);
+    const pm = /p|ös/i.test(r.ampm);
     if (pm && hour < 12) hour += 12;
     if (!pm && hour === 12) hour = 0;
   }

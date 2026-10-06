@@ -1,6 +1,6 @@
 import "server-only";
 import { comeBackEmail, reviewEmail, sendComeBack, sendReviewRequest } from "./email";
-import { reportLaunchOf } from "./pricing";
+import { formatMoney, reportLaunchOf } from "./pricing";
 import { splitReport } from "./report-format";
 import { db } from "./store";
 
@@ -101,12 +101,12 @@ export async function listRecipients(campaign: CampaignId): Promise<Recipient[]>
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-const INTL: Record<string, string> = { fr: "fr-FR", en: "en-US", es: "es-ES", it: "it-IT", pt: "pt-BR", de: "de-DE" };
+const INTL: Record<string, string> = { fr: "fr-FR", en: "en-US", es: "es-ES", it: "it-IT", pt: "pt-BR", de: "de-DE", tr: "tr-TR" };
 
 /** The launch price in the buyer's currency, and what it will be after */
 function launchPrice(r: Recipient) {
   const launch = reportLaunchOf(r.country);
-  const money = (cents: number) => (cents / 100).toLocaleString(INTL[r.lang] ?? "en-US", { style: "currency", currency: launch.currency.toUpperCase() });
+  const money = (cents: number) => formatMoney(cents, launch.currency, INTL[r.lang] ?? "en-US");
   return { price: money(launch.amount), was: launch.was > launch.amount ? money(launch.was) : null };
 }
 

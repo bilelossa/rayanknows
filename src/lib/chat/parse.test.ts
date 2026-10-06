@@ -121,6 +121,113 @@ describe("parseWhatsAppExport", () => {
     expect([it_.messages[0].media, it_.messages[1].deleted]).toEqual([true, true]);
   });
 
+  it("parses Turkish Android exports (dotted day-first dates, media, deleted, edited, system lines)", () => {
+    const chat = parseWhatsAppExport(
+      [
+        "05.03.2024 21:45 - Mesajlar ve aramalar uçtan uca şifrelidir. Bu sohbetin dışında bulunan hiç kimse, WhatsApp bile, bunları okuyamaz ve dinleyemez. Daha fazla bilgi edinmek için dokunun.",
+        "05.03.2024 21:45 - Ayşe Yılmaz, \"Aile 🇹🇷\" grubunu oluşturdu",
+        "05.03.2024 21:46 - Ayşe Yılmaz sizi ekledi",
+        "05.03.2024 21:46 - Ayşe Yılmaz: Selam millet!",
+        "Akşam ne yapıyoruz?",
+        "Çağrı da geliyor mu?",
+        "05.03.2024 21:47 - Çağrı: <Medya dahil edilmedi>",
+        "05.03.2024 21:48 - İlker: Bu mesaj silindi",
+        "05.03.2024 21:49 - Gülşen: Geliyorum <Bu mesaj düzenlendi>",
+        "06.03.2024 08:10 - Oğuz: IMG-20240306-WA0001.jpg (dosya ekli)",
+        "06.03.2024 08:11 - Oğuz: <Medya atlandı>",
+        "06.03.2024 08:12 - Ayşe Yılmaz gruba Oğuz'u ekledi",
+        "06.03.2024 08:13 - İlker gruptan ayrıldı",
+        "06.03.2024 08:14 - Gülşen ile olan güvenlik kodunuz değişti. Doğrulamak için dokunun.",
+        "06.03.2024 08:15 - Ayşe Yılmaz kaybolan mesajları açtı. Yeni mesajlar gönderildikten 7 gün sonra bu sohbetten kaybolacak.",
+        "06.03.2024 08:16 - Gülşen: BU MESAJI SİLDİNİZ",
+        "13.03.2024 23:59 - Çağrı: Görüşürüz 👋",
+      ].join("\n"),
+    );
+    expect(chat.dateOrder).toBe("DMY");
+    expect(chat.participants).toEqual({ Ayşe: "Ayşe Yılmaz", Çağrı: "Çağrı", İlker: "İlker", Gülşen: "Gülşen", Oğuz: "Oğuz" });
+    expect(chat.messages.map((m) => [m.sender, m.media, m.deleted, m.text])).toEqual([
+      ["Ayşe", false, false, "Selam millet!\nAkşam ne yapıyoruz?\nÇağrı da geliyor mu?"],
+      ["Çağrı", true, false, ""],
+      ["İlker", false, true, ""],
+      ["Gülşen", false, false, "Geliyorum"],
+      ["Oğuz", true, false, ""],
+      ["Oğuz", true, false, ""],
+      ["Gülşen", false, true, ""],
+      ["Çağrı", false, false, "Görüşürüz 👋"],
+    ]);
+    expect(new Date(chat.messages[0].ts).toISOString()).toBe("2024-03-05T21:46:00.000Z");
+    expect(new Date(chat.messages[4].ts).toISOString()).toBe("2024-03-06T08:10:00.000Z");
+    expect(new Date(chat.messages[7].ts).toISOString()).toBe("2024-03-13T23:59:00.000Z");
+  });
+
+  it("parses Turkish iOS exports and drops their system lines attributed to the group or contact", () => {
+    const chat = parseWhatsAppExport(
+      [
+        `[05.03.2024 21:45:12] Aile: ${LRM}Mesajlar ve aramalar uçtan uca şifrelidir. Bu sohbetin dışında bulunan hiç kimse, WhatsApp bile, bunları okuyamaz ve dinleyemez.`,
+        `[05.03.2024 21:45:13] Aile: ${LRM}Ayşe Yılmaz, "Aile" grubunu oluşturdu`,
+        `[05.03.2024 21:45:14] Aile: ${LRM}Ayşe Yılmaz sizi ekledi`,
+        "[05.03.2024 21:46:01] Ayşe Yılmaz: Herkese merhaba",
+        "nasılsınız?",
+        `[05.03.2024 21:47:10] Çağrı: ${LRM}görüntü dahil edilmedi`,
+        `[05.03.2024 21:47:20] Çağrı: harika manzara ${LRM}fotoğraf dahil edilmedi`,
+        `[05.03.2024 21:48:00] İlker: ${LRM}ses dahil edilmedi`,
+        `[05.03.2024 21:48:30] İlker: ${LRM}Bu mesaj silindi.`,
+        `[05.03.2024 21:49:00] Gülşen: tamam ${LRM}<Bu mesaj düzenlendi>`,
+        `[05.03.2024 21:50:00] Oğuz: ${LRM}Cevapsız sesli arama`,
+        `[05.03.2024 21:51:00] Oğuz: ${LRM}çıkartma dahil edilmedi`,
+        `[05.03.2024 21:52:00] Aile: ${LRM}İlker gruptan ayrıldı`,
+        `[05.03.2024 21:53:00] Aile: ${LRM}Ayşe Yılmaz kaybolan mesajları açtı.`,
+        // LRM lost (copy-pasted export): still dropped by the Turkish safety net
+        "[05.03.2024 21:54:00] Oğuz: Cevapsız görüntülü arama",
+        "[05.03.2024 21:55:00] Oğuz: Bu kişiyi engellediniz.",
+        `[05.03.2024 21:56:00] Gülşen: ${LRM}Bu mesajı sildiniz.`,
+        `[17.03.2024 09:00:05] Oğuz: ${LRM}sunum.pdf • ${LRM}3 sayfa ${LRM}belge dahil edilmedi`,
+      ].join("\n"),
+    );
+    expect(chat.dateOrder).toBe("DMY");
+    expect(chat.participants).toEqual({ Ayşe: "Ayşe Yılmaz", Çağrı: "Çağrı", İlker: "İlker", Gülşen: "Gülşen", Oğuz: "Oğuz" });
+    expect(chat.messages.map((m) => [m.sender, m.media, m.deleted, m.text])).toEqual([
+      ["Ayşe", false, false, "Herkese merhaba\nnasılsınız?"],
+      ["Çağrı", true, false, ""],
+      ["Çağrı", true, false, "harika manzara"],
+      ["İlker", true, false, ""],
+      ["İlker", false, true, ""],
+      ["Gülşen", false, false, "tamam"],
+      ["Oğuz", true, false, ""],
+      ["Gülşen", false, true, ""],
+      ["Oğuz", true, false, ""],
+    ]);
+    expect(new Date(chat.messages[0].ts).toISOString()).toBe("2024-03-05T21:46:01.000Z");
+    expect(new Date(chat.messages[8].ts).toISOString()).toBe("2024-03-17T09:00:05.000Z");
+  });
+
+  // Turkish iOS placeholders: [line, media, deleted, text left]
+  const TR_MARKERS: [string, boolean, boolean, string][] = [
+    [`${LRM}video dahil edilmedi`, true, false, ""],
+    [`${LRM}GIF dahil edilmedi`, true, false, ""],
+    [`${LRM}Kişi kartı dahil edilmedi`, true, false, ""],
+    [`${LRM}Görüntü dahil edilmedi`, true, false, ""],
+    [`${LRM}Bu mesajı sildin.`, false, true, ""],
+  ];
+  it.each(TR_MARKERS)("detects the Turkish iOS marker %s", (line, media, deleted, text) => {
+    const chat = parseWhatsAppExport(`[01.02.2024 21:45:03] Oğuz: selam\n[01.02.2024 21:46:03] Oğuz: ${line}`);
+    expect(chat.messages).toHaveLength(2);
+    expect(chat.messages[1]).toMatchObject({ media, deleted, text });
+  });
+
+  it("keeps Turkish exports day-first when every day is ≤ 12, and reads ÖÖ/ÖS 12-hour times", () => {
+    const chat = parseWhatsAppExport(
+      ["03.04.2024 09:15 ÖS - Ayşe: geldim", "04.04.2024 12:05 ÖÖ - Oğuz: uyuyorum", "[05.04.2024 08:00:00 ÖÖ] İlker: günaydın"].join("\n"),
+    );
+    expect(chat.dateOrder).toBe("DMY");
+    expect(chat.messages.map((m) => new Date(m.ts).toISOString())).toEqual([
+      "2024-04-03T21:15:00.000Z",
+      "2024-04-04T00:05:00.000Z",
+      "2024-04-05T08:00:00.000Z",
+    ]);
+    expect(Object.keys(chat.participants).sort()).toEqual(["Ayşe", "Oğuz", "İlker"].sort());
+  });
+
   it("parses Latin American 12-hour exports with 'p. m.'", () => {
     const chat = parseWhatsAppExport("15/3/25, 9:45 p. m. - Sofía: hola\n15/3/25, 9:46 a. m. - Mateo: <Multimedia omitido>");
     expect(chat.dateOrder).toBe("DMY");
