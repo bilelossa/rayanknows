@@ -10,7 +10,7 @@
     },
     {
       "path": "/api/cron/daily-report",
-      "schedule": "0 6 * * *"
+      "schedule": "30 21,22 * * *"
     }
   ]
 }

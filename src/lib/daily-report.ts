@@ -3,7 +3,7 @@ import { listIssuesSince, type IssueRow } from "./issues";
 import Stripe from "stripe";
 import { db } from "./store";
 
-// The founder's morning email (api/cron/daily-report) and Claude's daily check (scripts/daily-check.mts):
+// The founder's evening Telegram recap (api/cron/daily-report) and Claude's daily check (scripts/daily-check.mts):
 // what visitors did in the last 24 h, where they dropped, and every problem they ran into.
 
 const FOUNDER = "bilelosa@gmail.com";
@@ -185,4 +185,37 @@ export function dailyReportSubject(r: DailyReport) {
   const f = r.funnel;
   const warn = r.issuePeople || r.reportErrors || f.previewMissing ? ` · ⚠️ ${r.issuePeople} client${r.issuePeople > 1 ? "s" : ""} bloqué${r.issuePeople > 1 ? "s" : ""}` : " · aucun bug";
   return `📊 Rayan : ${f.sales} vente${f.sales > 1 ? "s" : ""}, ${f.chats} conv${f.chats > 1 ? "s" : ""}${warn}`;
+}
+
+const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+
+/** The evening Telegram recap (HTML parse mode): sales first, then the funnel, then who got stuck */
+export function dailyReportTelegram(r: DailyReport, day: string) {
+  const f = r.funnel;
+  const money =
+    Object.entries(f.revenue)
+      .map(([c, v]) => v.toLocaleString("fr-FR", { style: "currency", currency: c }))
+      .join(" + ") || "0 €";
+  const lines = [
+    `📊 <b>RayanKnows · ${esc(day)}</b>`,
+    "",
+    `💰 <b>${plural(f.sales, "vente")} · ${money}</b>${f.promo ? `  (+${plural(f.promo, "code promo", "codes promo")})` : ""}`,
+    ...(f.portraits ? [`👥 Portraits : ${f.portraits} commencé${f.portraits > 1 ? "s" : ""}, ${f.portraitsPaid} payé${f.portraitsPaid > 1 ? "s" : ""}`] : []),
+    "",
+    "<b>Parcours</b>",
+    `Convs envoyées : ${f.chats}`,
+    `Aperçus prêts : ${f.previews}${f.previewMissing ? `  ⚠️ ${f.previewMissing} sans aperçu` : ""}`,
+    f.checkoutsOpened === null
+      ? "Paiements : Stripe indisponible"
+      : `Paiements ouverts : ${f.checkoutsOpened} → ${f.checkoutsPaid} payé${f.checkoutsPaid === 1 ? "" : "s"}, ${f.checkoutsAbandoned} abandonné${f.checkoutsAbandoned === 1 ? "" : "s"}`,
+    ...(r.reportErrors ? ["", `🚨 <b>${plural(r.reportErrors, "rapport payé", "rapports payés")} en échec</b>`] : []),
+    "",
+    r.issuePeople ? `🐞 <b>${plural(r.issuePeople, "client bloqué", "clients bloqués")}</b>` : "✅ Aucun client bloqué",
+    ...r.issues
+      .slice(0, 8)
+      .map((i) => `• ${esc(AREA[i.area] ?? i.area)} · <code>${esc(i.code)}</code> · ${plural(i.people, "pers.", "pers.")}${i.devices ? ` · ${esc(i.devices.replace(/ ×\d+/g, ""))}` : ""}`),
+    ...(r.issues.length > 8 ? [`• … et ${r.issues.length - 8} autres`] : []),
+  ];
+  return lines.join("\n");
 }
