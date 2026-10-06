@@ -27,7 +27,7 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
         lang={record.lang}
         reviewed={!!(await getReviewForChat(record.id).catch(() => null))}
         look={record.stats.source === "instagram" ? "instagram" : "whatsapp"}
-        portraitPrice={await portraitPrices(siteLocale(lang), { bought: record.payment?.method === "card" })}
+        portraitPrice={await portraitPrices(siteLocale(lang), { bought: record.payment?.method === "card" || undefined })}
         shareUrl={`${siteUrl()}/${lang}/s/${record.shareId}`}
         browserUrl={record.paid ? null : magicLink(record.id, record.accessKey)}
         initial={{
