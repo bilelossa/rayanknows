@@ -285,6 +285,11 @@ export const tr: Messages = {
     },
   ],
   reviews: {
+    translate: "Çevir",
+    original: "Orijinalini gör",
+    translating: "Çevriliyor…",
+    translated: "Çevrildi",
+    translateFailed: "Çeviri şu an yapılamıyor",
     formTitle: "Rayan hakkında ne düşünüyorsun?",
     formHint: "Bize çok yardımı olur. En iyi yorumlar sitede çıkıyor (sadece adınla).",
     rating: "Puanın",

@@ -3,7 +3,9 @@ import { cleanName } from "@/lib/chat/rename";
 import { sendAlert } from "@/lib/email";
 import { REVIEW_PROMO_ACTIVE } from "@/lib/promo";
 import { keepReward, rewardFor } from "@/lib/reward";
-import { getReviewForChat, saveReview } from "@/lib/store";
+import { after } from "next/server";
+import { detectReviewLang } from "@/lib/review-translate";
+import { getReviewForChat, saveReview, setReviewLang } from "@/lib/store";
 
 // The customer's review of their report (owner only, once the report exists). Sending it unlocks the
 // review reward: a single-use -50 % code on the next report, returned here and kept on this device.
@@ -27,6 +29,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/chats/[id]/
     lang: request.headers.get("x-rk-ui") ?? record.lang,
     country: request.headers.get("x-vercel-ip-country"),
     consent: !!body.consent,
+  });
+  // The home page offers a translation only when the review isn't in the visitor's language
+  after(async () => {
+    const lang = await detectReviewLang(text).catch(() => null);
+    if (lang) await setReviewLang(id, lang).catch((e) => console.error("review lang", e));
   });
   return Response.json({ ok: true, reward: await unlock(id) });
 }

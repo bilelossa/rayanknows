@@ -285,6 +285,11 @@ export const es: Messages = {
     },
   ],
   reviews: {
+    translate: "Traducir",
+    original: "Ver el original",
+    translating: "Traduciendo…",
+    translated: "Traducido",
+    translateFailed: "Traducción no disponible",
     formTitle: "Tu opinión sobre Rayan",
     formHint: "Nos ayuda muchísimo. Las mejores opiniones salen en la web (solo con tu nombre de pila).",
     rating: "Tu nota",

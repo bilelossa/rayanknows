@@ -285,6 +285,11 @@ export const de: Messages = {
     },
   ],
   reviews: {
+    translate: "Übersetzen",
+    original: "Original anzeigen",
+    translating: "Wird übersetzt…",
+    translated: "Übersetzt",
+    translateFailed: "Übersetzung nicht verfügbar",
     formTitle: "Wie fandest du Rayan?",
     formHint: "Das hilft uns mega. Die besten Bewertungen landen auf der Website (nur mit deinem Vornamen).",
     rating: "Deine Bewertung",

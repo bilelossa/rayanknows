@@ -460,6 +460,12 @@ export async function listAllReviews(limit = 200): Promise<Review[]> {
   return (data ?? []).map(fromReview);
 }
 
+/** The language the review is written in (detected once saved; the form only knows the site language) */
+export async function setReviewLang(chatId: string, lang: string) {
+  const { error } = await db().from("reviews").update({ lang }).eq("chat_id", chatId);
+  if (error) throw error;
+}
+
 export async function setReviewApproved(id: string, approved: boolean) {
   if (!UUID.test(id)) return;
   const { error } = await db().from("reviews").update({ approved }).eq("id", id);

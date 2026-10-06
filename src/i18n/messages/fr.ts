@@ -286,6 +286,11 @@ export const fr = {
     },
   ],
   reviews: {
+    translate: "Traduire",
+    original: "Voir l'original",
+    translating: "Traduction…",
+    translated: "Traduit",
+    translateFailed: "Traduction indisponible",
     formTitle: "Ton avis sur Rayan",
     formHint: "Ça nous aide énormément. Les meilleurs avis apparaissent sur le site (avec ton prénom seulement).",
     rating: "Ta note",

@@ -21,8 +21,8 @@ export default async function Home(props: PageProps<"/[lang]">) {
   const locale = siteLocale((await props.params).lang);
   const t = messages(locale);
   const [session, reviews] = await Promise.all([getSession(), listPublicReviews().catch(() => [])]);
-  // Reviews written in the visitor's language first
-  const ordered = [...reviews.filter((r) => r.lang === locale), ...reviews.filter((r) => r.lang !== locale)];
+  // Newest first, whatever their language (a "Translate" button handles the others)
+  const ordered = [...reviews].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const path = (p: string) => `/${locale}${p}`;
 
   return (
@@ -93,7 +93,7 @@ export default async function Home(props: PageProps<"/[lang]">) {
           <section className="mt-20">
             <h2 className="mb-6 text-center text-[2rem] font-semibold">{t.landing.reviewsTitle}</h2>
             <Testimonials
-              reviews={ordered.map((r) => ({ id: r.id, name: r.name, country: r.country, kind: r.kind, rating: r.rating, text: r.text }))}
+              reviews={ordered.map((r) => ({ id: r.id, name: r.name, country: r.country, kind: r.kind, rating: r.rating, text: r.text, lang: r.lang }))}
             />
           </section>
         )}
