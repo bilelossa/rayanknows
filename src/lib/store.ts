@@ -261,16 +261,28 @@ export async function savePayment(table: "chats" | "follow_ups" | "portraits", i
  * preview)? Recognised by the browser's session cookie, or by the email when they come back elsewhere.
  */
 export async function hasBoughtReport(who: { ownerSession?: string | null; email?: string | null }) {
-  const email = who.email?.trim();
-  // Values quoted for PostgREST's or= syntax; the email as typed and in lower case
+  // A buyer often comes back on another device or browser (phone vs computer, Instagram's browser vs
+  // Safari): that session also counts as a buyer when it used an email address that paid by card
+  const emails = new Set<string>();
+  if (who.email?.trim()) emails.add(who.email.trim());
+  if (who.ownerSession) for (const e of await sessionEmails(who.ownerSession)) emails.add(e);
+  // Values quoted for PostgREST's or= syntax; each email as typed and in lower case
   const or = [
     who.ownerSession && `owner_session.eq."${who.ownerSession}"`,
-    email && `email.eq."${email.replace(/"/g, "")}"`,
-    email && `email.eq."${email.toLowerCase().replace(/"/g, "")}"`,
+    ...[...emails].flatMap((e) => [...new Set([e, e.toLowerCase()])].map((v) => `email.eq."${v.replace(/"/g, "")}"`)),
   ].filter(Boolean);
   if (!or.length) return false;
   const { count } = await db().from("chats").select("id", { count: "exact", head: true }).eq("payment->>method", "card").or(or.join(","));
   return (count ?? 0) > 0;
+}
+
+/** Email addresses this browser session gave with its chats and portraits */
+async function sessionEmails(session: string) {
+  const [chats, portraits] = await Promise.all([
+    db().from("chats").select("email").eq("owner_session", session).not("email", "is", null).limit(50),
+    db().from("portraits").select("email").eq("owner_session", session).not("email", "is", null).limit(50),
+  ]);
+  return [...new Set([...(chats.data ?? []), ...(portraits.data ?? [])].map((r) => String(r.email).trim()).filter(Boolean))].slice(0, 10);
 }
 
 /** Unpaid conversations created recently by a session or an IP (anti-abuse) */
