@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { ipHash } from "@/lib/abuse";
 import { deviceOf } from "@/lib/device";
 import { saveIssue, sessionTag } from "@/lib/issues";
+import { isNoise } from "@/lib/issue-noise";
 import { getSession } from "@/lib/session";
 
 // Visitors' browsers report what went wrong for them (lib/client-issues.ts). Sent with sendBeacon,
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
   const h = await headers();
   const ua = h.get("user-agent") ?? "";
   const extra = body?.extra && typeof body.extra === "object" && JSON.stringify(body.extra).length < 2000 ? (body.extra as Record<string, unknown>) : null;
+  // Pages still open from before a filter update keep sending in-app browser noise: dropped here too
+  if (isNoise({ area, message: clip(body?.message, 500), extra })) return new Response(null, { status: 204 });
   await saveIssue({
     area,
     code,

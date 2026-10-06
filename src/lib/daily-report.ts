@@ -1,5 +1,6 @@
 import "server-only";
 import { REVIEW_PROMO_ACTIVE } from "./promo";
+import { isFileMistake, isNoise } from "./issue-noise";
 import { listIssuesSince, type IssueRow } from "./issues";
 import Stripe from "stripe";
 import { db } from "./store";
@@ -22,6 +23,8 @@ type ChatRow = {
   country: string | null;
 };
 
+type IssueGroup = { area: string; code: string; count: number; people: number; devices: string; countries: string; example: string };
+
 export type DailyReport = {
   since: string;
   funnel: {
@@ -38,9 +41,13 @@ export type DailyReport = {
     portraitsPaid: number;
   };
   reportErrors: number;
-  issues: { area: string; code: string; count: number; people: number; devices: string; countries: string; example: string }[];
+  /** Real problems on our side (failed upload, payment that won't open, crash…) */
+  issues: IssueGroup[];
   issueCount: number;
   issuePeople: number;
+  /** The visitor's file wasn't usable (a photo, an empty file, under 100 messages): told on screen what to do */
+  mistakes: IssueGroup[];
+  mistakePeople: number;
   inApp: { issues: number; total: number };
 };
 
@@ -97,10 +104,18 @@ export async function buildDailyReport(since: Date): Promise<DailyReport> {
   const revenue: Record<string, number> = {};
   for (const p of cards) revenue[(p!.currency ?? "EUR").toUpperCase()] = Math.round(((revenue[(p!.currency ?? "EUR").toUpperCase()] ?? 0) + (p!.amount ?? 0)) * 100) / 100;
 
-  // Issues from the founder's own tests are kept: they are real bugs too
-  const groups = new Map<string, IssueRow[]>();
-  for (const i of issuesAll) groups.set(`${i.area}|${i.code}`, [...(groups.get(`${i.area}|${i.code}`) ?? []), i]);
-  const issues = [...groups.values()]
+  // Issues from the founder's own tests are kept: they are real bugs too. In-app browser noise is not ours.
+  const kept = issuesAll.filter((i) => !isNoise(i));
+  // Only when the browser itself refused the file: the same code coming back from the server, after the
+  // browser had read the chat fine, is a bug (the two disagreed)
+  const mistake = (i: IssueRow) => /\.(file|instagramThreads?)$/.test(i.area) && isFileMistake(i.code);
+  const bugRows = kept.filter((i) => !mistake(i));
+  const mistakeRows = kept.filter(mistake);
+  const people = (rows: IssueRow[]) => new Set(rows.map((r) => r.session ?? r.id)).size;
+  const grouped = (list: IssueRow[], key = (i: IssueRow) => `${i.area}|${i.code}`): IssueGroup[] => {
+    const groups = new Map<string, IssueRow[]>();
+    for (const i of list) groups.set(key(i), [...(groups.get(key(i)) ?? []), i]);
+    return [...groups.values()]
     .map((rows) => ({
       area: rows[0].area,
       code: rows[0].code,
@@ -111,7 +126,8 @@ export async function buildDailyReport(since: Date): Promise<DailyReport> {
       example: (rows.find((r) => r.message)?.message ?? "").slice(0, 160),
     }))
     .sort((a, b) => b.people - a.people || b.count - a.count);
-  const inAppRows = issuesAll.filter((i) => /^(instagram|facebook|tiktok|snapchat)-/.test(i.device ?? ""));
+  };
+  const inAppRows = bugRows.filter((i) => /^(instagram|facebook|tiktok|snapchat)-/.test(i.device ?? ""));
   const quarterAgo = Date.now() - 15 * 60_000;
 
   return {
@@ -130,12 +146,24 @@ export async function buildDailyReport(since: Date): Promise<DailyReport> {
       portraitsPaid: portraits.filter((p) => p.payment?.method === "card").length,
     },
     reportErrors: paidToday.filter((c) => c.report_status === "error").length,
-    issues,
-    issueCount: issuesAll.length,
-    issuePeople: new Set(issuesAll.map((r) => r.session ?? r.id)).size,
-    inApp: { issues: inAppRows.length, total: issuesAll.length },
+    issues: grouped(bugRows),
+    issueCount: bugRows.length,
+    issuePeople: people(bugRows),
+    mistakes: grouped(mistakeRows, (i) => i.code),
+    mistakePeople: people(mistakeRows),
+    inApp: { issues: inAppRows.length, total: bugRows.length },
   };
 }
+
+const MISTAKE: Record<string, string> = {
+  notWhatsApp: "Pas une conv (photo, vidéo, fichier vide…)",
+  tooShort: "Conv trop courte (moins de 100 messages)",
+  noTxtInZip: "Zip sans conversation dedans",
+  htmlExport: "Export Instagram au format HTML au lieu de JSON",
+  noConversation: "Export Instagram sans conversation",
+  tooBig: "Fichier trop lourd",
+  duplicate: "Même conv ajoutée deux fois",
+};
 
 const AREA: Record<string, string> = {
   "start.file": "Lecture du fichier (envoi d'une conv)",
@@ -171,20 +199,23 @@ export function dailyReportText(r: DailyReport) {
     `- Portraits : ${f.portraits} commencés, ${f.portraitsPaid} payés`,
     ...(r.reportErrors ? [`- ⚠️ Rapports payés en échec : ${r.reportErrors}`] : []),
     "",
-    `PROBLÈMES VUS PAR LES CLIENTS : ${r.issueCount} (${r.issuePeople} personne${r.issuePeople > 1 ? "s" : ""})`,
+    `BLOQUÉS PAR UN BUG : ${r.issuePeople} personne${r.issuePeople > 1 ? "s" : ""} (${r.issueCount} erreur${r.issueCount > 1 ? "s" : ""})`,
     ...(r.issues.length
       ? r.issues.map(
           (i) =>
             `- ${AREA[i.area] ?? i.area} · ${i.code} : ${i.count}× (${i.people} pers.) · ${i.devices}${i.countries ? ` · ${i.countries}` : ""}${i.example ? `\n    « ${i.example} »` : ""}`,
         )
       : ["- Aucun 🎉"]),
+    "",
+    `MAUVAIS FICHIER OU CONV TROP COURTE (pas un bug) : ${r.mistakePeople} personne${r.mistakePeople > 1 ? "s" : ""}`,
+    ...r.mistakes.map((i) => `- ${AREA[i.area] ?? i.area} · ${i.code} : ${i.people} pers. · ${i.devices}`),
   ];
   return lines.join("\n");
 }
 
 export function dailyReportSubject(r: DailyReport) {
   const f = r.funnel;
-  const warn = r.issuePeople || r.reportErrors || f.previewMissing ? ` · ⚠️ ${r.issuePeople} client${r.issuePeople > 1 ? "s" : ""} bloqué${r.issuePeople > 1 ? "s" : ""}` : " · aucun bug";
+  const warn = r.issuePeople || r.reportErrors || f.previewMissing ? ` · ⚠️ ${r.issuePeople} client${r.issuePeople > 1 ? "s" : ""} bloqué${r.issuePeople > 1 ? "s" : ""} par un bug` : " · aucun bug";
   return `📊 Rayan : ${f.sales} vente${f.sales > 1 ? "s" : ""}, ${f.chats} conv${f.chats > 1 ? "s" : ""}${warn}`;
 }
 
@@ -214,11 +245,18 @@ export function dailyReportTelegram(r: DailyReport, day: string) {
       : `Paiements ouverts : ${f.checkoutsOpened} → ${f.checkoutsPaid} payé${f.checkoutsPaid === 1 ? "" : "s"}, ${f.checkoutsAbandoned} abandonné${f.checkoutsAbandoned === 1 ? "" : "s"}`,
     ...(r.reportErrors ? ["", `🚨 <b>${plural(r.reportErrors, "rapport payé", "rapports payés")} en échec</b>`] : []),
     "",
-    r.issuePeople ? `🐞 <b>${plural(r.issuePeople, "client bloqué", "clients bloqués")}</b>` : "✅ Aucun client bloqué",
+    r.issuePeople ? `🐞 <b>${plural(r.issuePeople, "client bloqué", "clients bloqués")} par un bug</b>` : "✅ Aucun client bloqué par un bug",
     ...r.issues
       .slice(0, 8)
       .map((i) => `• ${esc(AREA[i.area] ?? i.area)} · <code>${esc(i.code)}</code> · ${plural(i.people, "pers.", "pers.")}${i.devices ? ` · ${esc(i.devices.replace(/ ×\d+/g, ""))}` : ""}`),
     ...(r.issues.length > 8 ? [`• … et ${r.issues.length - 8} autres`] : []),
+    ...(r.mistakePeople
+      ? [
+          "",
+          `📁 ${plural(r.mistakePeople, "personne a", "personnes ont")} envoyé un mauvais fichier ou une conv trop courte <i>(pas un bug, le site leur dit quoi faire)</i>`,
+          ...r.mistakes.slice(0, 5).map((i) => `• ${esc(MISTAKE[i.code] ?? i.code)} · ${plural(i.people, "pers.", "pers.")}`),
+        ]
+      : []),
   ];
   return lines.join("\n");
 }
