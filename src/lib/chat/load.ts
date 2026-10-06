@@ -42,9 +42,27 @@ export async function readUpload(file: File): Promise<Upload> {
       .filter((n) => n.toLowerCase().endsWith(".txt") && !n.startsWith("__MACOSX"))
       .sort((a, b) => Number(b.endsWith("_chat.txt")) - Number(a.endsWith("_chat.txt")))[0];
     if (!txt) throw new ExportError("noTxtInZip");
-    return { kind: "chat", chat: await loadExport(new TextEncoder().encode(await zip.text(txt))), file };
+    const text = await zip.text(txt);
+    return { kind: "chat", chat: await loadExport(new TextEncoder().encode(text)), file: await slimFile(text) };
   }
-  return { kind: "chat", chat: await loadExport(new Uint8Array(await file.arrayBuffer())), file };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const chat = await loadExport(bytes);
+  return { kind: "chat", chat, file: isZip(bytes) ? file : await slimFile(new TextDecoder("utf-8").decode(bytes)) };
+}
+
+/** Requests to the site are capped (Vercel: 4.5 MB): text over this is sent zipped */
+const PLAIN_MAX = 3 * 1024 * 1024;
+
+/**
+ * What is uploaded for a WhatsApp chat: its text only. An iPhone export "with media" is a zip of every
+ * photo and video (one was 1.5 GB) and was refused by the server; a long chat's text is zipped (~5x smaller).
+ */
+async function slimFile(text: string): Promise<File> {
+  if (text.length < PLAIN_MAX) return new File([text], "_chat.txt", { type: "text/plain" });
+  const zip = new JSZip();
+  zip.file("_chat.txt", text);
+  const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
+  return new File([blob], "chat.zip", { type: "application/zip" });
 }
 
 /**

@@ -4,9 +4,10 @@ import { useEffect } from "react";
 import { logIssue } from "@/lib/client-issues";
 
 // Uncaught errors and rejected promises in visitors' browsers, reported like the handled ones.
-// Browser-extension and third-party script noise is left out.
+// Browser-extension and third-party script noise is left out, and so are the scripts Instagram's and
+// Facebook's in-app browsers inject into every page ("Java object is gone", browser_declutter…).
 
-const NOISE = /ResizeObserver loop|Script error\.?$|chrome-extension:|safari-extension:|moz-extension:|connect\.facebook\.net|fbevents|Non-Error promise rejection captured/i;
+const NOISE = /ResizeObserver loop|Script error\.?$|chrome-extension:|safari-extension:|moz-extension:|connect\.facebook\.net|fbevents|Non-Error promise rejection captured|Java object is gone|navigation_performance_logger|browser_declutter|iab_|__fbNative|instagram_web/i;
 
 export function IssueCapture() {
   useEffect(() => {
