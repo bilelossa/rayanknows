@@ -2,6 +2,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { LOCALE_COOKIE, siteLocale } from "@/i18n";
 import { CONSENT_COOKIE, type AdsContext } from "./meta";
+import { REWARD_COOKIE } from "./reward";
 
 /** Where the visitor pays from (Vercel geolocation), the site language they use and, unless they refused ad cookies, what Meta needs to attribute the sale */
 export async function visitor() {
@@ -17,5 +18,6 @@ export async function visitor() {
           ua: h.get("user-agent")?.slice(0, 500) ?? undefined,
         }
       : null;
-  return { country, locale: siteLocale(c.get(LOCALE_COOKIE)?.value), ads };
+  // The review reward (-50 % on the next report) this device holds, if any
+  return { country, locale: siteLocale(c.get(LOCALE_COOKIE)?.value), ads, reward: c.get(REWARD_COOKIE)?.value };
 }

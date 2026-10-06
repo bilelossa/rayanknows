@@ -1,0 +1,230 @@
+// Rayan's own emails (written in his voice, first person) and the review reward page. French, English and
+// Spanish; other site languages get English. Shown to the founder and approved before any send.
+
+export const CAMPAIGN_LOCALES = ["fr", "en", "es"] as const;
+type CampaignLocale = (typeof CAMPAIGN_LOCALES)[number];
+const pick = (lang: string): CampaignLocale => ((CAMPAIGN_LOCALES as readonly string[]).includes(lang) ? (lang as CampaignLocale) : "en");
+
+/** The title in the language's quotes, unless it already holds some (« Vie ta vie », puis…) */
+function quoted(title: string, open: string, close: string) {
+  // The sentence around it brings its own full stop
+  const t = title.trim().replace(/\.$/, "");
+  return /[«»"“”]/.test(t) ? t : `${open}${t}${close}`;
+}
+const fr = (t: string) => quoted(t, "« ", " »");
+const en = (t: string) => quoted(t, "\u201c", "\u201d");
+const es = (t: string) => quoted(t, "«", "»");
+
+type Copy = {
+  /** Saw the free preview, never paid: one email from Rayan, back from his therapist */
+  comeBack: {
+    subject: (title: string) => string;
+    hello: string;
+    paragraphs: (o: { names: string; count: string; title: string; price: string; was: string | null }) => string[];
+    signature: string;
+    cta: string;
+    note: string;
+    unsubscribe: string;
+  };
+  /** Paid a report: their review against -50 % on the next one */
+  review: {
+    subject: string;
+    hello: string;
+    paragraphs: (o: { names: string; title: string }) => string[];
+    signature: string;
+    cta: string;
+    note: string;
+    unsubscribe: string;
+  };
+  /** The review page and the code it unlocks */
+  reward: {
+    kicker: string;
+    title: string;
+    hint: string;
+    giftTitle: string;
+    giftLocked: string;
+    placeholder: string;
+    send: string;
+    sending: string;
+    thanks: string;
+    codeIntro: string;
+    copy: string;
+    copied: string;
+    applied: string;
+    manual: string;
+    valid: (date: string) => string;
+    used: string;
+    nextTitle: string;
+    nextCta: string;
+    unavailable: string;
+    reportBanner: string;
+    seeCode: string;
+  };
+};
+
+const COPY: Record<CampaignLocale, Copy> = {
+  fr: {
+    comeBack: {
+      subject: (title) => `${fr(title)} (j'ai pas fini)`,
+      hello: "Salut,",
+      paragraphs: ({ names, count, title, price, was }) => [
+        `Je sors de chez mon psy. Je lui ai parlé de ta conv avec ${names}. Première question : combien de messages j'avais lus. J'ai dit ${count}. Il a pris des notes. Beaucoup de notes.`,
+        `Bref. Je t'ai envoyé l'aperçu, celui qui s'appelle ${fr(title)}. Mais l'aperçu, c'est juste le début. Le reste, je l'ai gardé pour moi : qui fait vraiment les efforts, le moment où ça a basculé, ce que vous ne vous dites pas, et ce que je ferais à ta place.`,
+        was
+          ? `Et je te le dis franchement : en ce moment c'est le prix de lancement. ${price} au lieu de ${was}, une seule fois, sans abonnement. Ça ne va pas durer.`
+          : `Et je te le dis franchement : c'est ${price}, une seule fois, sans abonnement.`,
+        "Ton rapport t'attend. Il est déjà à moitié écrit dans ma tête.",
+      ],
+      signature: "Rayan",
+      cta: "Lire mon rapport complet →",
+      note: "Le lien ouvre directement ta conv. Lu en privé, rien n'est envoyé à personne.",
+      unsubscribe: "Ne plus recevoir ces e-mails",
+    },
+    review: {
+      subject: "Donne-moi ton avis, ton prochain rapport à -50 % 🎁",
+      hello: "Salut,",
+      paragraphs: ({ names, title }) => [
+        `J'ai lu ta conv avec ${names} et je t'ai écrit ${fr(title)}. Depuis, une question me trotte dans la tête : est-ce que j'ai vu juste ?`,
+        "Dis-le-moi en deux lignes : ce qui t'a parlé, ce qui t'a moins plu, ce que tu voudrais que je lise ensuite. Même une idée random. Je lis tout, vraiment.",
+        "Pour te remercier : -50 % sur ton prochain rapport. Ta mère, ton ex, ton groupe de potes, ton crush… c'est toi qui choisis la conv.",
+      ],
+      signature: "Rayan",
+      cta: "Donner mon avis et débloquer -50 % →",
+      note: "Ton code est valable 30 jours, une fois, sur la conversation de ton choix.",
+      unsubscribe: "Ne plus recevoir ces e-mails",
+    },
+    reward: {
+      kicker: "TON AVIS · -50 %",
+      title: "Alors, j'ai vu juste ?",
+      hint: "Deux lignes suffisent : ce qui t'a parlé, ce qui t'a moins plu, une idée même random. Je lis tout.",
+      giftTitle: "Ton prochain rapport à -50 %",
+      giftLocked: "Envoie ton avis pour débloquer ton code.",
+      placeholder: "Ce qui t'a parlé, ce qui t'a moins plu, ce que tu voudrais ensuite…",
+      send: "Envoyer et débloquer mon code →",
+      sending: "J'envoie…",
+      thanks: "Merci, vraiment 🙏",
+      codeIntro: "Ton code -50 % :",
+      copy: "Copier le code",
+      copied: "Copié ✓",
+      applied: "Il est déjà enregistré sur cet appareil : ton prochain rapport sera à -50 % automatiquement, sans rien taper.",
+      manual: "Sur un autre téléphone, entre-le au paiement dans « Ajouter un code promotionnel ».",
+      valid: (date) => `Valable une fois, jusqu'au ${date}.`,
+      used: "Ce code a déjà servi. Merci encore pour ton avis !",
+      nextTitle: "Quelle conv tu veux que je lise maintenant ?",
+      nextCta: "Choisir ma conv →",
+      unavailable: "Ton avis est bien envoyé, merci ! Ton code arrive : écris-moi à support@rayanknows.com si tu ne le vois pas.",
+      reportBanner: "🎁 Ton avis = -50 % sur ton prochain rapport",
+      seeCode: "Voir mon code -50 % →",
+    },
+  },
+  en: {
+    comeBack: {
+      subject: (title) => `${en(title)} (I'm not done)`,
+      hello: "Hey,",
+      paragraphs: ({ names, count, title, price, was }) => [
+        `Just got out of my therapist's office. I talked about your chat with ${names}. First question: how many messages had I read? I said ${count}. Cue the note-taking. A lot of note-taking.`,
+        `Anyway. I sent you the preview, the one called ${en(title)}. But the preview is just the start. I kept the rest to myself: who's really putting in the effort, the moment things tipped, what neither of you says, and what I'd do in your place.`,
+        was
+          ? `And honestly: it's launch pricing right now. ${price} instead of ${was}, one time, no subscription. It won't last.`
+          : `And honestly: it's ${price}, one time, no subscription.`,
+        "Your report is waiting. It's already half-written in my head.",
+      ],
+      signature: "Rayan",
+      cta: "Read my full report →",
+      note: "The link opens your chat directly. Read privately, nothing is sent to anyone.",
+      unsubscribe: "Stop these emails",
+    },
+    review: {
+      subject: "Tell me what you think, your next report is 50% off 🎁",
+      hello: "Hey,",
+      paragraphs: ({ names, title }) => [
+        `I read your chat with ${names} and wrote you ${en(title)}. Ever since, one question keeps nagging me: did I get it right?`,
+        "Tell me in two lines: what hit home, what didn't, what you'd want me to read next. Even a random idea. I read everything, really.",
+        "To say thanks: 50% off your next report. Your mom, your ex, your group chat, your crush… you pick the chat.",
+      ],
+      signature: "Rayan",
+      cta: "Give my review and unlock 50% off →",
+      note: "Your code works once, for 30 days, on the chat of your choice.",
+      unsubscribe: "Stop these emails",
+    },
+    reward: {
+      kicker: "YOUR REVIEW · 50% OFF",
+      title: "So, did I get it right?",
+      hint: "Two lines are enough: what hit home, what didn't, even a random idea. I read everything.",
+      giftTitle: "Your next report, 50% off",
+      giftLocked: "Send your review to unlock your code.",
+      placeholder: "What hit home, what didn't, what you'd want next…",
+      send: "Send and unlock my code →",
+      sending: "Sending…",
+      thanks: "Thank you, really 🙏",
+      codeIntro: "Your 50% off code:",
+      copy: "Copy code",
+      copied: "Copied ✓",
+      applied: "It's already saved on this device: your next report will be 50% off automatically, nothing to type.",
+      manual: "On another phone, enter it at checkout under \"Add promotion code\".",
+      valid: (date) => `Works once, until ${date}.`,
+      used: "This code has already been used. Thanks again for your review!",
+      nextTitle: "Which chat should I read now?",
+      nextCta: "Pick my chat →",
+      unavailable: "Your review is in, thank you! Your code is on its way: email support@rayanknows.com if you don't see it.",
+      reportBanner: "🎁 Your review = 50% off your next report",
+      seeCode: "See my 50% off code →",
+    },
+  },
+  es: {
+    comeBack: {
+      subject: (title) => `${es(title)} (no he terminado)`,
+      hello: "Hola,",
+      paragraphs: ({ names, count, title, price, was }) => [
+        `Acabo de salir del psicólogo. Le hablé de tu chat con ${names}. Primera pregunta: cuántos mensajes había leído. Le dije ${count}. Empezó a tomar notas. Muchas notas.`,
+        `En fin. Te mandé la vista previa, la que se llama ${es(title)}. Pero la vista previa es solo el principio. El resto me lo guardé: quién se esfuerza de verdad, el momento en que todo cambió, lo que ninguno de los dos dice, y lo que yo haría en tu lugar.`,
+        was
+          ? `Y te lo digo claro: ahora mismo es precio de lanzamiento. ${price} en vez de ${was}, un solo pago, sin suscripción. No va a durar.`
+          : `Y te lo digo claro: son ${price}, un solo pago, sin suscripción.`,
+        "Tu informe te espera. Ya lo tengo medio escrito en la cabeza.",
+      ],
+      signature: "Rayan",
+      cta: "Leer mi informe completo →",
+      note: "El enlace abre tu chat directamente. Lectura privada, no se envía nada a nadie.",
+      unsubscribe: "No recibir más estos correos",
+    },
+    review: {
+      subject: "Dame tu opinión, tu próximo informe a -50 % 🎁",
+      hello: "Hola,",
+      paragraphs: ({ names, title }) => [
+        `Leí tu chat con ${names} y te escribí ${es(title)}. Desde entonces me ronda una pregunta: ¿acerté?`,
+        "Cuéntamelo en dos líneas: lo que te llegó, lo que menos te gustó, lo que quieres que lea después. Aunque sea una idea random. Lo leo todo, de verdad.",
+        "Para darte las gracias: -50 % en tu próximo informe. Tu madre, tu ex, el grupo de amigos, tu crush… tú eliges el chat.",
+      ],
+      signature: "Rayan",
+      cta: "Dar mi opinión y desbloquear -50 % →",
+      note: "Tu código vale una vez, durante 30 días, en el chat que elijas.",
+      unsubscribe: "No recibir más estos correos",
+    },
+    reward: {
+      kicker: "TU OPINIÓN · -50 %",
+      title: "Entonces, ¿acerté?",
+      hint: "Con dos líneas basta: lo que te llegó, lo que menos te gustó, una idea aunque sea random. Lo leo todo.",
+      giftTitle: "Tu próximo informe a -50 %",
+      giftLocked: "Envía tu opinión para desbloquear tu código.",
+      placeholder: "Lo que te llegó, lo que menos te gustó, lo que quieres después…",
+      send: "Enviar y desbloquear mi código →",
+      sending: "Enviando…",
+      thanks: "Gracias, de verdad 🙏",
+      codeIntro: "Tu código -50 %:",
+      copy: "Copiar el código",
+      copied: "Copiado ✓",
+      applied: "Ya está guardado en este dispositivo: tu próximo informe tendrá -50 % automáticamente, sin escribir nada.",
+      manual: "En otro móvil, introdúcelo al pagar en «Añadir código promocional».",
+      valid: (date) => `Vale una vez, hasta el ${date}.`,
+      used: "Este código ya se usó. ¡Gracias otra vez por tu opinión!",
+      nextTitle: "¿Qué chat quieres que lea ahora?",
+      nextCta: "Elegir mi chat →",
+      unavailable: "¡Tu opinión llegó, gracias! Tu código está en camino: escribe a support@rayanknows.com si no lo ves.",
+      reportBanner: "🎁 Tu opinión = -50 % en tu próximo informe",
+      seeCode: "Ver mi código -50 % →",
+    },
+  },
+};
+
+export const campaignCopy = (lang: string) => COPY[pick(lang)];

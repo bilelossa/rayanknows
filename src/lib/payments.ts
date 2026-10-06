@@ -1,6 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import Stripe from "stripe";
+import { usableReward } from "./reward";
 import { siteUrl } from "./email";
 import { runFollowUp, runReport } from "./jobs";
 import { LOCALE_META, messages } from "@/i18n";
@@ -55,6 +56,8 @@ export async function createCheckout(
     ads: AdsContext | null;
     /** Portrait only: this visitor really paid a report by card, so its price is taken off */
     boughtReport?: boolean;
+    /** Report only: the review reward (Stripe promotion code id) this device holds, applied without typing */
+    reward?: string;
   },
 ): Promise<string | null> {
   const client = payments();
@@ -70,6 +73,8 @@ export async function createCheckout(
   // The report is at its launch price: Stripe can't strike a price, so its regular one is said under the name
   const launch = purchase.type === "report" ? reportLaunchOf(opts.country) : null;
   const money = (cents: number) => (cents / 100).toLocaleString(LOCALE_META[opts.locale].intl, { style: "currency", currency: price.currency.toUpperCase() });
+  // A usable review reward is applied up front; Stripe forbids it together with the promo code field
+  const reward = purchase.type === "report" ? await usableReward(client, opts.reward) : null;
   const session = await client.checkout.sessions.create({
     mode: "payment",
     line_items: [
@@ -89,7 +94,7 @@ export async function createCheckout(
     customer_email: email ?? undefined,
     locale: STRIPE_LOCALE[opts.locale],
     // Lets friends, family and creators use 100 % codes created in Stripe
-    allow_promotion_codes: true,
+    ...(reward ? { discounts: [{ promotion_code: reward }] } : { allow_promotion_codes: true }),
     // Stripe drops undefined values; ads is empty when the buyer refused ad cookies
     metadata: { ...purchase, locale: opts.locale, country: opts.country ?? "", ...adsMetadata(opts.ads) },
     success_url: `${siteUrl()}/api/checkout/return?session_id={CHECKOUT_SESSION_ID}`,

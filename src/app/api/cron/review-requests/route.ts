@@ -1,9 +1,11 @@
-import { sendPreviewNudge, sendReviewRequest } from "@/lib/email";
+import { sendPlainReviewRequest, sendPreviewNudge, sendReviewRequest } from "@/lib/email";
+import { REVIEW_PROMO_ACTIVE } from "@/lib/promo";
+import { splitReport } from "@/lib/report-format";
 import { isOptedOut, listNudgeCandidates, listReviewRequestCandidates, markNudged, markReviewRequested, nudgeBlocked } from "@/lib/store";
 
 // Vercel Cron, every hour (vercel.json). Two follow-up emails, each sent at most once:
 //  - preview nudge: saw the free preview 1-48 h ago and didn't buy
-//  - review request: got the report email 24-72 h ago
+//  - review request: got the report email 24-72 h ago (while the review promo is on, src/lib/promo.ts: their review unlocks -50 % on the next report)
 // Nobody who unsubscribed gets either. Vercel signs the call with CRON_SECRET; anyone else gets a 401.
 export const maxDuration = 120;
 
@@ -41,12 +43,14 @@ export async function GET(request: Request) {
   for (const record of await listReviewRequestCandidates(now)) {
     await markReviewRequested(record.id, now);
     if (await isOptedOut(record.email!)) continue;
-    const sent = await sendReviewRequest({
+    const send = REVIEW_PROMO_ACTIVE ? sendReviewRequest : sendPlainReviewRequest;
+    const sent = await send({
       to: record.email!,
       chatId: record.id,
       accessKey: record.accessKey,
       names: names(record.participants),
       lang: record.lang,
+      title: splitReport(record.report ?? "").title,
     });
     if (!sent.error) reviews++;
   }

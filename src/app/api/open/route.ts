@@ -18,7 +18,8 @@ export async function GET(request: Request) {
   const record = await getRecord(url.searchParams.get("c") ?? "");
   if (!record || url.searchParams.get("k") !== record.accessKey) redirect("/");
   await setSession(record.ownerSession);
-  // "&to=review" (review request email) lands directly on the review form
-  const anchor = url.searchParams.get("to") === "review" ? "#review" : "";
-  redirect(`/${siteLocale(record.lang)}/c/${record.id}${anchor}`);
+  // "&to=avis" (review email): the review page that unlocks -50 %; "&to=review" (older emails): the form under the report
+  const to = url.searchParams.get("to");
+  if (to === "avis") redirect(`/${siteLocale(record.lang)}/c/${record.id}/avis`);
+  redirect(`/${siteLocale(record.lang)}/c/${record.id}${to === "review" ? "#review" : ""}`);
 }

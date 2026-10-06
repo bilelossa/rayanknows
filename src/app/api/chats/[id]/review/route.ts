@@ -1,8 +1,12 @@
 import { ownedRecord } from "@/lib/access";
 import { cleanName } from "@/lib/chat/rename";
-import { saveReview } from "@/lib/store";
+import { sendAlert } from "@/lib/email";
+import { REVIEW_PROMO_ACTIVE } from "@/lib/promo";
+import { keepReward, rewardFor } from "@/lib/reward";
+import { getReviewForChat, saveReview } from "@/lib/store";
 
-// The customer's review of their report (owner only, once the report exists)
+// The customer's review of their report (owner only, once the report exists). Sending it unlocks the
+// review reward: a single-use -50 % code on the next report, returned here and kept on this device.
 export async function POST(request: Request, ctx: RouteContext<"/api/chats/[id]/review">) {
   const { id } = await ctx.params;
   const record = await ownedRecord(id);
@@ -24,5 +28,30 @@ export async function POST(request: Request, ctx: RouteContext<"/api/chats/[id]/
     country: request.headers.get("x-vercel-ip-country"),
     consent: !!body.consent,
   });
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, reward: await unlock(id) });
+}
+
+/** The reward of a chat already reviewed (the review page shows it again) */
+export async function GET(_request: Request, ctx: RouteContext<"/api/chats/[id]/review">) {
+  const { id } = await ctx.params;
+  const record = await ownedRecord(id);
+  if (!record?.report) return Response.json({ error: "reportNotFound" }, { status: 404 });
+  // The code only exists once a review was left
+  if (!(await getReviewForChat(id))) return Response.json({ reward: null });
+  return Response.json({ reward: await unlock(id) });
+}
+
+/** Never fails the review: without the code the customer still sees a thank-you, and the founder is told */
+async function unlock(chatId: string) {
+  if (!REVIEW_PROMO_ACTIVE) return null;
+  try {
+    const reward = await rewardFor(chatId);
+    if (!reward) return null;
+    if (!reward.used) await keepReward(reward.promotionCodeId);
+    return { code: reward.code, expiresAt: reward.expiresAt, used: reward.used };
+  } catch (error) {
+    console.error("review reward", error);
+    await sendAlert("Code -50 % non créé", `Avis reçu pour la conv ${chatId}, mais le code Stripe n'a pas pu être créé : ${String(error)}`);
+    return null;
+  }
 }

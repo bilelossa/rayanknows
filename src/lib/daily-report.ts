@@ -1,4 +1,5 @@
 import "server-only";
+import { REVIEW_PROMO_ACTIVE } from "./promo";
 import { listIssuesSince, type IssueRow } from "./issues";
 import Stripe from "stripe";
 import { db } from "./store";
@@ -200,6 +201,8 @@ export function dailyReportTelegram(r: DailyReport, day: string) {
   const lines = [
     `📊 <b>RayanKnows · ${esc(day)}</b>`,
     "",
+    // The founder wants a daily reminder while this one-off promo runs (src/lib/promo.ts)
+    ...(REVIEW_PROMO_ACTIVE ? ["⚠️ <b>PROMO -50% DEUXIÈME RAPPORT TOUJOURS EN COURS</b>", ""] : []),
     `💰 <b>${plural(f.sales, "vente")} · ${money}</b>${f.promo ? `  (+${plural(f.promo, "code promo", "codes promo")})` : ""}`,
     ...(f.portraits ? [`👥 Portraits : ${f.portraits} commencé${f.portraits > 1 ? "s" : ""}, ${f.portraitsPaid} payé${f.portraitsPaid > 1 ? "s" : ""}`] : []),
     "",

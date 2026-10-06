@@ -2,6 +2,7 @@ import "server-only";
 import { Resend } from "resend";
 import { createHmac } from "node:crypto";
 import { messages } from "@/i18n";
+import { campaignCopy } from "@/i18n/campaigns";
 import { creatorsCopy } from "@/i18n/creators";
 import type { CreatorApplication } from "./store";
 import { splitReport } from "./report-format";
@@ -86,8 +87,75 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
 
-/** One-time "did Rayan get it right?" email, ~24 h after the report, linking straight to the review form */
-export async function sendReviewRequest(opts: { to: string; chatId: string; accessKey: string; names: string; lang: string }) {
+/** A letter from Rayan: his photo, "hello", a few paragraphs, his name, one button. Used by his own emails. */
+function rayanLetter(o: { hello: string; paragraphs: string[]; signature: string; cta: string; link: string; note: string; unsubscribe: string; unsubscribeLink: string; preheader: string }) {
+  const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
+  <div style="display:none;max-height:0;overflow:hidden">${escapeHtml(o.preheader)}</div>
+  <div style="max-width:520px;margin:0 auto;padding:32px 20px">
+    <div style="background:#fff;border-radius:20px;padding:28px">
+      <img src="${siteUrl()}/rayan/avatar.webp" width="56" height="56" alt="Rayan" style="border-radius:50%">
+      <p style="font-size:16px;line-height:1.6;margin:18px 0 12px">${escapeHtml(o.hello)}</p>
+      ${o.paragraphs.map((p) => `<p style="font-size:16px;line-height:1.6;color:#222;margin:0 0 14px">${escapeHtml(p)}</p>`).join("")}
+      <p style="font-family:Georgia,serif;font-style:italic;font-size:20px;margin:6px 0 22px">${escapeHtml(o.signature)}</p>
+      <a href="${o.link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${escapeHtml(o.cta)}</a>
+      <p style="font-size:13px;line-height:1.5;color:#888;margin:16px 0 0;text-align:center">${escapeHtml(o.note)}</p>
+    </div>
+    <p style="font-size:12px;color:#999;text-align:center;margin:18px 0 0"><a href="${o.unsubscribeLink}" style="color:#999">${escapeHtml(o.unsubscribe)}</a></p>
+  </div></body></html>`;
+  const text = [o.hello, "", ...o.paragraphs.flatMap((p) => [p, ""]), o.signature, "", `${o.cta.replace(/ →$/, "")} : ${o.link}`, "", o.note, "", `${o.unsubscribe} : ${o.unsubscribeLink}`].join("\n");
+  return { html, text };
+}
+
+type ReviewInput = { to: string; chatId: string; accessKey: string; names: string; lang: string; title: string; test?: boolean };
+
+/** "Tell me what you think, your next report is 50% off": opens the review page, whose code unlocks on sending */
+export function reviewEmail(opts: ReviewInput) {
+  const t = campaignCopy(opts.lang).review;
+  const link = `${magicLink(opts.chatId, opts.accessKey)}&to=avis`;
+  const paragraphs = t.paragraphs({ names: opts.names, title: opts.title });
+  const { html, text } = rayanLetter({ ...t, paragraphs, link, unsubscribeLink: unsubscribeUrl(opts.to, opts.lang), preheader: paragraphs[0] });
+  return { subject: t.subject, html, text };
+}
+
+/** Sent once per paid report (~24 h after the report email, and to past buyers by the founder's campaign) */
+export async function sendReviewRequest(opts: ReviewInput) {
+  if (!process.env.RESEND_API_KEY) return { id: null, error: "RESEND_API_KEY manquante" };
+  const { subject, html, text } = reviewEmail(opts);
+  const { data, error } = await new Resend(process.env.RESEND_API_KEY).emails.send(
+    { from: FROM, to: opts.to, replyTo: SUPPORT_EMAIL, subject, html, text, headers: unsubscribeHeaders(opts.to, opts.lang) },
+    // Never twice the same review email for a chat (tests to the founder excepted)
+    { idempotencyKey: opts.test ? `review-50-test:${Date.now()}` : `review-50:${opts.chatId}` },
+  );
+  if (error) console.error("resend review request", error);
+  return { id: data?.id ?? null, error: error ? `${error.name}: ${error.message}` : null };
+}
+
+type ComeBackInput = { to: string; chatId: string; accessKey: string; names: string; lang: string; preview: string; totalMessages: number; price: string; was: string | null };
+
+/** Saw the free preview, never paid: Rayan writes back, out of his therapist's office, with the launch price */
+export function comeBackEmail(opts: ComeBackInput) {
+  const t = campaignCopy(opts.lang).comeBack;
+  const intl = ({ fr: "fr-FR", en: "en-US", es: "es-ES" } as Record<string, string>)[opts.lang] ?? "en-US";
+  const { title } = teaser(opts.preview);
+  const paragraphs = t.paragraphs({ names: opts.names, count: opts.totalMessages.toLocaleString(intl), title, price: opts.price, was: opts.was });
+  const { html, text } = rayanLetter({ ...t, paragraphs, link: magicLink(opts.chatId, opts.accessKey), unsubscribeLink: unsubscribeUrl(opts.to, opts.lang), preheader: paragraphs[0] });
+  return { subject: t.subject(title), html, text };
+}
+
+export async function sendComeBack(opts: ComeBackInput, campaign: string) {
+  if (!process.env.RESEND_API_KEY) return { id: null, error: "RESEND_API_KEY manquante" };
+  const { subject, html, text } = comeBackEmail(opts);
+  const { data, error } = await new Resend(process.env.RESEND_API_KEY).emails.send(
+    { from: FROM, to: opts.to, replyTo: SUPPORT_EMAIL, subject, html, text, headers: unsubscribeHeaders(opts.to, opts.lang) },
+    // A retried campaign never sends the same person a second copy
+    { idempotencyKey: `${campaign}:${opts.to.toLowerCase()}` },
+  );
+  if (error) console.error("resend come back", error);
+  return { id: data?.id ?? null, error: error ? `${error.name}: ${error.message}` : null };
+}
+
+/** Plain "did Rayan get it right?" email (no promo), ~24 h after the report, linking straight to the review form */
+export async function sendPlainReviewRequest(opts: { to: string; chatId: string; accessKey: string; names: string; lang: string }) {
   if (!process.env.RESEND_API_KEY) return { id: null, error: "RESEND_API_KEY manquante" };
   const t = messages(opts.lang).reviewEmail;
   const link = `${magicLink(opts.chatId, opts.accessKey)}&to=review`;
