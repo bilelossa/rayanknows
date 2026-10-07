@@ -21,6 +21,7 @@ export default async function DevPaywall() {
           me="Sarah"
           lang="fr"
           browserUrl="https://rayanknows.com/api/open?c=demo&k=demo"
+      reportPrice={{ now: "12,99 €", was: "16,99 €" }}
       shareUrl=""
           reviewed={false}
           look="instagram"

@@ -33,6 +33,8 @@ type Props = {
   me: string | null;
   lang: ReportLang;
   shareUrl: string;
+  /** The report at its launch price and the regular price it replaces, in the visitor's currency */
+  reportPrice: { now: string; was: string | null };
   /** Magic link to reopen this chat in the real browser (null once paid) */
   browserUrl: string | null;
   /** The customer already left a review for this chat */
@@ -44,7 +46,7 @@ type Props = {
   initial: LiveState;
 };
 
-export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, browserUrl, reviewed, look, portraitPrice, initial }: Props) {
+export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, browserUrl, reportPrice, reviewed, look, portraitPrice, initial }: Props) {
   const inApp = useInApp();
   const { t, num } = useI18n();
   const [state, setState] = useState<LiveState>(initial);
@@ -162,18 +164,25 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
             <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-2xl">🔒</span>
             <p className="relative mt-4 font-serif text-[2rem] leading-tight">{t.chat.paywallTitle}</p>
             <p className="relative mt-2 text-white/70">{t.chat.paywallText(num(totalMessages))}</p>
-            <p className="relative mt-5 flex items-center justify-center gap-2 text-sm font-semibold text-accent">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
-              </span>
-              {t.chat.launchOffer}
-            </p>
+            {/* The price before Stripe, with the regular one struck through while the launch offer runs */}
+            <div className="relative mt-6 flex items-baseline justify-center gap-3">
+              {reportPrice.was && <s className="text-xl text-white/45 decoration-accent/80 decoration-2">{reportPrice.was}</s>}
+              <span className="font-serif text-[2.75rem] leading-none">{reportPrice.now}</span>
+            </div>
+            {reportPrice.was && (
+              <p className="relative mt-2 flex items-center justify-center gap-2 text-sm font-semibold text-accent">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+                </span>
+                {t.chat.launchOffer}
+              </p>
+            )}
             <button
               type="button"
               onClick={unlock}
               disabled={paying}
-              className="group relative mt-3 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-6 py-4 text-lg font-semibold text-ink transition active:scale-[0.99] disabled:opacity-60"
+              className="group relative mt-5 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-6 py-4 text-lg font-semibold text-ink transition active:scale-[0.99] disabled:opacity-60"
             >
               {(paying ? t.common.openingPayment : t.chat.unlock).replace(/\s*→$/, "")}
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-white transition-transform duration-300 group-hover:translate-x-1">→</span>

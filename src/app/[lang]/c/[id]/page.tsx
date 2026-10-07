@@ -5,6 +5,9 @@ import { getReviewForChat, listFollowUps } from "@/lib/store";
 import { SiteHeader } from "@/app/components/site-header";
 import { siteLocale } from "@/i18n";
 import { portraitPrices } from "@/lib/portrait/prices";
+import { formatMoney, reportLaunchOf } from "@/lib/pricing";
+import { LOCALE_META } from "@/i18n/locales";
+import { visitor } from "@/lib/visitor";
 import { ChatView } from "./chat-view";
 
 export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
@@ -30,6 +33,7 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
         portraitPrice={await portraitPrices(siteLocale(lang), { bought: record.payment?.method === "card" || undefined })}
         shareUrl={`${siteUrl()}/${lang}/s/${record.shareId}`}
         browserUrl={record.paid ? null : magicLink(record.id, record.accessKey)}
+        reportPrice={await reportPriceFor(siteLocale(lang))}
         initial={{
           preview: record.preview,
           report: record.report,
@@ -41,4 +45,11 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
     </main>
     </>
   );
+}
+
+/** The report's launch price and the regular one it replaces, in this visitor's currency */
+async function reportPriceFor(locale: ReturnType<typeof siteLocale>) {
+  const p = reportLaunchOf((await visitor()).country);
+  const intl = LOCALE_META[locale].intl;
+  return { now: formatMoney(p.amount, p.currency, intl), was: p.was > p.amount ? formatMoney(p.was, p.currency, intl) : null };
 }
