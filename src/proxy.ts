@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { AB_COOKIE, AB_TEST, parseAb, randomAb, serializeAb } from "./lib/ab";
 import { browserLocale, isLocale, LOCALE_COOKIE, localePath, pickLocale } from "./i18n/locales";
 
 // Every page lives under /fr, /en, /es, /it, /pt, /de. A bare path (/, /c/123, links in old
@@ -24,7 +25,11 @@ export function proxy(request: NextRequest) {
     }
     const headers = new Headers(request.headers);
     headers.set("x-rk-locale", first);
+    // A/B test: a new visitor gets their arm on the first page, already visible to that page's render
+    const ab = AB_TEST && !parseAb(request.cookies.get(AB_COOKIE)?.value) ? serializeAb(randomAb()) : null;
+    if (ab) headers.set("cookie", [request.headers.get("cookie"), `${AB_COOKIE}=${ab}`].filter(Boolean).join("; "));
     const response = NextResponse.next({ request: { headers } });
+    if (ab) response.cookies.set(AB_COOKIE, ab, { path: "/", maxAge: YEAR, sameSite: "lax" });
     // The language of the last page visited becomes the default (ads link straight to /de, /es…)
     if (request.cookies.get(LOCALE_COOKIE)?.value !== first) {
       response.cookies.set(LOCALE_COOKIE, first, { path: "/", maxAge: YEAR, sameSite: "lax" });

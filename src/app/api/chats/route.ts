@@ -1,4 +1,5 @@
 import { ExportError, loadExport, MAX_UPLOAD_BYTES } from "@/lib/chat/load";
+import { armForNewChat } from "@/lib/ab-server";
 import { renameParticipants } from "@/lib/chat/rename";
 import { computeStats } from "@/lib/chat/stats";
 import { OFFERED_REPORT_LANGS, type ChatKind, type ReportLang } from "@/lib/chat/types";
@@ -48,6 +49,8 @@ export async function POST(request: Request) {
     email: EMAIL.test(email) ? email : null,
     ipHash: ip,
     country: (await visitor()).country,
+    // A/B test arm, kept on the chat for good (lib/ab.ts)
+    ab: await armForNewChat(),
   });
   return Response.json({ id: record.id });
 }

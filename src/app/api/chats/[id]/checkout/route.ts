@@ -1,4 +1,5 @@
 import { ownedRecord } from "@/lib/access";
+import { parseAb } from "@/lib/ab";
 import { createCheckout, startPurchase } from "@/lib/payments";
 import { visitor } from "@/lib/visitor";
 
@@ -14,6 +15,6 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/chats/[id]
     if (record.reportStatus === "error") await startPurchase({ chatId: id, type: "report" }, null);
     return Response.json({ url: null });
   }
-  const url = await createCheckout({ chatId: id, type: "report" }, record.email, await visitor());
+  const url = await createCheckout({ chatId: id, type: "report" }, record.email, { ...(await visitor()), ab: parseAb(record.ab) });
   return Response.json({ url });
 }

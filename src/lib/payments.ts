@@ -6,6 +6,7 @@ import { siteUrl } from "./email";
 import { runFollowUp, runReport } from "./jobs";
 import { LOCALE_META, messages } from "@/i18n";
 import { sendPurchase, type AdsContext } from "./meta";
+import { priceArmOf, serializeAb, type Ab } from "./ab";
 import { formatMoney, portraitPriceOf, priceOf, reportLaunchOf } from "./pricing";
 import { runPortrait } from "./portrait/jobs";
 import { claimPortrait } from "./portrait/store";
@@ -58,6 +59,8 @@ export async function createCheckout(
     boughtReport?: boolean;
     /** Report only: the review reward (Stripe promotion code id) this device holds, applied without typing */
     reward?: string;
+    /** A/B test arm of the chat (report) or of the visitor (portrait deduction): decides the report price */
+    ab?: Ab | null;
   },
 ): Promise<string | null> {
   const client = payments();
@@ -67,11 +70,13 @@ export async function createCheckout(
     return null;
   }
   const price =
-    purchase.type === "portrait" ? portraitPriceOf(opts.country, !!opts.boughtReport) : priceOf(purchase.type === "report" ? "report" : "followUp", opts.country);
+    purchase.type === "portrait"
+      ? portraitPriceOf(opts.country, !!opts.boughtReport, priceArmOf(opts.ab ?? null))
+      : priceOf(purchase.type === "report" ? "report" : "followUp", opts.country, priceArmOf(opts.ab ?? null));
   const back = purchase.type === "portrait" ? `/${opts.locale}/p/${purchase.portraitId}` : `/${opts.locale}/c/${purchase.chatId}`;
   const names = messages(opts.locale).stripe;
   // The report is at its launch price: Stripe can't strike a price, so its regular one is said under the name
-  const launch = purchase.type === "report" ? reportLaunchOf(opts.country) : null;
+  const launch = purchase.type === "report" ? reportLaunchOf(opts.country, priceArmOf(opts.ab ?? null)) : null;
   const money = (cents: number) => formatMoney(cents, price.currency, LOCALE_META[opts.locale].intl);
   // A usable review reward is applied up front; Stripe forbids it together with the promo code field
   const reward = purchase.type === "report" ? await usableReward(client, opts.reward) : null;
@@ -96,7 +101,7 @@ export async function createCheckout(
     // Lets friends, family and creators use 100 % codes created in Stripe
     ...(reward ? { discounts: [{ promotion_code: reward }] } : { allow_promotion_codes: true }),
     // Stripe drops undefined values; ads is empty when the buyer refused ad cookies
-    metadata: { ...purchase, locale: opts.locale, country: opts.country ?? "", ...adsMetadata(opts.ads) },
+    metadata: { ...purchase, locale: opts.locale, country: opts.country ?? "", ...(opts.ab ? { ab: serializeAb(opts.ab) } : {}), ...adsMetadata(opts.ads) },
     success_url: `${siteUrl()}/api/checkout/return?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${siteUrl()}${back}`,
   });

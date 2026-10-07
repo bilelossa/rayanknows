@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { parseAb, priceArmOf, showsPrice, type Ab } from "@/lib/ab";
 import { ownedRecord } from "@/lib/access";
 import { magicLink, siteUrl } from "@/lib/email";
 import { getReviewForChat, listFollowUps } from "@/lib/store";
@@ -33,7 +34,7 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
         portraitPrice={await portraitPrices(siteLocale(lang), { bought: record.payment?.method === "card" || undefined })}
         shareUrl={`${siteUrl()}/${lang}/s/${record.shareId}`}
         browserUrl={record.paid ? null : magicLink(record.id, record.accessKey)}
-        reportPrice={await reportPriceFor(siteLocale(lang))}
+        reportPrice={await reportPriceFor(siteLocale(lang), parseAb(record.ab))}
         initial={{
           preview: record.preview,
           report: record.report,
@@ -48,8 +49,9 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
 }
 
 /** The report's launch price and the regular one it replaces, in this visitor's currency */
-async function reportPriceFor(locale: ReturnType<typeof siteLocale>) {
-  const p = reportLaunchOf((await visitor()).country);
+async function reportPriceFor(locale: ReturnType<typeof siteLocale>, ab: Ab | null) {
+  const p = reportLaunchOf((await visitor()).country, priceArmOf(ab));
   const intl = LOCALE_META[locale].intl;
-  return { now: formatMoney(p.amount, p.currency, intl), was: p.was > p.amount ? formatMoney(p.was, p.currency, intl) : null };
+  // A/B test: half the visitors only discover the price on Stripe
+  return { now: formatMoney(p.amount, p.currency, intl), was: p.was > p.amount ? formatMoney(p.was, p.currency, intl) : null, shown: showsPrice(ab) };
 }

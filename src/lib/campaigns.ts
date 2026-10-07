@@ -1,4 +1,5 @@
 import "server-only";
+import { parseAb, priceArmOf } from "./ab";
 import { comeBackEmail, reviewEmail, sendComeBack, sendReviewRequest } from "./email";
 import { formatMoney, reportLaunchOf } from "./pricing";
 import { splitReport } from "./report-format";
@@ -25,6 +26,8 @@ export type Recipient = {
   accessKey: string;
   preview: string;
   totalMessages: number;
+  /** A/B test arm of the chat (its price), see lib/ab.ts */
+  ab?: string | null;
   /** Earlier chats of the same person, left out (one email per address) */
   others: number;
 };
@@ -43,6 +46,7 @@ type Row = {
   paid: boolean;
   payment: { method?: string } | null;
   access_key: string;
+  ab?: string | null;
 };
 
 const names = (participants: Record<string, string>) => Object.keys(participants ?? {}).slice(0, 3).join(" & ");
@@ -59,7 +63,7 @@ async function all<T>(table: string, select: string): Promise<T[]> {
 
 export async function listRecipients(campaign: CampaignId): Promise<Recipient[]> {
   const [chats, portraits, optouts, reviews] = await Promise.all([
-    all<Row>("chats", "id,created_at,email,lang,country,participants,stats,preview,report,report_status,paid,payment,access_key"),
+    all<Row>("chats", "id,created_at,email,lang,country,participants,stats,preview,report,report_status,paid,payment,access_key,ab"),
     all<{ email: string | null; paid: boolean }>("portraits", "email,paid"),
     all<{ email: string }>("email_optouts", "email"),
     all<{ chat_id: string | null }>("reviews", "chat_id"),
@@ -93,6 +97,7 @@ export async function listRecipients(campaign: CampaignId): Promise<Recipient[]>
         names: names(r.participants),
         title: splitReport(text).title,
         accessKey: r.access_key,
+        ab: r.ab ?? null,
         preview: r.preview ?? "",
         totalMessages: r.stats?.totalMessages ?? 0,
         others: rows.length - 1,
@@ -105,7 +110,7 @@ const INTL: Record<string, string> = { fr: "fr-FR", en: "en-US", es: "es-ES", it
 
 /** The launch price in the buyer's currency, and what it will be after */
 function launchPrice(r: Recipient) {
-  const launch = reportLaunchOf(r.country);
+  const launch = reportLaunchOf(r.country, priceArmOf(parseAb(r.ab)));
   const money = (cents: number) => formatMoney(cents, launch.currency, INTL[r.lang] ?? "en-US");
   return { price: money(launch.amount), was: launch.was > launch.amount ? money(launch.was) : null };
 }

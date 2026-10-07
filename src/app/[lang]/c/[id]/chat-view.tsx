@@ -34,7 +34,7 @@ type Props = {
   lang: ReportLang;
   shareUrl: string;
   /** The report at its launch price and the regular price it replaces, in the visitor's currency */
-  reportPrice: { now: string; was: string | null };
+  reportPrice: { now: string; was: string | null; shown: boolean };
   /** Magic link to reopen this chat in the real browser (null once paid) */
   browserUrl: string | null;
   /** The customer already left a review for this chat */
@@ -165,12 +165,14 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
             <p className="relative mt-4 font-serif text-[2rem] leading-tight">{t.chat.paywallTitle}</p>
             <p className="relative mt-2 text-white/70">{t.chat.paywallText(num(totalMessages))}</p>
             {/* The price before Stripe, with the regular one struck through while the launch offer runs */}
-            <div className="relative mt-6 flex items-baseline justify-center gap-3">
-              {reportPrice.was && <s className="text-xl text-white/45 decoration-accent/80 decoration-2">{reportPrice.was}</s>}
-              <span className="font-serif text-[2.75rem] leading-none">{reportPrice.now}</span>
-            </div>
-            {reportPrice.was && (
-              <p className="relative mt-2 flex items-center justify-center gap-2 text-sm font-semibold text-accent">
+            {reportPrice.shown && (
+              <div className="relative mt-6 flex items-baseline justify-center gap-3">
+                {reportPrice.was && <s className="text-xl text-white/45 decoration-accent/80 decoration-2">{reportPrice.was}</s>}
+                <span className="font-serif text-[2.75rem] leading-none">{reportPrice.now}</span>
+              </div>
+            )}
+            {(reportPrice.was || !reportPrice.shown) && (
+              <p className={`relative ${reportPrice.shown ? "mt-2" : "mt-5"} flex items-center justify-center gap-2 text-sm font-semibold text-accent`}>
                 <span className="relative flex h-2 w-2">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />

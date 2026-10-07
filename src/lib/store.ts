@@ -55,6 +55,8 @@ export type ChatRecord = {
   shareId: string;
   emailSentAt: string | null;
   payment: Payment | null;
+  /** A/B test arm when sent ("low.shown", "high.hidden"…, see lib/ab.ts); null before the test */
+  ab: string | null;
 };
 
 type Row = {
@@ -80,6 +82,7 @@ type Row = {
   share_id: string;
   email_sent_at: string | null;
   payment: Payment | null;
+  ab?: string | null;
 };
 
 const BUCKET = "chats";
@@ -119,6 +122,7 @@ const fromRow = (r: Row): ChatRecord => ({
   shareId: r.share_id,
   emailSentAt: r.email_sent_at,
   payment: r.payment ?? null,
+  ab: r.ab ?? null,
 });
 
 type Patch = Partial<Omit<ChatRecord, "id" | "createdAt" | "accessKey" | "shareId">>;
@@ -146,6 +150,7 @@ export async function createRecord(fields: {
   email: string | null;
   ipHash?: string;
   country?: string | null;
+  ab?: string | null;
 }): Promise<ChatRecord> {
   const { chat, ipHash, country, ...rest } = fields;
   const { data, error } = await db()
@@ -283,6 +288,14 @@ async function sessionEmails(session: string) {
     db().from("portraits").select("email").eq("owner_session", session).not("email", "is", null).limit(50),
   ]);
   return [...new Set([...(chats.data ?? []), ...(portraits.data ?? [])].map((r) => String(r.email).trim()).filter(Boolean))].slice(0, 10);
+}
+
+/** The A/B arm of this session's latest chat sent during the test, so all its chats get the same one */
+export async function sessionAb(session: string | null | undefined): Promise<string | null> {
+  if (!session) return null;
+  const { data, error } = await db().from("chats").select("ab").eq("owner_session", session).not("ab", "is", null).order("created_at", { ascending: false }).limit(1);
+  if (error) console.error("sessionAb", error.message);
+  return (data?.[0]?.ab as string | undefined) ?? null;
 }
 
 /** Unpaid conversations created recently by a session or an IP (anti-abuse) */

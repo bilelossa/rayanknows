@@ -1,6 +1,7 @@
 import { ownedPortrait } from "@/lib/access";
+import { parseAb } from "@/lib/ab";
 import { createCheckout, startPurchase } from "@/lib/payments";
-import { hasBoughtReport } from "@/lib/store";
+import { hasBoughtReport, sessionAb } from "@/lib/store";
 import { visitor } from "@/lib/visitor";
 
 export const maxDuration = 800;
@@ -16,6 +17,8 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/portraits/
   }
   // The deduction is decided here, on the server, from a real card payment: never from the browser
   const boughtReport = await hasBoughtReport({ ownerSession: portrait.ownerSession, email: portrait.email });
-  const url = await createCheckout({ portraitId: id, type: "portrait" }, portrait.email, { ...(await visitor()), boughtReport });
+  // During the report price test, the deduction is the report price this person was offered
+  const ab = parseAb(await sessionAb(portrait.ownerSession));
+  const url = await createCheckout({ portraitId: id, type: "portrait" }, portrait.email, { ...(await visitor()), boughtReport, ab });
   return Response.json({ url });
 }

@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
+import { parseAb, priceArmOf } from "@/lib/ab";
 import { SiteHeader } from "@/app/components/site-header";
 import { messages, siteLocale } from "@/i18n";
 import { ownedPortrait } from "@/lib/access";
 import { facetOf, portraitNames, sharedWords } from "@/lib/portrait/compare";
 import { formatMoney, portraitPriceOf } from "@/lib/pricing";
-import { hasBoughtReport } from "@/lib/store";
+import { hasBoughtReport, sessionAb } from "@/lib/store";
 import { visitor } from "@/lib/visitor";
 import { PortraitView } from "./view";
 
@@ -18,7 +19,11 @@ export default async function PortraitPage(props: PageProps<"/[lang]/p/[id]">) {
   if (!portrait) notFound();
   const facets = portrait.chats.map((c) => facetOf({ ...c, me: portrait.meName }, c.stats, portraitNames(portrait.chats))).filter((f) => f !== null);
   // Shown only before paying; the checkout recomputes it on the server
-  const price = portraitPriceOf((await visitor()).country, !portrait.paid && (await hasBoughtReport({ ownerSession: portrait.ownerSession, email: portrait.email })));
+  const price = portraitPriceOf(
+    (await visitor()).country,
+    !portrait.paid && (await hasBoughtReport({ ownerSession: portrait.ownerSession, email: portrait.email })),
+    priceArmOf(parseAb(await sessionAb(portrait.ownerSession))),
+  );
   const intl = { fr: "fr-FR", en: "en-GB", es: "es-ES", it: "it-IT", pt: "pt-BR", de: "de-DE", tr: "tr-TR" }[siteLocale(lang)];
   const money = (cents: number) => formatMoney(cents, price.currency, intl);
 

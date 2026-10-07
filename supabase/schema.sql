@@ -188,3 +188,6 @@ create index if not exists client_issues_created_at on public.client_issues (cre
 alter table public.client_issues enable row level security;
 grant select, insert, update, delete on public.client_issues to service_role;
 revoke all on public.client_issues from anon, authenticated;
+
+-- Report A/B test (lib/ab.ts): the arm a chat was sent with ("low.shown", "high.hidden"…), kept for good
+alter table public.chats add column if not exists ab text;
