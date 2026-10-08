@@ -2,7 +2,7 @@ import { chunkDays, joinDays, sampleDays, toDayBlocks } from "../chat/compact";
 import type { ParsedChat, ReportLang } from "../chat/types";
 import type { Facet } from "../portrait/compare";
 import type { PortraitChat, Relation } from "../portrait/types";
-import { client, DEFAULT_WRITER, FALLBACKS, mapWithConcurrency, MODELS, textOf, usageOf, type Usage } from "./pipeline";
+import { client, DEFAULT_WRITER, FALLBACKS, mapWithConcurrency, MODELS, textOf, usageOf, type Usage, tune } from "./pipeline";
 import { INSTAGRAM_CONTEXT, LANGUAGE_NAMES, RAYAN_PERSONA_V2, reportFormat, TYPOGRAPHY } from "./prompts";
 import { fixQuotes } from "./quotes";
 import { styleBlock } from "./style";
@@ -121,12 +121,12 @@ You are now writing only the free PREVIEW of this portrait, shown before they pa
 - Don't mention prices or payment. ${TYPOGRAPHY[input.lang].inline} only around words copied exactly from one message; never copy "‖" or the [média] markers.
 
 Write in ${LANGUAGE_NAMES[input.lang]}. Quoted messages stay in their original language.`;
-  const response = await client().messages.create({
+  const response = await client().messages.create(tune({
     model: MODELS.preview,
     max_tokens: 2_000,
     system,
     messages: [{ role: "user", content: [contextOf(input), factsOf(input), `<samples note="A sample of days from each conversation, not the whole thing.">\n${samples.join("\n\n")}\n</samples>`, `Write the preview now, to ${input.meName}.`].join("\n\n") }],
-  });
+  }));
   return { text: fixQuotes(textOf(response), mergedChat(input)).text, usage: usageOf(response) };
 }
 
@@ -155,12 +155,12 @@ export async function portraitNotes(input: PortraitInput, onProgress?: (done: nu
   let done = 0;
   const results = await mapWithConcurrency(jobs, 16, async (job) => {
     const ask = (model: string) =>
-      client().messages.create({
+      client().messages.create(tune({
         model,
         max_tokens: 3_500,
         system: PORTRAIT_NOTES_PROMPT(input.meName, input.chats[job.i].label),
         messages: [{ role: "user", content: `${contextOf(input)}\n\n<slice conversation="${input.chats[job.i].n}" index="${job.k + 1}" of="${job.of}">\n${joinDays(job.chunk)}\n</slice>` }],
-      });
+      }, false));
     // Sonnet, not Haiku: in a portrait the notes are most of what the writer knows about long chats,
     // and Haiku's slips (who said what, what an event was) ended up as misreadings. A slice Sonnet
     // declines (intimate content) is read by Haiku instead, so one slice never sinks the portrait.

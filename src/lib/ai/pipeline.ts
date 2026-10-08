@@ -14,11 +14,11 @@ import { styleBlock } from "./style";
 
 export const MODELS = {
   writer: process.env.RAYAN_WRITER_MODEL ?? "claude-opus-5-5",
-  reader: process.env.RAYAN_READER_MODEL ?? "claude-haiku-4-5",
+  reader: process.env.RAYAN_READER_MODEL ?? "claude-haiku-5-5",
   /** Free preview, every language: Haiku mixed up who's who and invented facts (judge 2/10 vs Sonnet's far better) */
   preview: process.env.RAYAN_PREVIEW_MODEL ?? "claude-sonnet-5-5",
   /** Small side tasks (follow-up topic ideas) */
-  small: process.env.RAYAN_SMALL_MODEL ?? "claude-haiku-4-5",
+  small: process.env.RAYAN_SMALL_MODEL ?? "claude-haiku-5-5",
 };
 
 // In real tokens (see estimateTokens). Before the recalibration these were ~30 % larger than
@@ -38,6 +38,8 @@ const PRICES: Record<string, [number, number]> = {
   "claude-opus-5-5": [4, 20],
   "claude-sonnet-5-5": [2, 10],
   "claude-haiku-4-5": [1, 5],
+  // Under 100k-token prompts ($0.50 / $2.50 above: never reached, slices are 80k)
+  "claude-haiku-5-5": [0.1, 0.5],
   "claude-fable-5-1": [10, 50],
   // Fallbacks when the writer declines a chat (see FALLBACKS)
   "claude-opus-5": [5, 25],
@@ -84,6 +86,25 @@ export type ReportInput = {
   userNote: string | null;
 };
 
+/**
+ * Per-model request settings for the 5.x Sonnet and Haiku, which think by default. Thinking came out of
+ * the same max_tokens and cut answers short: 48 of 60 free previews stopped mid-sentence (some after one
+ * line), and reading notes on a long slice came back empty. So:
+ * - think: a short think at low effort, with room left to write the whole answer (previews);
+ * - no think: straight to the answer (notes, small tasks).
+ */
+export function tune<T extends { model: string; max_tokens: number; output_config?: object }>(params: T, think = true): T {
+  const m = params.model;
+  if (!m.startsWith("claude-haiku-5") && !m.startsWith("claude-sonnet-5")) return params;
+  if (!think) return { ...params, thinking: { type: m.startsWith("claude-sonnet-5") ? "between_tools" : "disabled" } };
+  return { ...params, max_tokens: Math.max(params.max_tokens, 8_000), output_config: { ...(params.output_config ?? {}), effort: "low" } };
+}
+
+/** An answer cut by max_tokens is never shown silently */
+export function warnIfCut(message: { stop_reason: string | null; model: string }, what: string) {
+  if (message.stop_reason === "max_tokens") console.error("answer cut by max_tokens", what, message.model);
+}
+
 let anthropic: Anthropic | null = null;
 export const client = () => (anthropic ??= new Anthropic());
 
@@ -109,11 +130,12 @@ export async function generatePreview(input: ReportInput): Promise<{ text: strin
     },
   ];
   const model = MODELS.preview;
-  const ask = () => client().messages.create({ model, max_tokens: 2_000, system: previewSystemPrompt(input.lang), messages });
+  const ask = () => client().messages.create(tune({ model, max_tokens: 2_000, system: previewSystemPrompt(input.lang), messages }));
 
   // The preview model only sees a sample, so it tends to invent counts ("88 fois"):
   // any number not in the stats gets one rewrite.
   let response = await ask();
+  warnIfCut(response, "preview");
   let text = textOf(response);
   const usage = [usageOf(response)];
   const invented = inventedNumbers(text, input.stats);
@@ -173,17 +195,21 @@ export async function extractNotes(
 
   // All slices at once: the notes step is on the critical path of the report
   const results = await mapWithConcurrency(chunks, 20, async (chunk, i) => {
-    const response = await client().messages.create({
-      model: MODELS.reader,
-      max_tokens: 4_000,
-      system: NOTES_SYSTEM_PROMPT,
-      messages: [
-        {
-          role: "user",
-          content: `${context}\n\n<slice index="${i + 1}" of="${chunks.length}">\n${joinDays(chunk)}\n</slice>`,
-        },
-      ],
-    });
+    const response = await client().messages.create(
+      tune({
+        model: MODELS.reader,
+        // Haiku 5.5 writes fuller notes than 4.5 did: 4 000 cut 3 slices out of 13
+        max_tokens: 8_000,
+        system: NOTES_SYSTEM_PROMPT,
+        messages: [
+          {
+            role: "user",
+            content: `${context}\n\n<slice index="${i + 1}" of="${chunks.length}">\n${joinDays(chunk)}\n</slice>`,
+          },
+        ],
+      }, false),
+    );
+    warnIfCut(response, "notes");
     onProgress?.(++done, chunks.length);
     return { notes: `# Slice ${i + 1}/${chunks.length}\n${textOf(response)}`, usage: usageOf(response) };
   });
@@ -275,13 +301,13 @@ const TOPICS_SCHEMA = {
 
 /** Three personalised deep-dive ideas shown under a finished report (cheap model). */
 export async function suggestFollowUps(report: string, lang: ReportLang): Promise<{ topics: FollowUpTopic[]; usage: Usage }> {
-  const response = await client().messages.create({
+  const response = await client().messages.create(tune({
     model: MODELS.small,
     max_tokens: 1_500,
     output_config: { format: { type: "json_schema", schema: TOPICS_SCHEMA } },
     system: `You suggest follow-up deep-dive reports to someone who just read a report about their WhatsApp chat. Propose exactly 3 topics that report only touched on and that this reader would be dying to explore next: specific to these people (names, events, places), intriguing, never generic. Title: max 8 words, ends with one fitting emoji in the "emoji" field (not in the title). Description: one sentence, max 22 words, promising what they will learn. Write in ${LANGUAGE_NAMES_SHORT[lang]}, speaking to the reader as "tu"/"you".${lang === "fr" ? ' In French, call it "la conversation" or "la conv", never "le chat".' : ""}`,
     messages: [{ role: "user", content: `<report>\n${report}\n</report>` }],
-  });
+  }, false));
   const parsed = JSON.parse(textOf(response)) as { topics: FollowUpTopic[] };
   return { topics: parsed.topics.slice(0, 3), usage: usageOf(response) };
 }
