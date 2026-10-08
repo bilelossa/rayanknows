@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { serializeSource, SOURCE_COOKIE, SOURCE_DAYS, sourceFromQuery } from "./lib/source";
 import { AB_COOKIE, AB_TEST, parseAb, randomAb, serializeAb } from "./lib/ab";
 import { browserLocale, isLocale, LOCALE_COOKIE, localePath, pickLocale } from "./i18n/locales";
 
@@ -29,6 +30,9 @@ export function proxy(request: NextRequest) {
     const ab = AB_TEST && !parseAb(request.cookies.get(AB_COOKIE)?.value) ? serializeAb(randomAb()) : null;
     if (ab) headers.set("cookie", [request.headers.get("cookie"), `${AB_COOKIE}=${ab}`].filter(Boolean).join("; "));
     const response = NextResponse.next({ request: { headers } });
+    // Where they came from (an ad, an influencer's story, an email): the last tagged link wins
+    const source = sourceFromQuery(request.nextUrl.searchParams);
+    if (source) response.cookies.set(SOURCE_COOKIE, encodeURIComponent(serializeSource(source)), { path: "/", maxAge: SOURCE_DAYS * 86400, sameSite: "lax" });
     if (ab) response.cookies.set(AB_COOKIE, ab, { path: "/", maxAge: YEAR, sameSite: "lax" });
     // The language of the last page visited becomes the default (ads link straight to /de, /es…)
     if (request.cookies.get(LOCALE_COOKIE)?.value !== first) {

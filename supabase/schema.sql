@@ -191,3 +191,7 @@ revoke all on public.client_issues from anon, authenticated;
 
 -- Report A/B test (lib/ab.ts): the arm a chat was sent with ("low.shown", "high.hidden"…), kept for good
 alter table public.chats add column if not exists ab text;
+
+-- Where the visitor came from (utm of their last ad / story / email click, lib/source.ts): per-campaign results in the recap
+alter table public.chats add column if not exists source jsonb;
+alter table public.portraits add column if not exists source jsonb;

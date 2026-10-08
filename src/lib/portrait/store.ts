@@ -1,4 +1,5 @@
 import "server-only";
+import type { Source } from "../source";
 import type { Usage } from "../ai/pipeline";
 import type { ParsedChat, ReportLang } from "../chat/types";
 import { db, loadChat, type Payment } from "../store";
@@ -82,6 +83,7 @@ export async function createPortrait(fields: {
   chats: { meta: PortraitChat; chat: ParsedChat | null }[];
   ipHash?: string;
   country?: string | null;
+  source?: Source | null;
 }): Promise<PortraitRecord> {
   const { data, error } = await db()
     .from("portraits")
@@ -94,6 +96,7 @@ export async function createPortrait(fields: {
       chats: fields.chats.map((c) => c.meta),
       ...(fields.ipHash ? { ip_hash: fields.ipHash } : {}),
       ...(fields.country ? { country: fields.country } : {}),
+      ...(fields.source ? { source: fields.source } : {}),
     })
     .select()
     .single<Row>();

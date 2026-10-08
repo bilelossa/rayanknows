@@ -3,6 +3,7 @@ import { REVIEW_PROMO_ACTIVE } from "./promo";
 import { AB_START, AB_TEST, parseAb } from "./ab";
 import { isFileMistake, isNoise } from "./issue-noise";
 import { priceOf } from "./pricing";
+import { sourceLabel, type Source } from "./source";
 import { listIssuesSince, type IssueRow } from "./issues";
 import Stripe from "stripe";
 import { db } from "./store";
@@ -29,7 +30,13 @@ type IssueGroup = { area: string; code: string; count: number; people: number; d
 
 type AbArm = { previews: number; sales: number; perHundred: number };
 
+type SourceRow = { label: string; previews: number; sales: number };
+
 export type DailyReport = {
+  /** Today's previews and card sales per source (Meta ads, a story, an email…) */
+  sources: SourceRow[];
+  /** Influencer and other tagged campaigns since they started (not Meta ads, not direct) */
+  campaigns: SourceRow[];
   /** Report A/B test since it started (not just today): previews, card sales, revenue per 100 previews */
   ab: { low: AbArm; high: AbArm; shown: AbArm; hidden: AbArm } | null;
   since: string;
@@ -136,7 +143,10 @@ export async function buildDailyReport(since: Date): Promise<DailyReport> {
   const inAppRows = bugRows.filter((i) => /^(instagram|facebook|tiktok|snapchat)-/.test(i.device ?? ""));
   const quarterAgo = Date.now() - 15 * 60_000;
 
+  const [sources, campaigns] = await Promise.all([sourceResults(since).catch(() => []), sourceResults(null).catch(() => [])]);
   return {
+    sources,
+    campaigns: campaigns.filter((c) => c.label !== "Direct" && c.label !== "Pub Meta"),
     ab: AB_TEST ? await abResults().catch((e) => (console.error("daily report ab", e), null)) : null,
     since: iso,
     funnel: {
@@ -181,6 +191,32 @@ async function abResults() {
     return { previews: list.length, sales: sales.length, perHundred: list.length ? Math.round((euros / list.length) * 100) : 0 };
   };
   return { low: arm((a) => a.price === "low"), high: arm((a) => a.price === "high"), shown: arm((a) => a.display === "shown"), hidden: arm((a) => a.display === "hidden") };
+}
+
+/** Previews and card sales per source, since a date (null: since sources were recorded) */
+async function sourceResults(since: Date | null): Promise<SourceRow[]> {
+  const base = () => db().from("chats").select("source,paid,payment,preview,email,owner_session").not("preview", "is", null).limit(5000);
+  const { data, error } = since ? await base().gte("created_at", since.toISOString()) : await base().not("source", "is", null);
+  if (error) throw error;
+  const rows = ((data ?? []) as (Pick<ChatRow, "paid" | "payment" | "email" | "owner_session"> & { source: Source | null })[]).filter(isReal);
+  const by = new Map<string, SourceRow>();
+  for (const r of rows) {
+    const label = sourceLabel(r.source);
+    const row = by.get(label) ?? { label, previews: 0, sales: 0 };
+    row.previews++;
+    if (r.payment?.method === "card") row.sales++;
+    by.set(label, row);
+  }
+  return [...by.values()].sort((a, b) => b.previews - a.previews);
+}
+
+const sourceLine = (s: SourceRow) => `${s.label} : ${s.previews} aperçu${s.previews > 1 ? "s" : ""} · ${s.sales} vente${s.sales > 1 ? "s" : ""}`;
+
+function sourceSection(r: DailyReport, bold: (s: string) => string) {
+  return [
+    ...(r.sources.length ? ["", bold("📣 D'où viennent les aperçus du jour"), ...r.sources.map(sourceLine)] : []),
+    ...(r.campaigns.length ? ["", bold("🎥 Campagnes influenceurs (depuis le début)"), ...r.campaigns.map(sourceLine)] : []),
+  ];
 }
 
 const abLine = (label: string, a: AbArm) =>
@@ -252,6 +288,7 @@ export function dailyReportText(r: DailyReport) {
     "",
     `MAUVAIS FICHIER OU CONV TROP COURTE (pas un bug) : ${r.mistakePeople} personne${r.mistakePeople > 1 ? "s" : ""}`,
     ...r.mistakes.map((i) => `- ${AREA[i.area] ?? i.area} · ${i.code} : ${i.people} pers. · ${i.devices}`),
+    ...sourceSection(r, (t) => t.toUpperCase()),
     ...abSection(r, (t) => t.toUpperCase()),
   ];
   return lines.join("\n");
@@ -301,6 +338,7 @@ export function dailyReportTelegram(r: DailyReport, day: string) {
           ...r.mistakes.slice(0, 5).map((i) => `• ${esc(MISTAKE[i.code] ?? i.code)} · ${plural(i.people, "pers.", "pers.")}`),
         ]
       : []),
+    ...sourceSection(r, (t) => `<b>${esc(t)}</b>`).map((l) => (l.startsWith("<b>") || !l ? l : esc(l))),
     ...abSection(r, (t) => `<b>${esc(t)}</b>`),
   ];
   return lines.join("\n");

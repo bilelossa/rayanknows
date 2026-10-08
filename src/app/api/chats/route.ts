@@ -1,4 +1,5 @@
 import { ExportError, loadExport, MAX_UPLOAD_BYTES } from "@/lib/chat/load";
+import { visitorSource } from "@/lib/source-server";
 import { armForNewChat } from "@/lib/ab-server";
 import { renameParticipants } from "@/lib/chat/rename";
 import { computeStats } from "@/lib/chat/stats";
@@ -51,6 +52,8 @@ export async function POST(request: Request) {
     country: (await visitor()).country,
     // A/B test arm, kept on the chat for good (lib/ab.ts)
     ab: await armForNewChat(),
+    // The ad, story or email that brought them (lib/source.ts)
+    source: await visitorSource(),
   });
   return Response.json({ id: record.id });
 }

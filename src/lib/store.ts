@@ -1,4 +1,5 @@
 import "server-only";
+import type { Source } from "./source";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { FollowUpTopic, Usage } from "./ai/pipeline";
 import type { ChatStats } from "./chat/stats";
@@ -151,6 +152,7 @@ export async function createRecord(fields: {
   ipHash?: string;
   country?: string | null;
   ab?: string | null;
+  source?: Source | null;
 }): Promise<ChatRecord> {
   const { chat, ipHash, country, ...rest } = fields;
   const { data, error } = await db()

@@ -1,4 +1,5 @@
 import { ipHash, uploadAllowed } from "@/lib/abuse";
+import { visitorSource } from "@/lib/source-server";
 import { ExportError, loadExport, MAX_UPLOAD_BYTES } from "@/lib/chat/load";
 import { computeStats } from "@/lib/chat/stats";
 import { OFFERED_REPORT_LANGS, type ParsedChat, type ReportLang } from "@/lib/chat/types";
@@ -88,6 +89,7 @@ export async function POST(request: Request) {
     chats,
     ipHash: ip,
     country: (await visitor()).country,
+    source: await visitorSource(),
   });
   // The raw uploads are no longer needed: each chat was re-saved with the portrait
   const incoming = meta.chats.map((c) => c.upload).filter((k): k is string => !!k);
