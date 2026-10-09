@@ -355,3 +355,50 @@ export async function sendComeBackLink(opts: { to: string; lang: string; query: 
   if (error) console.error("resend comeback", error);
   return { error: error ? `${error.name}: ${error.message}` : null };
 }
+
+/**
+ * The Joker emails: "launch" to past buyers when the Joker came out, "reminder" a few hours after a
+ * report whose free Joker wasn't used (api/cron/review-requests). Both open the Joker under the report.
+ */
+export function jokerEmail(opts: { kind: "launch" | "reminder"; to: string; chatId: string; accessKey: string; names: string; lang: string }) {
+  const t = messages(opts.lang).jokerEmail;
+  const link = `${magicLink(opts.chatId, opts.accessKey)}&to=joker`;
+  const unsub = unsubscribeUrl(opts.to, opts.lang);
+  const launch = opts.kind === "launch";
+  const title = launch ? t.launchTitle : t.reminderTitle;
+  const paragraphs = launch ? t.launchText(opts.names) : t.reminderText(opts.names);
+  const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
+  <div style="display:none;max-height:0;overflow:hidden">${escapeHtml(paragraphs[0].slice(0, 120))}</div>
+  <div style="max-width:520px;margin:0 auto;padding:32px 20px">
+    <div style="background:#fff;border-radius:20px;padding:28px">
+      <img src="${siteUrl()}/rayan/avatar.webp" width="56" height="56" alt="Rayan" style="border-radius:50%">
+      <h1 style="font-family:Georgia,serif;font-weight:400;font-size:30px;line-height:1.15;margin:18px 0 12px">${escapeHtml(title)}</h1>
+      ${paragraphs.map((p) => `<p style="font-size:16px;line-height:1.6;color:#444;margin:0 0 14px">${escapeHtml(p)}</p>`).join("")}
+      <div style="background:#111;border-radius:16px;padding:14px 16px;margin:6px 0 18px">
+        <p style="margin:0;color:#fff;font-size:15px;line-height:1.5">💬 ${escapeHtml(messages(opts.lang).joker.replyTitleGroup)}</p>
+        <p style="margin:6px 0 0;color:#fff;font-size:15px;line-height:1.5">✍️ ${escapeHtml(messages(opts.lang).joker.sendTitle)}</p>
+      </div>
+      <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${escapeHtml(t.cta)}</a>
+      <p style="font-size:13px;line-height:1.5;color:#888;margin:16px 0 0;text-align:center">${escapeHtml(t.note)}</p>
+    </div>
+    <p style="font-size:12px;color:#999;text-align:center;margin:18px 0 0"><a href="${unsub}" style="color:#999">${escapeHtml(t.unsubscribe)}</a></p>
+  </div></body></html>`;
+  const text = [title, "", ...paragraphs.flatMap((p) => [p, ""]), `${t.cta.replace(/ →$/, "")} : ${link}`, "", t.note, "", `${t.unsubscribe} : ${unsub}`].join("\n");
+  return { subject: launch ? t.launchSubject : t.reminderSubject(opts.names), html, text };
+}
+
+export async function sendJokerEmail(opts: Parameters<typeof jokerEmail>[0]) {
+  if (!process.env.RESEND_API_KEY) return { id: null, error: "RESEND_API_KEY manquante" };
+  const { subject, html, text } = jokerEmail(opts);
+  const { data, error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+    from: FROM,
+    to: opts.to,
+    replyTo: SUPPORT_EMAIL,
+    subject,
+    html,
+    text,
+    headers: unsubscribeHeaders(opts.to, opts.lang),
+  });
+  if (error) console.error("resend joker", opts.kind, error);
+  return { id: data?.id ?? null, error: error ? `${error.name}: ${error.message}` : null };
+}

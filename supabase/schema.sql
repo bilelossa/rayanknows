@@ -195,3 +195,40 @@ alter table public.chats add column if not exists ab text;
 -- Where the visitor came from (utm of their last ad / story / email click, lib/source.ts): per-campaign results in the recap
 alter table public.chats add column if not exists source jsonb;
 alter table public.portraits add column if not exists source jsonb;
+-- Le Joker: Rayan says how a message will be read and what to answer, for people who bought a report.
+-- Jokers are credits: +1 per report bought, +10 per pack, -1 per use. One row per movement; `ref` makes each one happen once.
+create table if not exists public.joker_credits (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  email text,
+  session text,
+  delta int not null,
+  reason text not null,
+  ref text unique,
+  payment jsonb
+);
+create index if not exists joker_credits_email on public.joker_credits (email);
+create index if not exists joker_credits_session on public.joker_credits (session);
+alter table public.joker_credits enable row level security;
+grant select, insert, update, delete on public.joker_credits to service_role;
+revoke all on public.joker_credits from anon, authenticated;
+
+-- Each Joker used: what was pasted and what Rayan answered (shown again under the report)
+create table if not exists public.jokers (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  chat_id uuid references public.chats (id) on delete cascade,
+  session text,
+  email text,
+  mode text not null,
+  input jsonb not null,
+  answer jsonb,
+  usage jsonb
+);
+create index if not exists jokers_chat on public.jokers (chat_id, created_at desc);
+alter table public.jokers enable row level security;
+grant select, insert, update, delete on public.jokers to service_role;
+revoke all on public.jokers from anon, authenticated;
+
+-- "Your Joker is waiting" email, a few hours after a report whose Joker wasn't used (sent once)
+alter table public.chats add column if not exists joker_nudge_sent_at timestamptz;

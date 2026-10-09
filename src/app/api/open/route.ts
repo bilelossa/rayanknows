@@ -25,5 +25,7 @@ export async function GET(request: Request) {
   // "&to=avis" (review email): the review page that unlocks -50 %; "&to=review" (older emails): the form under the report
   const to = url.searchParams.get("to");
   if (to === "avis") redirect(`/${siteLocale(record.lang)}/c/${record.id}/avis`);
+  // "&to=joker" (Joker emails): straight to the Joker under the report
+  if (to === "joker") redirect(`/${siteLocale(record.lang)}/c/${record.id}#joker`);
   redirect(`/${siteLocale(record.lang)}/c/${record.id}${to === "review" ? "#review" : ""}`);
 }

@@ -52,6 +52,10 @@ export type DailyReport = {
     promo: number;
     portraits: number;
     portraitsPaid: number;
+    /** Jokers played, and packs of 10 bought by card */
+    jokersUsed: number;
+    jokerPacks: number;
+    jokerRevenue: Record<string, number>;
   };
   reportErrors: number;
   /** Real problems on our side (failed upload, payment that won't open, crash…) */
@@ -143,6 +147,13 @@ export async function buildDailyReport(since: Date): Promise<DailyReport> {
   const inAppRows = bugRows.filter((i) => /^(instagram|facebook|tiktok|snapchat)-/.test(i.device ?? ""));
   const quarterAgo = Date.now() - 15 * 60_000;
 
+  const [{ count: jokersUsed }, { data: packData }] = await Promise.all([
+    db().from("jokers").select("id", { count: "exact", head: true }).gte("created_at", iso),
+    db().from("joker_credits").select("payment").eq("reason", "pack").gte("created_at", iso).limit(2000),
+  ]);
+  const packs = (packData ?? []).map((r) => r.payment as ChatRow["payment"]).filter((p) => p?.method === "card");
+  const jokerRevenue: Record<string, number> = {};
+  for (const p of packs) jokerRevenue[(p!.currency ?? "EUR").toUpperCase()] = Math.round(((jokerRevenue[(p!.currency ?? "EUR").toUpperCase()] ?? 0) + (p!.amount ?? 0)) * 100) / 100;
   const [sources, campaigns] = await Promise.all([sourceResults(since).catch(() => []), sourceResults(null).catch(() => [])]);
   return {
     sources,
@@ -161,6 +172,9 @@ export async function buildDailyReport(since: Date): Promise<DailyReport> {
       promo: paidToday.filter((c) => c.payment?.method === "promo").length,
       portraits: portraits.length,
       portraitsPaid: portraits.filter((p) => p.payment?.method === "card").length,
+      jokersUsed: jokersUsed ?? 0,
+      jokerPacks: packs.length,
+      jokerRevenue,
     },
     reportErrors: paidToday.filter((c) => c.report_status === "error").length,
     issues: grouped(bugRows),
@@ -276,6 +290,7 @@ export function dailyReportText(r: DailyReport) {
     f.checkoutsOpened === null ? "- Pages de paiement : (Stripe indisponible)" : `- Pages de paiement ouvertes : ${f.checkoutsOpened} → payées ${f.checkoutsPaid}, abandonnées ${f.checkoutsAbandoned}`,
     `- Ventes par carte : ${f.sales} (${money})${f.promo ? ` · codes promo : ${f.promo}` : ""}`,
     `- Portraits : ${f.portraits} commencés, ${f.portraitsPaid} payés`,
+    `- Jokers : ${f.jokersUsed} utilisés · ${f.jokerPacks} pack${f.jokerPacks > 1 ? "s" : ""} vendu${f.jokerPacks > 1 ? "s" : ""}`,
     ...(r.reportErrors ? [`- ⚠️ Rapports payés en échec : ${r.reportErrors}`] : []),
     "",
     `BLOQUÉS PAR UN BUG : ${r.issuePeople} personne${r.issuePeople > 1 ? "s" : ""} (${r.issueCount} erreur${r.issueCount > 1 ? "s" : ""})`,
@@ -317,6 +332,9 @@ export function dailyReportTelegram(r: DailyReport, day: string) {
     ...(REVIEW_PROMO_ACTIVE ? ["⚠️ <b>PROMO -50% DEUXIÈME RAPPORT TOUJOURS EN COURS</b>", ""] : []),
     `💰 <b>${plural(f.sales, "vente")} · ${money}</b>${f.promo ? `  (+${plural(f.promo, "code promo", "codes promo")})` : ""}`,
     ...(f.portraits ? [`👥 Portraits : ${f.portraits} commencé${f.portraits > 1 ? "s" : ""}, ${f.portraitsPaid} payé${f.portraitsPaid > 1 ? "s" : ""}`] : []),
+    ...(f.jokersUsed || f.jokerPacks
+      ? [`🃏 Jokers : ${f.jokersUsed} utilisé${f.jokersUsed > 1 ? "s" : ""}${f.jokerPacks ? ` · ${plural(f.jokerPacks, "pack vendu", "packs vendus")} (${Object.entries(f.jokerRevenue).map(([c, v]) => v.toLocaleString("fr-FR", { style: "currency", currency: c })).join(" + ")})` : ""}`]
+      : []),
     "",
     "<b>Parcours</b>",
     `Convs envoyées : ${f.chats}`,

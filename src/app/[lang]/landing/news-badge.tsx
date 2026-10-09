@@ -5,13 +5,13 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { InstagramIcon } from "./demo";
 
-/** The "new" pill under the hero, flipping between the two launches: Instagram DMs and the portrait */
+/** The "new" pill under the hero, flipping between the launches: Instagram DMs, the Joker, the portrait */
 export function NewsBadge() {
   const { t, path } = useI18n();
   const [i, setI] = useState(0);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = setInterval(() => setI((n) => (n + 1) % 2), 3600);
+    const id = setInterval(() => setI((n) => (n + 1) % 3), 3600);
     return () => clearInterval(id);
   }, []);
   // "Nouveau : tes DM Instagram aussi" -> a "Nouveau" tag + "tes DM Instagram aussi"
@@ -22,6 +22,12 @@ export function NewsBadge() {
       ring: "linear-gradient(90deg, #f9a03f, #e1306c, #833ab4, #f9a03f)",
       icon: <InstagramIcon className="h-5 w-5" />,
       text: igText.charAt(0).toUpperCase() + igText.slice(1),
+    },
+    {
+      href: `${path("")}#joker`,
+      ring: "linear-gradient(90deg, #ff5a1f, #111111, #ff5a1f)",
+      icon: <span aria-hidden className="text-base leading-none">🃏</span>,
+      text: t.joker.homeBadge,
     },
     {
       href: path("/portrait"),

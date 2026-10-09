@@ -347,7 +347,7 @@ export function usageOf(message: {
   return { model: message.model, input, output: u.output_tokens, costUsd: Math.round(costUsd * 10_000) / 10_000 };
 }
 
-function statsBlock(stats: ChatStats) {
+export function statsBlock(stats: ChatStats) {
   // Monthly volume is the most useful series for spotting eras; the rest is summarized per person
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- daily is too big for the prompt
   const { monthly, hours, weekdays, daily, ...rest } = stats;

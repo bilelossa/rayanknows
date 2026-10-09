@@ -11,7 +11,9 @@ import { formatMoney, portraitPriceOf, priceOf, reportLaunchOf } from "./pricing
 import { runPortrait } from "./portrait/jobs";
 import { claimPortrait } from "./portrait/store";
 import { paymentOf } from "./payment-kind";
-import { claimFollowUp, claimReport, type Payment } from "./store";
+import { claimFollowUp, claimReport, getRecord, type Payment } from "./store";
+import { grantReportJoker, moveJokers, walletOf } from "./joker/store";
+import { JOKERS_PER_PACK } from "./joker/types";
 
 export { paymentOf };
 
@@ -24,7 +26,9 @@ export function payments() {
 type Purchase =
   | { chatId: string; type: "report" }
   | { chatId: string; type: "followup"; followUpId: string }
-  | { portraitId: string; type: "portrait" };
+  | { portraitId: string; type: "portrait" }
+  /** A pack of Jokers, bought from a report (they go to that report's buyer) */
+  | { chatId: string; type: "jokers" };
 
 /** Stripe Checkout's own page language, from the site language */
 const STRIPE_LOCALE = { fr: "fr", en: "en", es: "es", it: "it", pt: "pt-BR", de: "de", tr: "tr" } as const;
@@ -72,7 +76,7 @@ export async function createCheckout(
   const price =
     purchase.type === "portrait"
       ? portraitPriceOf(opts.country, !!opts.boughtReport, priceArmOf(opts.ab ?? null))
-      : priceOf(purchase.type === "report" ? "report" : "followUp", opts.country, priceArmOf(opts.ab ?? null));
+      : priceOf(purchase.type === "report" ? "report" : purchase.type === "jokers" ? "jokers" : "followUp", opts.country, priceArmOf(opts.ab ?? null));
   const back = purchase.type === "portrait" ? `/${opts.locale}/p/${purchase.portraitId}` : `/${opts.locale}/c/${purchase.chatId}`;
   const names = messages(opts.locale).stripe;
   // The report is at its launch price: Stripe can't strike a price, so its regular one is said under the name
@@ -89,7 +93,7 @@ export async function createCheckout(
           currency: price.currency,
           unit_amount: price.amount,
           product_data: {
-            name: purchase.type === "portrait" ? names.portrait : purchase.type === "report" ? names.report : names.followUp,
+            name: purchase.type === "portrait" ? names.portrait : purchase.type === "report" ? names.report : purchase.type === "jokers" ? names.jokers : names.followUp,
             images: [`${siteUrl()}/rayan/avatar.webp`],
             ...(launch && launch.was > launch.amount ? { description: names.launchOffer(money(launch.was)) } : {}),
           },
@@ -118,14 +122,17 @@ export async function confirmCheckout(sessionId: string): Promise<string | null>
   const session = await client.checkout.sessions.retrieve(sessionId, { expand: ["discounts.promotion_code"] });
   const meta = session.metadata ?? {};
   if (!meta.chatId && !meta.portraitId) return null;
-  const page = meta.portraitId ? `/p/${meta.portraitId}` : `/c/${meta.chatId}`;
+  // A Joker pack lands back on the Joker, under the report
+  const page = meta.portraitId ? `/p/${meta.portraitId}` : `/c/${meta.chatId}${meta.type === "jokers" ? "#joker" : ""}`;
   // A 100 % promo code completes the checkout with "no_payment_required"
   if (session.status === "complete" && (session.payment_status === "paid" || session.payment_status === "no_payment_required")) {
     const purchase: Purchase = meta.portraitId
       ? { portraitId: meta.portraitId, type: "portrait" }
       : meta.type === "followup"
         ? { chatId: meta.chatId, type: "followup", followUpId: meta.followUpId! }
-        : { chatId: meta.chatId, type: "report" };
+        : meta.type === "jokers"
+          ? { chatId: meta.chatId, type: "jokers" }
+          : { chatId: meta.chatId, type: "report" };
     const claimed = await startPurchase(purchase, session.id, paymentOf(session));
     // Only the first of the return page and the webhook gets here; 100 % codes aren't sales
     const ads = adsFromMetadata(meta);
@@ -159,7 +166,13 @@ export async function startPurchase(
     after(() => runPortrait(purchase.portraitId));
   } else if (purchase.type === "report") {
     if (!(await claimReport(purchase.chatId, stripeSessionId, payment))) return false;
+    // Its free Joker (once per report, whatever happens next)
+    await grantReportJoker(purchase.chatId).catch((e) => console.error("report joker", purchase.chatId, e));
     after(() => runReport(purchase.chatId));
+  } else if (purchase.type === "jokers") {
+    const record = await getRecord(purchase.chatId);
+    if (!record) return false;
+    return moveJokers(walletOf(record), JOKERS_PER_PACK, "pack", `pack:${stripeSessionId ?? crypto.randomUUID()}`, payment);
   } else {
     if (!(await claimFollowUp(purchase.followUpId, stripeSessionId, payment))) return false;
     after(() => runFollowUp(purchase.followUpId));

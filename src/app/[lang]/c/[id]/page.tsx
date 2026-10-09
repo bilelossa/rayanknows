@@ -6,7 +6,9 @@ import { getReviewForChat, listFollowUps } from "@/lib/store";
 import { SiteHeader } from "@/app/components/site-header";
 import { siteLocale } from "@/i18n";
 import { portraitPrices } from "@/lib/portrait/prices";
-import { formatMoney, reportLaunchOf } from "@/lib/pricing";
+import { formatMoney, priceOf, reportLaunchOf } from "@/lib/pricing";
+import { jokerBalance, listJokers, walletOf } from "@/lib/joker/store";
+import type { ChatRecord } from "@/lib/store";
 import { LOCALE_META } from "@/i18n/locales";
 import { visitor } from "@/lib/visitor";
 import { ChatView } from "./chat-view";
@@ -35,6 +37,7 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
         shareUrl={`${siteUrl()}/${lang}/s/${record.shareId}`}
         browserUrl={record.paid ? null : magicLink(record.id, record.accessKey)}
         reportPrice={await reportPriceFor(siteLocale(lang), parseAb(record.ab))}
+        jokers={record.paid ? await jokersFor(record, siteLocale(lang)) : null}
         initial={{
           preview: record.preview,
           report: record.report,
@@ -46,6 +49,27 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
     </main>
     </>
   );
+}
+
+/** The Joker under a bought report: balance, past Jokers, and what a pack costs here */
+async function jokersFor(record: ChatRecord, locale: ReturnType<typeof siteLocale>) {
+  const intl = LOCALE_META[locale].intl;
+  const pack = priceOf("jokers", (await visitor()).country);
+  const others = Object.entries(record.participants).filter(([alias]) => alias !== record.uploaderAlias);
+  try {
+    const w = walletOf(record);
+    const [balance, history] = await Promise.all([jokerBalance(w), listJokers(record.id)]);
+    return {
+      initial: { balance, history },
+      otherName: others.length === 1 ? others[0][1] : null,
+      exportDate: new Date(`${record.stats.lastDate}T12:00:00Z`).toLocaleDateString(intl, { day: "numeric", month: "long", year: "numeric" }),
+      packPrice: formatMoney(pack.amount, pack.currency, intl),
+    };
+  } catch (error) {
+    // Never takes the report page down
+    console.error("jokers", record.id, error);
+    return null;
+  }
 }
 
 /** The report's launch price and the regular one it replaces, in this visitor's currency */

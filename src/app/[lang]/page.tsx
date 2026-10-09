@@ -9,6 +9,7 @@ import { Faq } from "./landing/faq";
 import { FinalCta } from "./landing/final-cta";
 import { HeroStage, HeroTitle, KindRotator } from "./landing/hero";
 import { portraitPrices } from "@/lib/portrait/prices";
+import { JokerTeaser } from "./landing/joker-teaser";
 import { NewsBadge } from "./landing/news-badge";
 import { PortraitTeaser } from "./landing/portrait-teaser";
 import { Testimonials } from "./landing/testimonials";
@@ -85,7 +86,12 @@ export default async function Home(props: PageProps<"/[lang]">) {
           <Why />
         </section>
 
-        <section id="portrait" className="mt-20 scroll-mt-24">
+        {/* What comes with the report (the Joker), then the other product (the portrait) */}
+        <section id="joker" className="mt-20 scroll-mt-24">
+          <JokerTeaser j={t.joker} href={path("/start")} cta={t.home.cta.replace(/\s*→$/, "")} />
+        </section>
+
+        <section id="portrait" className="mt-10 scroll-mt-24">
           <PortraitTeaser p={t.portrait} href={path("/portrait")} price={(await portraitPrices(locale)).portrait} />
         </section>
 

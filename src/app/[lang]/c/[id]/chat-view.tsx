@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { ComponentProps } from "react";
+import { Joker } from "./joker";
 import { browserLink, useInApp } from "../../start/in-app-tip";
 import { httpCode, logIssue } from "@/lib/client-issues";
 import type { ChatLook } from "@/app/components/motion";
@@ -35,6 +37,8 @@ type Props = {
   shareUrl: string;
   /** The report at its launch price and the regular price it replaces, in the visitor's currency */
   reportPrice: { now: string; was: string | null; shown: boolean };
+  /** The Joker under the report (null before paying) */
+  jokers: Omit<ComponentProps<typeof Joker>, "id"> | null;
   /** Magic link to reopen this chat in the real browser (null once paid) */
   browserUrl: string | null;
   /** The customer already left a review for this chat */
@@ -46,7 +50,7 @@ type Props = {
   initial: LiveState;
 };
 
-export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, browserUrl, reportPrice, reviewed, look, portraitPrice, initial }: Props) {
+export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, browserUrl, reportPrice, jokers, reviewed, look, portraitPrice, initial }: Props) {
   const inApp = useInApp();
   const { t, num } = useI18n();
   const [state, setState] = useState<LiveState>(initial);
@@ -120,6 +124,7 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
           <WritingScreen participants={participants} me={me} totalMessages={totalMessages} perPerson={perPerson} firstDate={firstDate} />
         )}
         {state.reportStatus === "error" && <Retry onRetry={unlock} text={t.chat.retryText} button={t.chat.retry} />}
+        {state.reportStatus === "done" && jokers && <Joker id={id} {...jokers} />}
         {state.reportStatus === "done" && <FollowUps id={id} participants={participants} me={me} lang={lang} look={look} state={state} setState={setState} />}
         {state.reportStatus === "done" && (
           <PortraitUpsell
@@ -164,6 +169,14 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
             <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-2xl">🔒</span>
             <p className="relative mt-4 font-serif text-[2rem] leading-tight">{t.chat.paywallTitle}</p>
             <p className="relative mt-2 text-white/70">{t.chat.paywallText(num(totalMessages))}</p>
+            {/* What comes with the report: its free Joker */}
+            <div className="relative mt-5 flex items-start gap-3 rounded-[18px] border border-white/15 bg-white/[0.07] p-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-lg">🃏</span>
+              <span>
+                <span className="block font-semibold">{t.joker.paywallPerk}</span>
+                <span className="block text-sm leading-snug text-white/65">{t.joker.paywallPerkText}</span>
+              </span>
+            </div>
             {/* The price before Stripe, with the regular one struck through while the launch offer runs */}
             {reportPrice.shown && (
               <div className="relative mt-6 flex items-baseline justify-center gap-3">
