@@ -4,7 +4,7 @@
 //   … --preview out.html            French email, sends nothing
 //   … --grant                       gives the Jokers (idempotent), sends nothing
 //   … --to someone@x.com            one test email, with the founder's latest paid report as the link
-//   … --send-all                    grants, then emails every card buyer (opt-outs left out)
+//   … --send-all [--skip a@b.c]     grants, then emails every card buyer (opt-outs and --skip left out)
 import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { jokerEmail, sendJokerEmail } from "../src/lib/email";
@@ -13,7 +13,7 @@ import { db, isOptedOut } from "../src/lib/store";
 
 type Row = { id: string; email: string | null; lang: string; access_key: string; participants: Record<string, string>; uploader_alias: string | null; payment: { method?: string; at?: string } | null; report_status: string; created_at: string };
 
-const { values } = parseArgs({ options: { list: { type: "boolean" }, preview: { type: "string" }, grant: { type: "boolean" }, to: { type: "string" }, "send-all": { type: "boolean" } } });
+const { values } = parseArgs({ options: { list: { type: "boolean" }, preview: { type: "string" }, grant: { type: "boolean" }, to: { type: "string" }, "send-all": { type: "boolean" }, skip: { type: "string" } } });
 
 const { data, error } = await db().from("chats").select("id,email,lang,access_key,participants,uploader_alias,payment,report_status,created_at").eq("paid", true).eq("report_status", "done").limit(5000);
 if (error) throw error;
@@ -61,7 +61,8 @@ if (values.list) {
 } else if (values["send-all"]) {
   await grantAll();
   for (const [email, r] of recipients()) {
-    if (await isOptedOut(email)) continue;
+    // --skip: someone who already got it as a test
+    if ((await isOptedOut(email)) || email === values.skip?.toLowerCase()) continue;
     const sent = await sendJokerEmail(mail(email, r));
     console.log(email.replace(/(.{2}).*@/, "$1…@"), r.lang, sent.error ? `ERREUR ${sent.error}` : "ok");
     await new Promise((res) => setTimeout(res, 600));
