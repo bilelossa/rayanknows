@@ -9,7 +9,7 @@ describe("packed chats", () => {
   it("round-trips exactly and is smaller", async () => {
     const packed = packChat(chat);
     expect(packed[0]).toBe(0x1f);
-    expect(await unpackChat(new Blob([packed]))).toEqual(chat);
+    expect(await unpackChat(new Blob([new Uint8Array(packed)]))).toEqual(chat);
     const big = { ...chat, messages: Array.from({ length: 2000 }, (_, i) => ({ ...chat.messages[i % chat.messages.length], ts: i })) };
     expect(packChat(big).length).toBeLessThan(JSON.stringify(big).length / 5);
   });
