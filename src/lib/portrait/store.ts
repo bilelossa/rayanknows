@@ -1,4 +1,5 @@
 import "server-only";
+import { packChat, PACKED_TYPE, unpackChat } from "../chat/packed";
 import type { Source } from "../source";
 import type { Usage } from "../ai/pipeline";
 import type { ParsedChat, ReportLang } from "../chat/types";
@@ -105,7 +106,7 @@ export async function createPortrait(fields: {
     if (!chat) continue;
     const upload = await db()
       .storage.from(BUCKET)
-      .upload(`portraits/${data.id}/${meta.n}.json`, JSON.stringify(chat), { contentType: "application/json", upsert: true });
+      .upload(`portraits/${data.id}/${meta.n}.json`, packChat(chat), { contentType: PACKED_TYPE, upsert: true });
     if (upload.error) throw upload.error;
   }
   return fromRow(data);
@@ -130,7 +131,7 @@ export async function loadPortraitChats(record: PortraitRecord): Promise<ParsedC
       if (c.fromChatId) return renameUploader(await loadChat(c.fromChatId), c.me, record.meName);
       const { data, error } = await db().storage.from(BUCKET).download(`portraits/${record.id}/${c.n}.json`);
       if (error) throw error;
-      return JSON.parse(await data.text()) as ParsedChat;
+      return unpackChat(data);
     }),
   );
 }

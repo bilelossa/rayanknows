@@ -1,4 +1,5 @@
 import "server-only";
+import { packChat, PACKED_TYPE, unpackChat } from "./chat/packed";
 import type { Source } from "./source";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { FollowUpTopic, Usage } from "./ai/pipeline";
@@ -163,7 +164,7 @@ export async function createRecord(fields: {
   if (error) throw error;
   const upload = await db()
     .storage.from(BUCKET)
-    .upload(`${data.id}.json`, JSON.stringify(chat), { contentType: "application/json", upsert: true });
+    .upload(`${data.id}.json`, packChat(chat), { contentType: PACKED_TYPE, upsert: true });
   if (upload.error) throw upload.error;
   return fromRow(data);
 }
@@ -184,7 +185,7 @@ export async function getRecordByShareId(shareId: string): Promise<ChatRecord | 
 export async function loadChat(id: string): Promise<ParsedChat> {
   const { data, error } = await db().storage.from(BUCKET).download(`${id}.json`);
   if (error) throw error;
-  return JSON.parse(await data.text());
+  return unpackChat(data);
 }
 
 export async function updateRecord(id: string, patch: Patch) {
