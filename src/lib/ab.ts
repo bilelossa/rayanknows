@@ -10,7 +10,9 @@ import type { PriceArm } from "./pricing";
 // To end the test: set AB_TEST to false and put the winning price in `report` (pricing.ts); chats sent
 // during the test keep the price they were offered.
 
-export const AB_TEST = true;
+// Paused 2026-10-09 (founder's call, 22 previews / 3 sales, too early to tell): new chats get the regular
+// price and no arm; the price is first seen on Stripe again. Chats sent during the test keep their price.
+export const AB_TEST = false;
 export const AB_START = "2026-10-07T00:00:00Z";
 export const AB_COOKIE = "rk_ab";
 

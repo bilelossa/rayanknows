@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { parseAb, priceArmOf, showsPrice, type Ab } from "@/lib/ab";
+import { AB_TEST, parseAb, priceArmOf, showsPrice, type Ab } from "@/lib/ab";
 import { ownedRecord } from "@/lib/access";
 import { magicLink, siteUrl } from "@/lib/email";
 import { getReviewForChat, listFollowUps } from "@/lib/store";
@@ -52,6 +52,6 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
 async function reportPriceFor(locale: ReturnType<typeof siteLocale>, ab: Ab | null) {
   const p = reportLaunchOf((await visitor()).country, priceArmOf(ab));
   const intl = LOCALE_META[locale].intl;
-  // A/B test: half the visitors only discover the price on Stripe
-  return { now: formatMoney(p.amount, p.currency, intl), was: p.was > p.amount ? formatMoney(p.was, p.currency, intl) : null, shown: showsPrice(ab) };
+  // The price is first seen on Stripe (the A/B test showed it on the paywall to half the visitors)
+  return { now: formatMoney(p.amount, p.currency, intl), was: p.was > p.amount ? formatMoney(p.was, p.currency, intl) : null, shown: AB_TEST && showsPrice(ab) };
 }
