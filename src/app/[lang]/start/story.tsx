@@ -51,7 +51,8 @@ export function Story({ draft }: { draft: Draft }) {
       track("Lead", { content_category: draft.kind }, data.id);
       const preview = await fetch(`/api/chats/${data.id}/preview`, { method: "POST" });
       // Daily free-preview limit reached: still let them through to buy the full report
-      if (!preview.ok && preview.status !== 429) {
+      // 402: they already had their free preview (lib/free-preview.ts); the chat page offers the report
+      if (!preview.ok && preview.status !== 429 && preview.status !== 402) {
         const err = (await preview.json().catch(() => ({}))).error;
         logIssue("start.preview", httpCode(preview.status, err), { chatId: data.id, extra: { status: preview.status } });
         return setError(errorText(t, err, "previewFailed"));

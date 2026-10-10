@@ -28,6 +28,7 @@ export const de: Messages = {
     footer: "Rayan Knows · Fragen?",
   },
   errors: {
+    previewUsed: "Du hattest deine kostenlose Vorschau schon 🙂",
     noJoker: "Du hast keine Joker mehr.",
     jokerFailed: "Rayan konnte nicht antworten. Dein Joker wurde nicht verbraucht: Versuch's nochmal.",
     busy: "Eine Sekunde, Rayan antwortet schon.",
@@ -64,6 +65,7 @@ export const de: Messages = {
     kinds: ["💔 Mein Ex", "🌀 Situationship", "💌 Wir zwei", "🤝 Beste Freundin", "🐐 Die Freundesgruppe", "🏠 Familiengruppe", "👀 Mein Crush", "👫 Geschwister", "📸 Meine Insta-DMs"],
   },
   portrait: {
+    previewUsed: "Du hattest deine kostenlose Porträt-Vorschau schon 🙂 Schalte dein ganzes Porträt direkt frei.",
     flow: {
       chatsTitle: "Schick mir alle deine Chats auf einmal.",
       chatsHint: "2 bis 5 Chats, WhatsApp oder Instagram. Ich lese sie alle zusammen und schreibe dir einen einzigen Report.",
@@ -482,6 +484,9 @@ export const de: Messages = {
     finishing: "Rayan liest die letzten Zeilen…",
   },
   chat: {
+    previewUsedTitle: "Du hattest deine kostenlose Vorschau schon 🙂",
+    previewUsedText: "Für diesen Chat schalte direkt den ganzen Bericht frei: Rayan hat ihn schon komplett gelesen.",
+    previewUsedLink: "Meine erste Vorschau nochmal ansehen",
     payInBrowser: (wallet: string, browser: string) => `Mit ${wallet} zahlen: in ${browser} öffnen`,
     payInBrowserHint: "In der Instagram- oder Facebook-App werden Apple Pay und Google Pay oft nicht angezeigt. Deine Vorschau wartet in deinem Browser auf dich.",
     launchOffer: "Einführungsangebot läuft",

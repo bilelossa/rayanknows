@@ -65,6 +65,8 @@ export type DailyReport = {
   /** The visitor's file wasn't usable (a photo, an empty file, under 100 messages): told on screen what to do */
   mistakes: IssueGroup[];
   mistakePeople: number;
+  /** Second free previews refused (already had theirs, never paid) */
+  blockedPreviews: number;
   inApp: { issues: number; total: number };
 };
 
@@ -122,7 +124,10 @@ export async function buildDailyReport(since: Date): Promise<DailyReport> {
   for (const p of cards) revenue[(p!.currency ?? "EUR").toUpperCase()] = Math.round(((revenue[(p!.currency ?? "EUR").toUpperCase()] ?? 0) + (p!.amount ?? 0)) * 100) / 100;
 
   // Issues from the founder's own tests are kept: they are real bugs too. In-app browser noise is not ours.
-  const kept = issuesAll.filter((i) => !isNoise(i));
+  // A refused second free preview is the rule working, not a bug: counted apart
+  const blockedRows = issuesAll.filter((i) => i.area === "preview.blocked");
+  const blockedChats = new Set(blockedRows.map((i) => i.chatId).filter(Boolean));
+  const kept = issuesAll.filter((i) => !isNoise(i) && i.area !== "preview.blocked");
   // Only when the browser itself refused the file: the same code coming back from the server, after the
   // browser had read the chat fine, is a bug (the two disagreed)
   const mistake = (i: IssueRow) => /\.(file|instagramThreads?)$/.test(i.area) && isFileMistake(i.code);
@@ -163,7 +168,8 @@ export async function buildDailyReport(since: Date): Promise<DailyReport> {
     funnel: {
       chats: chats.length,
       previews: chats.filter((c) => c.preview).length,
-      previewMissing: chats.filter((c) => !c.preview && !c.paid && new Date(c.created_at).getTime() < quarterAgo).length,
+      // A chat whose free preview was refused on purpose isn't missing one
+      previewMissing: chats.filter((c) => !c.preview && !c.paid && !blockedChats.has(c.id) && new Date(c.created_at).getTime() < quarterAgo).length,
       checkoutsOpened: stripe?.opened ?? null,
       checkoutsPaid: stripe?.paid ?? null,
       checkoutsAbandoned: stripe?.abandoned ?? null,
@@ -182,6 +188,7 @@ export async function buildDailyReport(since: Date): Promise<DailyReport> {
     issuePeople: people(bugRows),
     mistakes: grouped(mistakeRows, (i) => i.code),
     mistakePeople: people(mistakeRows),
+    blockedPreviews: blockedRows.length,
     inApp: { issues: inAppRows.length, total: bugRows.length },
   };
 }
@@ -290,6 +297,7 @@ export function dailyReportText(r: DailyReport) {
     f.checkoutsOpened === null ? "- Pages de paiement : (Stripe indisponible)" : `- Pages de paiement ouvertes : ${f.checkoutsOpened} → payées ${f.checkoutsPaid}, abandonnées ${f.checkoutsAbandoned}`,
     `- Ventes par carte : ${f.sales} (${money})${f.promo ? ` · codes promo : ${f.promo}` : ""}`,
     `- Portraits : ${f.portraits} commencés, ${f.portraitsPaid} payés`,
+    `- 2ᵉ aperçus gratuits refusés : ${r.blockedPreviews}`,
     `- Jokers : ${f.jokersUsed} utilisés · ${f.jokerPacks} pack${f.jokerPacks > 1 ? "s" : ""} vendu${f.jokerPacks > 1 ? "s" : ""}`,
     ...(r.reportErrors ? [`- ⚠️ Rapports payés en échec : ${r.reportErrors}`] : []),
     "",
@@ -339,6 +347,7 @@ export function dailyReportTelegram(r: DailyReport, day: string) {
     "<b>Parcours</b>",
     `Convs envoyées : ${f.chats}`,
     `Aperçus prêts : ${f.previews}${f.previewMissing ? `  ⚠️ ${f.previewMissing} sans aperçu` : ""}`,
+    ...(r.blockedPreviews ? [`2ᵉ aperçus refusés : ${r.blockedPreviews} <i>(déjà eu le leur, jamais payé)</i>`] : []),
     f.checkoutsOpened === null
       ? "Paiements : Stripe indisponible"
       : `Paiements ouverts : ${f.checkoutsOpened} → ${f.checkoutsPaid} payé${f.checkoutsPaid === 1 ? "" : "s"}, ${f.checkoutsAbandoned} abandonné${f.checkoutsAbandoned === 1 ? "" : "s"}`,

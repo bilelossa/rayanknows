@@ -28,6 +28,7 @@ export const tr: Messages = {
     footer: "Rayan Knows · Aklına takılan bir şey mi var?",
   },
   errors: {
+    previewUsed: "Ücretsiz önizlemeni zaten aldın 🙂",
     noJoker: "Hiç Joker'in kalmadı.",
     jokerFailed: "Rayan cevap veremedi. Joker'in kullanılmadı: tekrar dene.",
     busy: "Bir saniye, Rayan zaten cevap yazıyor.",
@@ -64,6 +65,7 @@ export const tr: Messages = {
     kinds: ["💔 Eski sevgilim", "🌀 Situationship", "💌 Sevgilim", "🤝 En yakın arkadaşım", "🐐 Kanka grubu", "🏠 Aile grubu", "👀 Crush'ım", "👫 Kardeşlerim", "📸 Insta DM'lerim"],
   },
   portrait: {
+    previewUsed: "Ücretsiz portre önizlemeni zaten aldın 🙂 Tam portreni doğrudan aç.",
     flow: {
       chatsTitle: "Bütün sohbetlerini tek seferde gönder.",
       chatsHint: "2 ile 5 arası sohbet, WhatsApp ya da Instagram. Hepsini birlikte okuyup sana tek bir rapor yazıyorum.",
@@ -482,6 +484,9 @@ export const tr: Messages = {
     finishing: "Rayan okumayı bitiriyor…",
   },
   chat: {
+    previewUsedTitle: "Ücretsiz önizlemeni zaten aldın 🙂",
+    previewUsedText: "Bu sohbet için tam raporu doğrudan aç: Rayan onu baştan sona okudu bile.",
+    previewUsedLink: "İlk önizlememi tekrar gör",
     payInBrowser: (wallet: string, browser: string) => `${wallet} ile öde: ${browser} ile aç`,
     payInBrowserHint: "Instagram ya da Facebook uygulamasının içinde Apple Pay ve Google Pay çoğu zaman görünmez. Önizlemen tarayıcında seni bekliyor.",
     launchOffer: "Lansman fırsatı devam ediyor",

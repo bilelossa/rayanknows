@@ -52,10 +52,11 @@ type Props = {
 
 export function ChatView({ id, participants, totalMessages, perPerson, firstDate, me, lang, shareUrl, browserUrl, reportPrice, jokers, reviewed, look, portraitPrice, initial }: Props) {
   const inApp = useInApp();
-  const { t, num } = useI18n();
+  const { t, num, path } = useI18n();
   const [state, setState] = useState<LiveState>(initial);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<{ first: string | null } | null>(null);
   const askedPreview = useRef(false);
 
   const writing = state.reportStatus === "writing" || state.followUps.some((f) => f.status === "writing");
@@ -78,6 +79,8 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
       .then(async (res) => {
         const data = await res.json();
         if (res.ok) setState((s) => ({ ...s, preview: data.preview }));
+        // Already had their free preview: straight to the report (no AI read was made)
+        else if (res.status === 402 && data.error === "previewUsed") setBlocked({ first: data.first ?? null });
         else {
           logIssue("chat.preview", httpCode(res.status, data.error), { chatId: id });
           setError(errorText(t, data.error, "previewFailed"));
@@ -144,7 +147,7 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
 
   return (
     <div>
-      {!state.preview && !error && (
+      {!state.preview && !error && !blocked && (
         <div className="flex flex-col items-center py-24">
           <span className="flex gap-1.5" aria-hidden>
             {[0, 1, 2].map((d) => (
@@ -156,7 +159,18 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
       )}
       {state.preview && <ReportView markdown={state.preview} participants={participants} uploaderAlias={me} lang={lang} kicker={t.chat.previewKicker} look={look} />}
 
-      {(state.preview || error) && (
+      {blocked && (
+        <div className="rounded-[26px] border border-line bg-white p-5 text-center">
+          <p className="font-serif text-[1.7rem] leading-tight">{t.chat.previewUsedTitle}</p>
+          <p className="mt-2 leading-relaxed text-muted">{t.chat.previewUsedText}</p>
+          {blocked.first && (
+            <a href={path(`/c/${blocked.first}`)} className="mt-3 inline-block text-sm font-semibold underline underline-offset-2">
+              {t.chat.previewUsedLink}
+            </a>
+          )}
+        </div>
+      )}
+      {(state.preview || error || blocked) && (
         <div className="relative mt-4">
           {/* The rest of the report, locked: a few blurred lines fading out */}
           <div aria-hidden className="pointer-events-none -mt-2 select-none space-y-3 px-1 blur-[5px]">

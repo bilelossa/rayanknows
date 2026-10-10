@@ -47,6 +47,7 @@ export function PortraitView({ id, meName, lang, participants, labels, look, fac
   const [state, setState] = useState<State>(initial);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
   const asked = useRef(false);
   const writing = state.reportStatus === "writing";
 
@@ -67,6 +68,8 @@ export function PortraitView({ id, meName, lang, participants, labels, look, fac
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (res.ok) setState((s) => ({ ...s, preview: data.preview }));
+        // Already had their free portrait preview: straight to the paid portrait
+        else if (res.status === 402 && data.error === "previewUsed") setBlocked(true);
         else {
           logIssue("portrait.preview", httpCode(res.status, data.error), { extra: { portrait: id } });
           setError(errorText(t, data.error, "previewFailed"));
@@ -131,7 +134,9 @@ export function PortraitView({ id, meName, lang, participants, labels, look, fac
         {state.preview ? (
           <ReportView markdown={state.preview} participants={participants} uploaderAlias={meName} lang={lang} kicker={v.previewKicker} about={labels.join(", ")} look={look} />
         ) : (
-          !error && (
+          blocked ? (
+            <p className="rounded-[26px] border border-line bg-white p-5 text-center leading-relaxed">{t.portrait.previewUsed}</p>
+          ) : !error && (
             <div className="flex flex-col items-center py-16">
               <span className="flex gap-1.5" aria-hidden>
                 {[0, 1, 2].map((d) => (
@@ -144,7 +149,7 @@ export function PortraitView({ id, meName, lang, participants, labels, look, fac
         )}
       </div>
 
-      {(state.preview || error) && (
+      {(state.preview || error || blocked) && (
         <div className="relative mt-4">
           <div aria-hidden className="pointer-events-none -mt-2 select-none space-y-3 px-1 blur-[5px]">
             {[96, 100, 88, 92, 70].map((w, i) => (
