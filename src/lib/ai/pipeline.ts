@@ -116,7 +116,8 @@ const ctx = (input: ReportInput) =>
     rayanInChat: Object.keys(input.chat.participants).some((a) => /^rayan\b/i.test(a)) || input.chat.messages.some((m) => /\brayan\b/i.test(m.text)),
   });
 
-export async function generatePreview(input: ReportInput): Promise<{ text: string; usage: Usage }> {
+/** `hook` (default since 10 Oct 2026): the preview opens questions and keeps the meaning for the report */
+export async function generatePreview(input: ReportInput, opts: { hook?: boolean } = { hook: true }): Promise<{ text: string; usage: Usage }> {
   const sample = sampleDays(toDayBlocks(input.chat.messages), BUDGET.previewSample);
   const messages: Anthropic.MessageParam[] = [
     {
@@ -130,7 +131,7 @@ export async function generatePreview(input: ReportInput): Promise<{ text: strin
     },
   ];
   const model = MODELS.preview;
-  const ask = () => client().messages.create(tune({ model, max_tokens: 2_000, system: previewSystemPrompt(input.lang), messages }));
+  const ask = () => client().messages.create(tune({ model, max_tokens: 2_000, system: previewSystemPrompt(input.lang, opts), messages }));
 
   // The preview model only sees a sample, so it tends to invent counts ("88 fois"):
   // any number not in the stats gets one rewrite.
