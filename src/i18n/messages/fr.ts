@@ -289,7 +289,7 @@ export const fr = {
     },
     {
       q: "C'est quoi le Joker ?",
-      a: "Avec chaque rapport, tu reçois **1 Joker**. Quand on t'écrit et que tu sèches, ou quand tu hésites à envoyer ton message, tu le colles à Rayan : il a lu toute votre conv, il te dit comment ce sera lu et quoi envoyer. Tu peux en reprendre 10 quand tu veux, sans abonnement.",
+      a: "Avec chaque rapport, tu reçois **1 Joker**. Quand on t'écrit et que tu hésites sur quoi répondre, ou avant d'envoyer ton message, tu le colles à Rayan : il a lu toute votre conv, il te dit comment ce sera lu et quoi envoyer. Tu peux en reprendre 10 quand tu veux, sans abonnement.",
     },
   ],
   joker: {
@@ -338,7 +338,7 @@ export const fr = {
     paywallPerkText: "Son prochain message, Rayan te dit quoi y répondre.",
     homeKicker: "INCLUS AVEC TON RAPPORT",
     homeTitle: "Et quand on te réécrit, Rayan te dit quoi répondre.",
-    homeText: "Tu sèches devant un message, ou tu hésites à envoyer le tien ? Rayan a lu toute votre conv : il te dit comment ce sera lu, et quoi envoyer.",
+    homeText: "Tu hésites sur quoi répondre à un message, ou à envoyer le tien ? Rayan a lu toute votre conv : il te dit comment ce sera lu, et quoi envoyer.",
     homeTheirs: "dsl j'étais pas trop dispo ce week-end, on se voit quand tu veux",
     homeRayan: "Il te laisse organiser, comme les 3 dernières fois. Propose une date précise : « samedi 15h ? »",
     homeMeta: "1 Joker offert avec chaque rapport",
@@ -601,8 +601,8 @@ export const fr = {
     reminderSubject: (names: string) => `Et si ${names} te réécrit ?`,
     launchTitle: "Ton Joker est arrivé.",
     reminderTitle: "Ton Joker t'attend.",
-    launchText: (names: string) => [`Tu as fait lire ta conv avec ${names} à Rayan. Nouveau : quand on t'écrit et que tu sèches, ou quand tu hésites à envoyer ton message, utilise ton Joker.`, "Rayan connaît toute votre conv : il te dit comment ce sera lu, et quoi envoyer. On t'en offre 1, il t'attend sous ton rapport."],
-    reminderText: (names: string) => [`Ton rapport sur ta conv avec ${names} vient avec 1 Joker offert.`, "La prochaine fois qu'on t'écrit et que tu sèches, ou avant d'envoyer un message important, colle-le à Rayan : il te dit comment ce sera lu, et quoi répondre."],
+    launchText: (names: string) => [`Tu as fait lire ta conv avec ${names} à Rayan. Nouveau : quand on t'écrit et que tu hésites sur quoi répondre, ou avant d'envoyer ton message, utilise ton Joker.`, "Rayan connaît toute votre conv : il te dit comment ce sera lu, et quoi envoyer. On t'en offre 1, il t'attend sous ton rapport."],
+    reminderText: (names: string) => [`Ton rapport sur ta conv avec ${names} vient avec 1 Joker offert.`, "La prochaine fois qu'on t'écrit et que tu hésites sur quoi répondre, ou avant d'envoyer un message important, colle-le à Rayan : il te dit comment ce sera lu, et quoi répondre."],
     cta: "Utiliser mon Joker →",
     note: "Il est sous ton rapport, sur n'importe quel appareil.",
     unsubscribe: "Ne plus recevoir ce genre d'e-mail",
