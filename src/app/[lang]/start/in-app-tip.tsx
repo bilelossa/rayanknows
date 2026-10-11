@@ -48,6 +48,7 @@ export function InAppTip({ inApp }: { inApp: InApp | null }) {
   const dismissedBefore = useSyncExternalStore(noSubscribe, wasDismissed, () => false);
   const [hidden, setHidden] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [stuck, setStuck] = useState(false);
 
   if (!inApp || hidden || dismissedBefore) return null;
 
@@ -84,15 +85,27 @@ export function InAppTip({ inApp }: { inApp: InApp | null }) {
       <p className="mt-1 text-[15px] leading-snug text-ink/75">{c.text(inApp.app === "instagram" ? "Instagram" : "Facebook")}</p>
       <div className="mt-3 flex flex-col gap-2">
         {open && (
-          <a href={open} className="block rounded-2xl bg-ink px-4 py-3 text-center font-semibold text-white">
+          <button
+            type="button"
+            onClick={() => {
+              setStuck(true);
+              window.location.href = open;
+            }}
+            className="block w-full rounded-2xl bg-ink px-4 py-3 text-center font-semibold text-white"
+          >
             {c.open(browser)}
-          </a>
+          </button>
+        )}
+        {stuck && (
+          <p className="rounded-2xl border-2 border-accent bg-white px-4 py-3 text-[15px] leading-snug">
+            <Rich text={c.stuck(inApp.app === "instagram" ? "Instagram" : "Facebook").replace(/:[^:]*$/, ".")} />
+          </p>
         )}
         <button type="button" onClick={copy} className="rounded-2xl border border-ink/15 bg-white px-4 py-3 font-semibold">
           {copied ? c.copied : c.copy}
         </button>
       </div>
-      {inApp.os !== "android" && (
+      {inApp.os !== "android" && !stuck && (
         <p className="mt-3 text-sm text-ink/70">
           <Rich text={c.menuHint} />
         </p>
@@ -105,9 +118,9 @@ export function InAppTip({ inApp }: { inApp: InApp | null }) {
 }
 
 /**
- * "Open in Safari/Chrome" for a page that must stay signed in (the paywall): the button tries the
- * browser's scheme; Instagram on iPhone often blocks it, so after a moment the two taps to do by hand
- * appear, plus a copy button. The address bar is set to the visitor's own magic link (like in their
+ * "Open in Safari/Chrome" for a page that must stay signed in (the paywall): the button shows the two
+ * taps to do by hand at once (Instagram on iPhone swallows the browser's scheme without a sign), plus a
+ * copy button, and tries the scheme anyway. The address bar is set to the visitor's own magic link (like in their
  * emails), so the app's "⋯ → open in browser" opens their page signed in, not an empty one.
  */
 export function OpenInBrowser({ url, inApp, label, hint }: { url: string; inApp: InApp; label: string; hint: string }) {
@@ -124,12 +137,9 @@ export function OpenInBrowser({ url, inApp, label, hint }: { url: string; inApp:
   }, [url]);
 
   function open() {
-    if (inApp.os === "other") return setStuck(true);
-    window.location.href = browserLink(url, inApp.os);
-    // Still here and visible: the app swallowed it
-    setTimeout(() => {
-      if (!document.hidden) setStuck(true);
-    }, 1200);
+    // The guide shows at once: Instagram on iPhone swallows the scheme without a sign
+    setStuck(true);
+    if (inApp.os !== "other") window.location.href = browserLink(url, inApp.os);
   }
 
   async function copy() {
