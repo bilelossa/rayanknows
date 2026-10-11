@@ -403,6 +403,7 @@ export const de: Messages = {
       instagram: "⏳ Bei Instagram bereitet Meta deine Datei vor: **manchmal ein paar Minuten, manchmal ein paar Stunden**. Starte den Export jetzt und komm zurück, sobald die Benachrichtigung da ist. Ich bleib hier.",
     },
     inApp: {
+      stuck: (app: string) => `${app} blockiert das direkte Öffnen. Tippe oben rechts auf **⋯** und dann auf **Im externen Browser öffnen**: Deine Seite öffnet sich, bereit zum Bezahlen mit Apple Pay.`,
       title: (browser: string) => `Öffne diese Seite in ${browser}`,
       text: (app: string) => `Du bist im eingebauten Browser von ${app}. Um deinen Chat zu exportieren, musst du die App verlassen, und diese Seite kann sich dabei schließen. In deinem richtigen Browser wartet sie auf dich.`,
       open: (browser: string) => `In ${browser} öffnen`,

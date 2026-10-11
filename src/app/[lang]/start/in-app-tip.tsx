@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { landingQuery } from "@/app/components/landing-params";
 import { useI18n } from "@/i18n/client";
 import { Rich } from "@/i18n/rich";
@@ -100,6 +100,69 @@ export function InAppTip({ inApp }: { inApp: InApp | null }) {
       <button type="button" onClick={dismiss} className="mt-2 text-sm text-muted underline">
         {c.dismiss}
       </button>
+    </div>
+  );
+}
+
+/**
+ * "Open in Safari/Chrome" for a page that must stay signed in (the paywall): the button tries the
+ * browser's scheme; Instagram on iPhone often blocks it, so after a moment the two taps to do by hand
+ * appear, plus a copy button. The address bar is set to the visitor's own magic link (like in their
+ * emails), so the app's "⋯ → open in browser" opens their page signed in, not an empty one.
+ */
+export function OpenInBrowser({ url, inApp, label, hint }: { url: string; inApp: InApp; label: string; hint: string }) {
+  const { t } = useI18n();
+  const c = t.wizard.inApp;
+  const [stuck, setStuck] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    try {
+      const target = new URL(url);
+      if (target.origin === location.origin) history.replaceState(history.state, "", `${target.pathname}${target.search}`);
+    } catch {}
+  }, [url]);
+
+  function open() {
+    if (inApp.os === "other") return setStuck(true);
+    window.location.href = browserLink(url, inApp.os);
+    // Still here and visible: the app swallowed it
+    setTimeout(() => {
+      if (!document.hidden) setStuck(true);
+    }, 1200);
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const field = document.createElement("textarea");
+      field.value = url;
+      document.body.appendChild(field);
+      field.select();
+      document.execCommand("copy");
+      field.remove();
+    }
+    setCopied(true);
+  }
+
+  return (
+    <div className="relative mt-5 border-t border-white/10 pt-5 text-center">
+      <button type="button" onClick={open} className="block w-full rounded-2xl border border-white/25 px-4 py-3.5 font-semibold text-white">
+        {label}
+      </button>
+      {stuck ? (
+        <div className="mt-3 rounded-2xl bg-white/10 p-4 text-left">
+          <p className="text-sm leading-snug text-white">
+            <Rich text={c.stuck(inApp.app === "instagram" ? "Instagram" : "Facebook")} />
+          </p>
+          <button type="button" onClick={copy} className="mt-3 w-full rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-ink">
+            {copied ? c.copied : c.copy}
+          </button>
+        </div>
+      ) : (
+        <p className="mt-2 text-xs leading-snug text-white/50">{hint}</p>
+      )}
     </div>
   );
 }

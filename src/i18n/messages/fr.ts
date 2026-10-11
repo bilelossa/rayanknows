@@ -404,6 +404,7 @@ export const fr = {
       instagram: "⏳ Pour Instagram, c'est Meta qui prépare ton fichier : **parfois quelques minutes, parfois quelques heures**. Lance l'export maintenant et reviens dès que tu reçois la notif. Moi, je ne bouge pas.",
     },
     inApp: {
+      stuck: (app: string) => `${app} bloque l'ouverture directe. Touche **⋯** en haut à droite, puis **Ouvrir dans le navigateur externe** : ta page s'ouvre, prête à payer avec Apple Pay.`,
       title: (browser: string) => `Ouvre cette page dans ${browser}`,
       text: (app: string) => `Tu es dans le navigateur intégré à ${app}. Pour exporter ta conv, tu vas devoir quitter l'appli, et cette page risque de se fermer en route. Dans ton vrai navigateur, elle t'attendra.`,
       open: (browser: string) => `Ouvrir dans ${browser}`,

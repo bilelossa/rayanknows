@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 import { Joker } from "./joker";
-import { browserLink, useInApp } from "../../start/in-app-tip";
+import { OpenInBrowser, useInApp } from "../../start/in-app-tip";
 import { httpCode, logIssue } from "@/lib/client-issues";
 import type { ChatLook } from "@/app/components/motion";
 import { PortraitUpsell } from "@/app/components/portrait-upsell";
@@ -217,16 +217,13 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-white transition-transform duration-300 group-hover:translate-x-1">→</span>
             </button>
             <p className="relative mt-3 text-center text-sm text-white/50">{t.chat.paymentMethods}</p>
-            {inApp && browserUrl && inApp.os !== "other" && (
-              <div className="relative mt-5 border-t border-white/10 pt-5 text-center">
-                <a
-                  href={browserLink(browserUrl, inApp.os)}
-                  className="block rounded-2xl border border-white/25 px-4 py-3.5 font-semibold text-white"
-                >
-                  {t.chat.payInBrowser(inApp.os === "ios" ? "Apple Pay" : "Google Pay", inApp.os === "ios" ? "Safari" : "Chrome")}
-                </a>
-                <p className="mt-2 text-xs leading-snug text-white/50">{t.chat.payInBrowserHint}</p>
-              </div>
+            {inApp && browserUrl && (
+              <OpenInBrowser
+                url={browserUrl}
+                inApp={inApp}
+                label={t.chat.payInBrowser(inApp.os === "android" ? "Google Pay" : "Apple Pay", inApp.os === "android" ? "Chrome" : "Safari")}
+                hint={t.chat.payInBrowserHint}
+              />
             )}
           </div>
         </div>

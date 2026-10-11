@@ -403,6 +403,7 @@ export const tr: Messages = {
       instagram: "⏳ Instagram'da dosyanı Meta hazırlıyor: **bazen birkaç dakika, bazen birkaç saat**. Dışa aktarmayı şimdi başlat, bildirim gelir gelmez geri dön. Ben bir yere gitmiyorum.",
     },
     inApp: {
+      stuck: (app: string) => `${app} doğrudan açmayı engelliyor. Sağ üstteki **⋯** simgesine, sonra **Harici tarayıcıda aç**'a dokun: sayfan Apple Pay ile ödemeye hazır şekilde açılır.`,
       title: (browser: string) => `Bu sayfayı ${browser} ile aç`,
       text: (app: string) => `Şu an ${app} uygulamasının içindeki tarayıcıdasın. Sohbetini dışa aktarmak için uygulamadan çıkman gerekecek ve bu sayfa yolda kapanabilir. Gerçek tarayıcında ise seni bekler.`,
       open: (browser: string) => `${browser} ile aç`,
