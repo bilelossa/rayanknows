@@ -54,3 +54,6 @@ next-env.d.ts
 /video/node_modules
 /video/out
 /video/raw
+
+# Conversations exported for debugging (scripts/export-chat.mts): customer data, never committed
+conversation-*.txt
