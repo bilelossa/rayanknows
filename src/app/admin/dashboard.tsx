@@ -1252,6 +1252,8 @@ function Customers({ m }: { m: Metrics }) {
                   {country} · {r.what}
                   {r.messages !== null && ` · ${int(r.messages)} msgs`}
                   {r.kind && ` · ${KINDS[r.kind].label}`} · {when(r.t)}
+                  {/* The id scripts/export-chat.mts takes, to look at a conversation when checking a bug */}
+                  {r.what === "Rapport" && <span className="select-all font-mono"> · {r.key.slice(0, 8)}</span>}
                 </span>
               </span>
               <span
