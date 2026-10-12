@@ -1,13 +1,21 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { keepAbCookie } from "@/lib/ab-server";
 import { siteLocale } from "@/i18n";
 import { setSession } from "@/lib/session";
 import { getPortrait } from "@/lib/portrait/store";
 import { getRecord, sessionAb } from "@/lib/store";
+import { isTrybeVid, TRYBE_VID_PARAM, trybeVidCookie } from "@/lib/trybe";
 
 // Magic link from the email: recognises this device as the owner, then opens the report
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  // Opened in Safari/Chrome from an in-app browser: same Trybe visitor, so a creator's click still counts
+  const vid = url.searchParams.get(TRYBE_VID_PARAM);
+  if (isTrybeVid(vid)) {
+    const c = trybeVidCookie(vid);
+    (await cookies()).set(c.name, c.value, c.options);
+  }
   // A portrait: same idea, its own page
   const portraitId = url.searchParams.get("p");
   if (portraitId) {

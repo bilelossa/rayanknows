@@ -24,8 +24,8 @@ export async function POST(request: Request) {
   recent.set(ip, [...times, now]);
 
   if (await isOptedOut(email)) return Response.json({ ok: true });
-  // Only the ad's utm_* and fbclid travel into the link
-  const query = new URLSearchParams([...new URLSearchParams(String(body.query ?? ""))].filter(([k]) => /^(utm_\w+|fbclid)$/.test(k)).slice(0, 8)).toString();
+  // Only the ad's utm_*, fbclid and a creator's trybe= travel into the link
+  const query = new URLSearchParams([...new URLSearchParams(String(body.query ?? ""))].filter(([k]) => /^(utm_\w+|fbclid|trybe)$/.test(k)).slice(0, 8)).toString();
   const sent = await sendComeBackLink({ to: email, lang, query });
   return sent.error ? Response.json({ error: "connection" }, { status: 502 }) : Response.json({ ok: true });
 }

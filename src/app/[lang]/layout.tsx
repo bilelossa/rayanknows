@@ -6,6 +6,7 @@ import { creatorsCopy, isCreatorLocale } from "@/i18n/creators";
 import { IssueCapture } from "../components/issue-capture";
 import { LandingParams } from "../components/landing-params";
 import { MetaPixel, RefuseAdCookies } from "../components/meta-pixel";
+import { TrybePixel } from "../components/trybe-pixel";
 
 export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }));
@@ -43,6 +44,7 @@ export default async function LangLayout(props: LayoutProps<"/[lang]">) {
         </div>
       </footer>
       <MetaPixel />
+      <TrybePixel />
       <LandingParams />
       <IssueCapture />
     </I18nProvider>

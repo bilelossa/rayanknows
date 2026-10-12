@@ -14,6 +14,7 @@ import { paymentOf } from "./payment-kind";
 import { claimFollowUp, claimReport, getRecord, type Payment } from "./store";
 import { grantReportJoker, moveJokers, walletOf } from "./joker/store";
 import { JOKERS_PER_PACK } from "./joker/types";
+import { sendTrybeOrder } from "./trybe-orders";
 
 export { paymentOf };
 
@@ -65,6 +66,8 @@ export async function createCheckout(
     reward?: string;
     /** A/B test arm of the chat (report) or of the visitor (portrait deduction): decides the report price */
     ab?: Ab | null;
+    /** Trybe's visitor id (lib/trybe.ts): sent with the paid order so the creator who brought them is paid */
+    trybeVid?: string | null;
   },
 ): Promise<string | null> {
   const client = payments();
@@ -105,7 +108,7 @@ export async function createCheckout(
     // Lets friends, family and creators use 100 % codes created in Stripe
     ...(reward ? { discounts: [{ promotion_code: reward }] } : { allow_promotion_codes: true }),
     // Stripe drops undefined values; ads is empty when the buyer refused ad cookies
-    metadata: { ...purchase, locale: opts.locale, country: opts.country ?? "", ...(opts.ab ? { ab: serializeAb(opts.ab) } : {}), ...adsMetadata(opts.ads) },
+    metadata: { ...purchase, locale: opts.locale, country: opts.country ?? "", ...(opts.ab ? { ab: serializeAb(opts.ab) } : {}), ...adsMetadata(opts.ads), ...(opts.trybeVid ? { trybe_vid: opts.trybeVid } : {}) },
     success_url: `${siteUrl()}/api/checkout/return?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${siteUrl()}${back}`,
   });
@@ -135,6 +138,11 @@ export async function confirmCheckout(sessionId: string): Promise<string | null>
           : { chatId: meta.chatId, type: "report" };
     const claimed = await startPurchase(purchase, session.id, paymentOf(session));
     // Only the first of the return page and the webhook gets here; 100 % codes aren't sales
+    // A real card payment from a visitor Trybe knows: the creator who brought them gets their share
+    if (claimed && meta.trybe_vid && session.payment_status === "paid" && session.amount_total) {
+      const vid = meta.trybe_vid;
+      after(() => sendTrybeOrder({ orderId: session.id, vid, value: session.amount_total! / 100, currency: session.currency ?? "eur", at: new Date(session.created * 1000) }));
+    }
     const ads = adsFromMetadata(meta);
     if (claimed && !ads) console.log("meta capi purchase skipped (ad cookies refused)", session.id);
     if (claimed && ads && session.amount_total) {

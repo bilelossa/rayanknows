@@ -14,6 +14,10 @@ describe("visitor source", () => {
     expect(sourceLabel(bare)).toBe("Pub Meta");
     expect(serializeSource(bare!)).not.toContain("AbC");
   });
+  it("a Trybe creator's link", () => {
+    expect(sourceLabel(sourceFromQuery(new URLSearchParams("trybe=AB12cd34")))).toBe("Trybe · ab12cd34");
+  });
+
   it("no tag: direct", () => {
     expect(sourceFromQuery(new URLSearchParams("lang=fr"))).toBeNull();
     expect(sourceLabel(null)).toBe("Direct");

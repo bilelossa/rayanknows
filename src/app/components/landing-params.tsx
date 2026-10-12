@@ -2,11 +2,11 @@
 
 import { useEffect } from "react";
 
-// Keeps the ad's utm_* and fbclid from the landing URL for the rest of the visit, so a link that
+// Keeps the ad's utm_*, fbclid and a creator's trybe= from the landing URL for the rest of the visit, so a link that
 // reopens the site elsewhere (in-app browser → Safari/Chrome) still carries them. First landing wins.
 
 const KEY = "rk_landing";
-const KEPT = /^(utm_\w+|fbclid)$/;
+const KEPT = /^(utm_\w+|fbclid|trybe)$/;
 
 export function LandingParams() {
   useEffect(() => {

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { landingQuery } from "@/app/components/landing-params";
+import { withTrybeVid } from "@/app/components/trybe-pixel";
 import { useI18n } from "@/i18n/client";
 import { Rich } from "@/i18n/rich";
 
@@ -53,7 +54,7 @@ export function InAppTip({ inApp }: { inApp: InApp | null }) {
   if (!inApp || hidden || dismissedBefore) return null;
 
   const query = landingQuery();
-  const url = `${location.origin}${path("/start")}${query ? `?${query}` : ""}`;
+  const url = withTrybeVid(`${location.origin}${path("/start")}${query ? `?${query}` : ""}`);
   const open = inApp.os === "other" ? null : browserLink(url, inApp.os);
   const browser = inApp.os === "android" ? "Chrome" : "Safari";
 
@@ -123,11 +124,13 @@ export function InAppTip({ inApp }: { inApp: InApp | null }) {
  * copy button, and tries the scheme anyway. The address bar is set to the visitor's own magic link (like in their
  * emails), so the app's "⋯ → open in browser" opens their page signed in, not an empty one.
  */
-export function OpenInBrowser({ url, inApp, label, hint }: { url: string; inApp: InApp; label: string; hint: string }) {
+export function OpenInBrowser({ url: link, inApp, label, hint }: { url: string; inApp: InApp; label: string; hint: string }) {
   const { t } = useI18n();
   const c = t.wizard.inApp;
   const [stuck, setStuck] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Same Trybe visitor in the browser it reopens in, so a creator's click still counts
+  const url = useMemo(() => withTrybeVid(link), [link]);
 
   useEffect(() => {
     try {

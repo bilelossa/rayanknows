@@ -13,6 +13,8 @@ const clean = (v: string | null) => (v ? v.trim().toLowerCase().replace(/[^\w.-]
 /** From a landing URL's query; null when the link carries no tag */
 export function sourceFromQuery(params: URLSearchParams): Source | null {
   const src: Source = { source: clean(params.get("utm_source")), medium: clean(params.get("utm_medium")), campaign: clean(params.get("utm_campaign")), ad: params.has("fbclid") };
+  // A Trybe creator's link (?trybe=<their link id>) without utm of its own
+  if (!src.source && params.get("trybe")) Object.assign(src, { source: "trybe", campaign: clean(params.get("trybe")) });
   return src.source || src.medium || src.campaign || src.ad ? src : null;
 }
 

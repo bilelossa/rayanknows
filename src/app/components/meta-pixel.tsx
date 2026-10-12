@@ -50,10 +50,14 @@ function loadPixel(id: string) {
   window.fbq!("init", id);
 }
 
+/** The visitor's choice on ad cookies; undefined on the server (trackers only start once the browser has read it) */
+export function useAdConsent() {
+  return useSyncExternalStore<Consent | undefined>(subscribe, readConsent, () => undefined);
+}
+
 export function MetaPixel() {
   const pathname = usePathname();
-  // undefined on the server: the pixel only starts once the browser has read the cookie
-  const consent = useSyncExternalStore<Consent | undefined>(subscribe, readConsent, () => undefined);
+  const consent = useAdConsent();
 
   // One PageView per page, client-side navigations included
   useEffect(() => {

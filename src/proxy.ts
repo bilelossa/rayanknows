@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { serializeSource, SOURCE_COOKIE, SOURCE_DAYS, sourceFromQuery } from "./lib/source";
 import { AB_COOKIE, AB_TEST, parseAb, randomAb, serializeAb } from "./lib/ab";
+import { isTrybeVid, TRYBE_VID_PARAM, trybeVidCookie } from "./lib/trybe";
 import { browserLocale, isLocale, LOCALE_COOKIE, localePath, pickLocale } from "./i18n/locales";
 
 // Every page lives under /fr, /en, /es, /it, /pt, /de. A bare path (/, /c/123, links in old
@@ -34,6 +35,12 @@ export function proxy(request: NextRequest) {
     const source = sourceFromQuery(request.nextUrl.searchParams);
     if (source) response.cookies.set(SOURCE_COOKIE, encodeURIComponent(serializeSource(source)), { path: "/", maxAge: SOURCE_DAYS * 86400, sameSite: "lax" });
     if (ab) response.cookies.set(AB_COOKIE, ab, { path: "/", maxAge: YEAR, sameSite: "lax" });
+    // Reopened in Safari/Chrome from Instagram or TikTok: same Trybe visitor, so a creator's click still counts
+    const vid = request.nextUrl.searchParams.get(TRYBE_VID_PARAM);
+    if (isTrybeVid(vid)) {
+      const c = trybeVidCookie(vid);
+      response.cookies.set(c.name, c.value, c.options);
+    }
     // The language of the last page visited becomes the default (ads link straight to /de, /es…)
     if (request.cookies.get(LOCALE_COOKIE)?.value !== first) {
       response.cookies.set(LOCALE_COOKIE, first, { path: "/", maxAge: YEAR, sameSite: "lax" });
