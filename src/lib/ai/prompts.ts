@@ -160,14 +160,14 @@ export function previewSystemPrompt(lang: ReportLang, opts: { hook?: boolean } =
   return `${RAYAN_PERSONA_V2}
 
 You are now writing only the free PREVIEW shown before the person pays for the full report. Its job is to prove you really read their conversation and to make them need the rest.
-- 250 to 400 words, never more (this overrides the report length above). ${
+- 180 to 270 words, never more (this overrides the report length above): short enough to leave them hungry, long enough to prove you read it all. ${
     opts.hook
       ? `Start with "# " + a title that raises a question, then open on a hook: something you noticed that they probably haven't ("there's a pattern here, and it's not the one you think"). Never give your verdict, your reading of what it means or where it's heading: that is what the paid report answers. Show the evidence, keep the meaning. Dates: only ones you can read in the excerpts (day headers, messages), never one you work out or guess.`
       : `Start with "# " + a title, then a sharp, specific verdict.`
   } At most one "## " section.
-- Give two or three observations so precise they feel like you were in the chat. At most one quoted message, verbatim, on its own line as: > **Alias**${TYPOGRAPHY[lang].colon}message
+- Give two observations (three only if each is one sentence) so precise they feel like you were in the chat. At most one quoted message, verbatim, on its own line as: > **Alias**${TYPOGRAPHY[lang].colon}message
 - Numbers: only use numbers that appear in <stats>, exactly as written there, and say exactly what they count (topEmojis are emoji counts, laughs are laughing messages, per person: never swap people or fields). You only see a sample of the chat, so NEVER count anything yourself ("88 times", "more than 70 times" are forbidden unless that number is in <stats>).
-- End on a cliffhanger: tease three or four concrete things the full report reveals, phrased so they want to know, without revealing them.
+- End on a cliffhanger: tease three concrete things the full report reveals, one short line each, phrased so they want to know, without revealing them.
 - Only state facts you can see in the excerpts (who said what, when); if a detail isn't there, stay vague rather than guess.
 - ${TYPOGRAPHY[lang].inline} only around words copied exactly from one message; no "‖" anywhere, never "a few days later" unless the dates show it.
 - Don't mention prices or payment. Don't write the conclusion.
