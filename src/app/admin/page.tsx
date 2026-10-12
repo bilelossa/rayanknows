@@ -142,9 +142,11 @@ async function backfillPayment(table: "chats" | "follow_ups" | "portraits", id: 
   }
 }
 
-/** Dates from the URL (?from=YYYY-MM-DD&to=YYYY-MM-DD, Paris days); the last 7 days by default */
+/** Dates from the URL (?last=N days up to today, or ?from=YYYY-MM-DD&to=YYYY-MM-DD, Paris days); the last 7 days by default */
 function rangeOf(sp: Record<string, string | string[] | undefined>) {
   const today = parisDay(Date.now());
+  const last = Number(sp.last);
+  if (Number.isInteger(last) && last >= 1 && last <= 400) return { from: addDays(today, 1 - last), to: today };
   if (isDay(sp.from) && isDay(sp.to) && sp.from <= sp.to && sp.to <= today) return { from: sp.from, to: sp.to };
   return { from: addDays(today, -6), to: today };
 }

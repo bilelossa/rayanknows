@@ -267,7 +267,8 @@ export function Dashboard({
   // New dates: instant when the server already sent that data, otherwise the server loads it
   const pick = (r: DayRange) => {
     setRange(r);
-    const url = `/admin?from=${r.from}&to=${r.to}`;
+    // A period ending today is saved as "the last N days", so a reload tomorrow still ends on the new day
+    const url = r.to === parisDay(Date.now()) ? `/admin?last=${daysBetween(r.from, r.to)}` : `/admin?from=${r.from}&to=${r.to}`;
     if (addDays(r.from, -daysBetween(r.from, r.to)) < data.loadedFrom) router.replace(url, { scroll: false });
     else window.history.replaceState(null, "", url);
   };
@@ -282,6 +283,12 @@ export function Dashboard({
   const series = useMemo(() => buckets.map((b) => metrics(data, b.start, b.end)), [data, buckets]);
   const updated = new Date(data.now).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
   const today = parisDay(data.now);
+  // The tab stays open overnight: a period that ended on the old day moves on to the new one
+  const [seenToday, setSeenToday] = useState(today);
+  if (seenToday !== today) {
+    setSeenToday(today);
+    if (range.to === seenToday) setRange({ from: addDays(range.from, daysBetween(seenToday, today) - 1), to: today });
+  }
   const prevRange = { from: parisDay(from - len), to: parisDay(from - 1) };
   const compare = range.from === today ? "vs hier à la même heure" : `vs ${rangeLabel(prevRange, today)}`;
   const key = `${range.from}_${range.to}`;
