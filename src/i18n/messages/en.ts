@@ -402,16 +402,8 @@ export const en: Messages = {
       whatsapp: "⚡ **Instant**: the file is ready in 30 seconds, you can send it to me right away.",
       instagram: "⏳ For Instagram, Meta prepares your file: **sometimes a few minutes, sometimes a few hours**. Start the export now and come back as soon as you get the notification. I'm not going anywhere.",
     },
-    inApp: {
-      stuck: (app: string) => `${app} blocks opening it directly. Tap **⋯** at the top right, then **Open in external browser**: your page opens, ready to pay with Apple Pay.`,
-      title: (browser: string) => `Open this page in ${browser}`,
-      text: (app: string) => `You're in ${app}'s built-in browser. To export your chat you'll have to leave the app, and this page may close on the way. In your real browser, it'll wait for you.`,
-      open: (browser: string) => `Open in ${browser}`,
-      copy: "Copy the link",
-      copied: "Link copied ✓ Paste it in Safari or Chrome.",
-      menuHint: "Or tap **⋯** at the top right, then **Open in browser**.",
-      dismiss: "No thanks, I'll stay here",
-    },
+    /** Shown in Instagram's or Facebook's own browser */
+    inAppTip: "💡 Tip: it's easier in your usual browser. Tap **⋯** at the top right, then **Open in browser**.",
     comeBack: {
       title: "Meta taking its time? Come back later.",
       hint: "If you like, leave your email: I'll send you the link to pick up here. Optional.",
@@ -488,8 +480,6 @@ export const en: Messages = {
     previewUsedTitle: "You've already had your free preview 🙂",
     previewUsedText: "For this chat, unlock the full report directly: Rayan has already read all of it.",
     previewUsedLink: "See my first preview again",
-    payInBrowser: (wallet: string, browser: string) => `Pay with ${wallet}: open in ${browser}`,
-    payInBrowserHint: "Inside the Instagram or Facebook app, Apple Pay and Google Pay often don't show up. Your preview will be waiting in your browser.",
     launchOffer: "Launch offer on now",
     previewKicker: "Preview",
     paywallTitle: "What comes next is where it gets real.",

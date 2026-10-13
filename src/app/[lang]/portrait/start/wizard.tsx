@@ -283,8 +283,8 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <FlowHeader step={step} total={STEPS} onBack={() => (picker ? setPicker(null) : step ? setStep(step - 1) : history.back())} />
-      <main key={`${step}-${!!picker}`} className="mx-auto w-full max-w-xl flex-1 px-5 pb-40 pt-7">
+      <FlowHeader step={step} total={STEPS} view={`${step}-${!!picker}`} onBack={() => (picker ? setPicker(null) : step ? setStep(step - 1) : history.back())} />
+      <main key={`${step}-${!!picker}`} className="mx-auto w-full max-w-xl flex-1 md:flex-none px-5 pb-40 md:pb-2 pt-7">
         {step === 0 && !picker && (
           <>
             <RayanSays hint={f.chatsHint}>{f.chatsTitle}</RayanSays>
@@ -326,6 +326,8 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
                       onChange={(e) => update(it.key, { label: e.target.value, edited: true })}
                       placeholder={f.labelPlaceholder}
                       maxLength={40}
+                      enterKeyHint="done"
+                      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                       className="mt-3 w-full rounded-2xl bg-soft px-4 py-3 text-[16px] outline-none ring-accent focus:bg-white focus:ring-2"
                     />
                   </div>
@@ -391,7 +393,7 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
             <FlowAnswers className="mt-6 flex flex-col gap-3">
               <label className="flex items-center gap-3 rounded-[22px] bg-soft p-3 ring-accent focus-within:bg-white focus-within:ring-2">
                 <span className="text-sm font-semibold text-muted">{f.meName}</span>
-                <input value={meName} onChange={(e) => setMeName(e.target.value)} maxLength={40} className="w-full bg-transparent text-lg font-semibold outline-none" />
+                <input value={meName} onChange={(e) => setMeName(e.target.value)} maxLength={40} enterKeyHint="done" onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="w-full bg-transparent text-lg font-semibold outline-none" />
               </label>
               {items.map((it, k) => {
                 const order = Object.keys(it.participants);
@@ -475,6 +477,8 @@ export function PortraitWizard({ seed }: { seed: Seed | null }) {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  enterKeyHint="go"
+                  onKeyDown={(e) => e.key === "Enter" && ready && next()}
                   placeholder={t.wizard.emailPlaceholder}
                   className="w-full bg-transparent text-lg outline-none"
                 />

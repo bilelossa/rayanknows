@@ -20,7 +20,7 @@ export function StoryPreview({ chat, stats, me }: { chat: ParsedChat; stats: Cha
   return (
     <div className="flex min-h-dvh flex-col">
       <FlowHeader step={slide} total={5} onBack={() => setSlide(Math.max(0, slide - 1))} />
-      <main key={slide} className="mx-auto w-full max-w-xl flex-1 px-5 pb-36 pt-7">
+      <main key={slide} className="mx-auto w-full max-w-xl flex-1 md:flex-none px-5 pb-36 md:pb-2 pt-7">
         {slide === 0 && (
           <>
             <RayanSays hint={st.calendarHint}>{st.calendarTitle}</RayanSays>

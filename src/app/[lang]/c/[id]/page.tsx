@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { AB_TEST, parseAb, priceArmOf, showsPrice, type Ab } from "@/lib/ab";
 import { ownedRecord } from "@/lib/access";
-import { magicLink, siteUrl } from "@/lib/email";
+import { siteUrl } from "@/lib/email";
 import { getReviewForChat, listFollowUps } from "@/lib/store";
 import { SiteHeader } from "@/app/components/site-header";
 import { siteLocale } from "@/i18n";
@@ -35,7 +35,6 @@ export default async function ChatPage(props: PageProps<"/[lang]/c/[id]">) {
         look={record.stats.source === "instagram" ? "instagram" : "whatsapp"}
         portraitPrice={await portraitPrices(siteLocale(lang), { bought: record.payment?.method === "card" || undefined })}
         shareUrl={`${siteUrl()}/${lang}/s/${record.shareId}`}
-        browserUrl={record.paid ? null : magicLink(record.id, record.accessKey)}
         reportPrice={await reportPriceFor(siteLocale(lang), parseAb(record.ab))}
         jokers={record.paid ? await jokersFor(record, siteLocale(lang)) : null}
         initial={{

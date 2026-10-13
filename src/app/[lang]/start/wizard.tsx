@@ -181,9 +181,9 @@ export function Wizard() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <FlowHeader step={step} total={STEPS} onBack={() => (step ? setStep(step - 1) : history.back())} />
+      <FlowHeader step={step} total={STEPS} view={`${step}${threads ? "-pick" : ""}`} onBack={() => (step ? setStep(step - 1) : history.back())} />
 
-      <main key={step} className="mx-auto w-full max-w-xl flex-1 px-5 pb-36 pt-7">
+      <main key={step} className="mx-auto w-full max-w-xl flex-1 md:flex-none px-5 pb-36 md:pb-2 pt-7">
         {step === 0 && (
           <>
             <RayanSays hint={w.kindHint}>{w.kindTitle}</RayanSays>
@@ -216,7 +216,6 @@ export function Wizard() {
         {step === 1 && (
           <>
             <RayanSays hint={threads ? undefined : w.importHint}>{threads ? w.pickThread : w.importTitle}</RayanSays>
-            {!threads && !stats && <InAppTip inApp={inApp} />}
             <FlowAnswers>
               {threads ? (
                 <ThreadPicker threads={threads} onPick={pickThread} onOther={() => input.current?.click()} busy={reading} />
@@ -344,6 +343,7 @@ export function Wizard() {
                 </div>
               </details>
             )}
+            {!threads && !stats && <InAppTip inApp={inApp} />}
           </>
         )}
 
@@ -397,6 +397,8 @@ export function Wizard() {
                       onChange={(e) => setNames((n) => ({ ...n, [p.alias]: e.target.value }))}
                       placeholder={p.alias}
                       maxLength={30}
+                      enterKeyHint="done"
+                      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                       className="w-full bg-transparent text-lg font-medium outline-none"
                     />
                   </span>
@@ -488,6 +490,8 @@ export function Wizard() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  enterKeyHint="go"
+                  onKeyDown={(e) => e.key === "Enter" && canContinue && next()}
                   placeholder={w.emailPlaceholder}
                   className="w-full bg-transparent text-lg outline-none"
                 />

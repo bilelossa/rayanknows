@@ -403,16 +403,8 @@ export const fr = {
       whatsapp: "⚡ **Immédiat** : le fichier est prêt en 30 secondes, tu peux me l'envoyer tout de suite.",
       instagram: "⏳ Pour Instagram, c'est Meta qui prépare ton fichier : **parfois quelques minutes, parfois quelques heures**. Lance l'export maintenant et reviens dès que tu reçois la notif. Moi, je ne bouge pas.",
     },
-    inApp: {
-      stuck: (app: string) => `${app} bloque l'ouverture directe. Touche **⋯** en haut à droite, puis **Ouvrir dans le navigateur externe** : ta page s'ouvre, prête à payer avec Apple Pay.`,
-      title: (browser: string) => `Ouvre cette page dans ${browser}`,
-      text: (app: string) => `Tu es dans le navigateur intégré à ${app}. Pour exporter ta conv, tu vas devoir quitter l'appli, et cette page risque de se fermer en route. Dans ton vrai navigateur, elle t'attendra.`,
-      open: (browser: string) => `Ouvrir dans ${browser}`,
-      copy: "Copier le lien",
-      copied: "Lien copié ✓ Colle-le dans Safari ou Chrome.",
-      menuHint: "Ou touche **⋯** en haut à droite, puis **Ouvrir dans le navigateur**.",
-      dismiss: "Non merci, je reste ici",
-    },
+    /** Shown in Instagram's or Facebook's own browser */
+    inAppTip: "💡 Astuce : c'est plus simple dans ton navigateur habituel. Touche **⋯** en haut à droite, puis **Ouvrir dans le navigateur**.",
     comeBack: {
       title: "Meta prend son temps ? Reviens plus tard.",
       hint: "Si tu veux, laisse ton e-mail : je t'envoie le lien pour reprendre ici. Facultatif.",
@@ -489,8 +481,6 @@ export const fr = {
     previewUsedTitle: "Tu as déjà eu ton aperçu gratuit 🙂",
     previewUsedText: "Pour cette conv, débloque directement le rapport complet : Rayan l'a déjà lue en entier.",
     previewUsedLink: "Revoir mon premier aperçu",
-    payInBrowser: (wallet: string, browser: string) => `Payer avec ${wallet} : ouvrir dans ${browser}`,
-    payInBrowserHint: "Dans l'appli Instagram ou Facebook, Apple Pay et Google Pay ne s'affichent souvent pas. Ton aperçu t'attend dans ton navigateur.",
     launchOffer: "Offre de lancement en cours",
     previewKicker: "Aperçu",
     paywallTitle: "La suite, c'est là que ça devient vrai.",

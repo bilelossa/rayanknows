@@ -402,16 +402,8 @@ export const tr: Messages = {
       whatsapp: "⚡ **Anında**: dosya 30 saniyede hazır, hemen bana gönderebilirsin.",
       instagram: "⏳ Instagram'da dosyanı Meta hazırlıyor: **bazen birkaç dakika, bazen birkaç saat**. Dışa aktarmayı şimdi başlat, bildirim gelir gelmez geri dön. Ben bir yere gitmiyorum.",
     },
-    inApp: {
-      stuck: (app: string) => `${app} doğrudan açmayı engelliyor. Sağ üstteki **⋯** simgesine, sonra **Harici tarayıcıda aç**'a dokun: sayfan Apple Pay ile ödemeye hazır şekilde açılır.`,
-      title: (browser: string) => `Bu sayfayı ${browser} ile aç`,
-      text: (app: string) => `Şu an ${app} uygulamasının içindeki tarayıcıdasın. Sohbetini dışa aktarmak için uygulamadan çıkman gerekecek ve bu sayfa yolda kapanabilir. Gerçek tarayıcında ise seni bekler.`,
-      open: (browser: string) => `${browser} ile aç`,
-      copy: "Linki kopyala",
-      copied: "Link kopyalandı ✓ Safari ya da Chrome'a yapıştır.",
-      menuHint: "Ya da sağ üstteki **⋯** simgesine dokun, sonra **Tarayıcıda aç**.",
-      dismiss: "Yok sağ ol, burada kalıyorum",
-    },
+    /** Shown in Instagram's or Facebook's own browser */
+    inAppTip: "💡 İpucu: Her zamanki tarayıcında daha kolay. Sağ üstteki **⋯** simgesine, ardından **Tarayıcıda aç**'a dokun.",
     comeBack: {
       title: "Meta acele etmiyor mu? Sonra gel.",
       hint: "İstersen e-postanı bırak: buradan devam etmen için linki göndereyim. Zorunlu değil.",
@@ -488,8 +480,6 @@ export const tr: Messages = {
     previewUsedTitle: "Ücretsiz önizlemeni zaten aldın 🙂",
     previewUsedText: "Bu sohbet için tam raporu doğrudan aç: Rayan onu baştan sona okudu bile.",
     previewUsedLink: "İlk önizlememi tekrar gör",
-    payInBrowser: (wallet: string, browser: string) => `${wallet} ile öde: ${browser} ile aç`,
-    payInBrowserHint: "Instagram ya da Facebook uygulamasının içinde Apple Pay ve Google Pay çoğu zaman görünmez. Önizlemen tarayıcında seni bekliyor.",
     launchOffer: "Lansman fırsatı devam ediyor",
     previewKicker: "Önizleme",
     paywallTitle: "Asıl mevzu bundan sonra başlıyor.",

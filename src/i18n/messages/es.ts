@@ -402,16 +402,8 @@ export const es: Messages = {
       whatsapp: "⚡ **Inmediato**: el archivo está listo en 30 segundos, puedes enviármelo ya.",
       instagram: "⏳ En Instagram, es Meta quien prepara tu archivo: **a veces unos minutos, a veces unas horas**. Lanza la exportación ahora y vuelve en cuanto te llegue la notificación. Yo no me muevo.",
     },
-    inApp: {
-      stuck: (app: string) => `${app} bloquea la apertura directa. Toca **⋯** arriba a la derecha y luego **Abrir en el navegador externo**: tu página se abre, lista para pagar con Apple Pay.`,
-      title: (browser: string) => `Abre esta página en ${browser}`,
-      text: (app: string) => `Estás en el navegador integrado de ${app}. Para exportar tu chat tendrás que salir de la app, y esta página puede cerrarse por el camino. En tu navegador de verdad, te esperará.`,
-      open: (browser: string) => `Abrir en ${browser}`,
-      copy: "Copiar el enlace",
-      copied: "Enlace copiado ✓ Pégalo en Safari o Chrome.",
-      menuHint: "O toca **⋯** arriba a la derecha y luego **Abrir en el navegador**.",
-      dismiss: "No, gracias, me quedo aquí",
-    },
+    /** Shown in Instagram's or Facebook's own browser */
+    inAppTip: "💡 Consejo: es más fácil en tu navegador habitual. Toca **⋯** arriba a la derecha y luego **Abrir en el navegador**.",
     comeBack: {
       title: "¿Meta se toma su tiempo? Vuelve más tarde.",
       hint: "Si quieres, deja tu e-mail: te envío el enlace para retomar aquí. Opcional.",
@@ -488,8 +480,6 @@ export const es: Messages = {
     previewUsedTitle: "Ya tuviste tu vista previa gratis 🙂",
     previewUsedText: "Para este chat, desbloquea directamente el informe completo: Rayan ya lo ha leído entero.",
     previewUsedLink: "Volver a ver mi primera vista previa",
-    payInBrowser: (wallet: string, browser: string) => `Pagar con ${wallet}: abrir en ${browser}`,
-    payInBrowserHint: "Dentro de la app de Instagram o Facebook, Apple Pay y Google Pay a menudo no aparecen. Tu vista previa te espera en tu navegador.",
     launchOffer: "Oferta de lanzamiento activa",
     previewKicker: "Vista previa",
     paywallTitle: "Lo que viene ahora es donde se pone serio.",

@@ -402,16 +402,8 @@ export const de: Messages = {
       whatsapp: "⚡ **Sofort**: Die Datei ist in 30 Sekunden fertig, du kannst sie mir direkt schicken.",
       instagram: "⏳ Bei Instagram bereitet Meta deine Datei vor: **manchmal ein paar Minuten, manchmal ein paar Stunden**. Starte den Export jetzt und komm zurück, sobald die Benachrichtigung da ist. Ich bleib hier.",
     },
-    inApp: {
-      stuck: (app: string) => `${app} blockiert das direkte Öffnen. Tippe oben rechts auf **⋯** und dann auf **Im externen Browser öffnen**: Deine Seite öffnet sich, bereit zum Bezahlen mit Apple Pay.`,
-      title: (browser: string) => `Öffne diese Seite in ${browser}`,
-      text: (app: string) => `Du bist im eingebauten Browser von ${app}. Um deinen Chat zu exportieren, musst du die App verlassen, und diese Seite kann sich dabei schließen. In deinem richtigen Browser wartet sie auf dich.`,
-      open: (browser: string) => `In ${browser} öffnen`,
-      copy: "Link kopieren",
-      copied: "Link kopiert ✓ Füg ihn in Safari oder Chrome ein.",
-      menuHint: "Oder tippe oben rechts auf **⋯** und dann auf **Im Browser öffnen**.",
-      dismiss: "Nein danke, ich bleib hier",
-    },
+    /** Shown in Instagram's or Facebook's own browser */
+    inAppTip: "💡 Tipp: In deinem gewohnten Browser geht's einfacher. Tippe oben rechts auf **⋯** und dann auf **Im Browser öffnen**.",
     comeBack: {
       title: "Meta lässt sich Zeit? Komm später wieder.",
       hint: "Wenn du willst, lass deine E-Mail da: Ich schick dir den Link, um hier weiterzumachen. Freiwillig.",
@@ -488,8 +480,6 @@ export const de: Messages = {
     previewUsedTitle: "Du hattest deine kostenlose Vorschau schon 🙂",
     previewUsedText: "Für diesen Chat schalte direkt den ganzen Bericht frei: Rayan hat ihn schon komplett gelesen.",
     previewUsedLink: "Meine erste Vorschau nochmal ansehen",
-    payInBrowser: (wallet: string, browser: string) => `Mit ${wallet} zahlen: in ${browser} öffnen`,
-    payInBrowserHint: "In der Instagram- oder Facebook-App werden Apple Pay und Google Pay oft nicht angezeigt. Deine Vorschau wartet in deinem Browser auf dich.",
     launchOffer: "Einführungsangebot läuft",
     previewKicker: "Vorschau",
     paywallTitle: "Ab hier wird's richtig ehrlich.",

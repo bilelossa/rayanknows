@@ -402,16 +402,8 @@ export const it: Messages = {
       whatsapp: "⚡ **Immediato**: il file è pronto in 30 secondi, puoi mandarmelo subito.",
       instagram: "⏳ Per Instagram è Meta a preparare il tuo file: **a volte pochi minuti, a volte qualche ora**. Avvia l'esportazione ora e torna appena ricevi la notifica. Io non mi muovo.",
     },
-    inApp: {
-      stuck: (app: string) => `${app} blocca l'apertura diretta. Tocca **⋯** in alto a destra, poi **Apri nel browser esterno**: la tua pagina si apre, pronta per pagare con Apple Pay.`,
-      title: (browser: string) => `Apri questa pagina in ${browser}`,
-      text: (app: string) => `Sei nel browser integrato di ${app}. Per esportare la chat dovrai uscire dall'app, e questa pagina potrebbe chiudersi. Nel tuo vero browser ti aspetterà.`,
-      open: (browser: string) => `Apri in ${browser}`,
-      copy: "Copia il link",
-      copied: "Link copiato ✓ Incollalo in Safari o Chrome.",
-      menuHint: "Oppure tocca **⋯** in alto a destra, poi **Apri nel browser**.",
-      dismiss: "No grazie, resto qui",
-    },
+    /** Shown in Instagram's or Facebook's own browser */
+    inAppTip: "💡 Consiglio: è più semplice nel tuo browser abituale. Tocca **⋯** in alto a destra, poi **Apri nel browser**.",
     comeBack: {
       title: "Meta ci mette un po'? Torna più tardi.",
       hint: "Se vuoi, lascia la tua e-mail: ti mando il link per riprendere da qui. Facoltativo.",
@@ -489,8 +481,6 @@ export const it: Messages = {
     previewUsedTitle: "Hai già avuto la tua anteprima gratuita 🙂",
     previewUsedText: "Per questa chat, sblocca direttamente il report completo: Rayan l'ha già letta tutta.",
     previewUsedLink: "Rivedi la mia prima anteprima",
-    payInBrowser: (wallet: string, browser: string) => `Paga con ${wallet}: apri in ${browser}`,
-    payInBrowserHint: "Nell'app di Instagram o Facebook, Apple Pay e Google Pay spesso non compaiono. La tua anteprima ti aspetta nel browser.",
     launchOffer: "Offerta di lancio in corso",
     previewKicker: "Anteprima",
     paywallTitle: "Il bello arriva adesso. Qui si fa sul serio.",
