@@ -28,7 +28,8 @@ const ZONES = {
   chf: { currency: "chf", report: 1390, reportWas: 1790, reportLow: 1190, reportHigh: 1590, followUp: 990, portrait: 3290, jokers: 490, countries: "CH LI" },
   usdPremium: { currency: "usd", report: 1699, reportWas: 2199, reportLow: 1499, reportHigh: 1999, followUp: 1199, portrait: 3899, jokers: 599, countries: "US PR SA QA KW BH OM IS" },
   aed: { currency: "aed", report: 5999, reportWas: 7999, reportLow: 4999, reportHigh: 6999, followUp: 4499, portrait: 13999, jokers: 1999, countries: "AE" },
-  cad: { currency: "cad", report: 2299, reportWas: 2999, reportLow: 1999, reportHigh: 2699, followUp: 1599, portrait: 4999, jokers: 699, countries: "CA" },
+  // Lowered on 13 Oct 2026 to about the euro price (an influencer's Canadian audience): was 22,99 / 49,99 CAD
+  cad: { currency: "cad", report: 1799, reportWas: 2499, reportLow: 1599, reportHigh: 1999, followUp: 1299, portrait: 3999, jokers: 599, countries: "CA" },
   aud: { currency: "aud", report: 2499, reportWas: 3299, reportLow: 2099, reportHigh: 2899, followUp: 1799, portrait: 5499, jokers: 799, countries: "AU" },
   nzd: { currency: "nzd", report: 2799, reportWas: 3699, reportLow: 2399, reportHigh: 3199, followUp: 1999, portrait: 5999, jokers: 849, countries: "NZ" },
   nok: { currency: "nok", report: 16900, reportWas: 21900, reportLow: 14900, reportHigh: 19900, followUp: 11900, portrait: 37900, jokers: 5900, countries: "NO" },
