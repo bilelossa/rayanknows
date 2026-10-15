@@ -2,7 +2,7 @@ import "server-only";
 import { REVIEW_PROMO_ACTIVE } from "./promo";
 import { AB_START, AB_TEST, parseAb } from "./ab";
 import { isFileMistake, isNoise } from "./issue-noise";
-import { priceOf } from "./pricing";
+import { formatMoney, priceOf } from "./pricing";
 import { sourceLabel, type Source } from "./source";
 import { listIssuesSince, type IssueRow } from "./issues";
 import Stripe from "stripe";
@@ -195,8 +195,8 @@ export async function buildDailyReport(since: Date): Promise<DailyReport> {
 
 /**
  * Each arm since the test began. Revenue is compared in "euro-zone euros": a sale counts its share of the
- * regular report price of its zone times 12,99 € (a 10,99 € sale = 10,99, a $16.99 US sale = 12,99…),
- * so a dollar, lira or pound sale weighs like the euro one. Only previews from real visitors.
+ * regular report price of its zone times the euro-zone one (at 9,99 €: a 8,49 € sale = 8,49, a $12.99 US
+ * sale = 9,99…), so a dollar, lira or pound sale weighs like the euro one. Only previews from real visitors.
  */
 async function abResults() {
   const { data, error } = await db().from("chats").select("ab,paid,payment,country,email,owner_session,preview").gte("created_at", AB_START).not("ab", "is", null).limit(5000);
@@ -208,7 +208,8 @@ async function abResults() {
       return ab && keep(ab);
     });
     const sales = list.filter((r) => r.payment?.method === "card");
-    const euros = sales.reduce((sum, r) => sum + ((r.payment?.amount ?? 0) * 100 * 12.99) / priceOf("report", r.country).amount, 0);
+    const euro = priceOf("report", "FR").amount;
+    const euros = sales.reduce((sum, r) => sum + ((r.payment?.amount ?? 0) * euro) / priceOf("report", r.country).amount, 0);
     return { previews: list.length, sales: sales.length, perHundred: list.length ? Math.round((euros / list.length) * 100) : 0 };
   };
   return { low: arm((a) => a.price === "low"), high: arm((a) => a.price === "high"), shown: arm((a) => a.display === "shown"), hidden: arm((a) => a.display === "hidden") };
@@ -248,8 +249,8 @@ function abSection(r: DailyReport, bold: (s: string) => string) {
   return [
     "",
     bold(`🧪 Test A/B depuis le ${new Date(AB_START).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`),
-    abLine("Prix bas (10,99 €)", r.ab.low),
-    abLine("Prix haut (14,99 €)", r.ab.high),
+    abLine(`Prix bas (${formatMoney(priceOf("report", "FR", "low").amount, "eur", "fr-FR")})`, r.ab.low),
+    abLine(`Prix haut (${formatMoney(priceOf("report", "FR", "high").amount, "eur", "fr-FR")})`, r.ab.high),
     abLine("Prix affiché avant Stripe", r.ab.shown),
     abLine("Prix découvert sur Stripe", r.ab.hidden),
   ];

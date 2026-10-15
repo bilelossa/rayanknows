@@ -11,7 +11,8 @@ import type { PriceArm } from "./pricing";
 // during the test keep the price they were offered.
 
 // Paused 2026-10-09 (founder's call, 22 previews / 3 sales, too early to tell): new chats get the regular
-// price and no arm; the price is first seen on Stripe again. Chats sent during the test keep their price.
+// price and no arm; the price is first seen on Stripe again. Since the price cut of 15 Oct 2026 the arms
+// are ignored while the test is off: chats sent during it pay the new regular price, lower than both arms.
 export const AB_TEST = false;
 export const AB_START = "2026-10-07T00:00:00Z";
 export const AB_COOKIE = "rk_ab";
@@ -34,6 +35,6 @@ export function randomAb(): Ab {
   return { price: bytes[0] % 2 ? "high" : "low", display: bytes[1] % 2 ? "hidden" : "shown" };
 }
 
-/** What a chat shows: its own arm; chats from before the test (no arm) keep the regular price, shown */
-export const priceArmOf = (ab: Ab | null): PriceArm => ab?.price ?? null;
+/** What a chat shows: its own arm while the test runs; otherwise (and for chats from before it) the regular price */
+export const priceArmOf = (ab: Ab | null): PriceArm => (AB_TEST ? (ab?.price ?? null) : null);
 export const showsPrice = (ab: Ab | null) => ab?.display !== "hidden";

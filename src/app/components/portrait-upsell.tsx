@@ -19,7 +19,7 @@ export function PortraitUpsell({
   price: string;
   /** The full price, when their report's price is taken off */
   full: string | null;
-  /** "your 12,99 € already deducted" */
+  /** "your 9,99 € already deducted" */
   note: string | null;
 }) {
   return (

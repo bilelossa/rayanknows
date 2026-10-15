@@ -194,7 +194,8 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
                 <span className="font-serif text-[2.75rem] leading-none">{reportPrice.now}</span>
               </div>
             )}
-            {(reportPrice.was || !reportPrice.shown) && (
+            {/* "Launch offer" only with a real struck price (none since the 15 Oct 2026 price cut) */}
+            {reportPrice.was && (
               <p className={`relative ${reportPrice.shown ? "mt-2" : "mt-5"} flex items-center justify-center gap-2 text-sm font-semibold text-accent`}>
                 <span className="relative flex h-2 w-2">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />

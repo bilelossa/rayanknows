@@ -20,12 +20,12 @@ export default async function DevPaywall() {
           firstDate="2023-03-11"
           me="Sarah"
           lang="fr"
-      reportPrice={{ now: "12,99 €", was: "16,99 €", shown: true }}
+      reportPrice={{ now: "9,99 €", was: null, shown: true }}
       jokers={null}
       shareUrl=""
           reviewed={false}
           look="instagram"
-          portraitPrice={{ portrait: "17,00 €", full: "29,99 €", report: "12,99 €" }}
+          portraitPrice={{ portrait: "15,00 €", full: "24,99 €", report: "9,99 €" }}
           initial={{ preview, report: null, reportStatus: "none", suggestions: null, followUps: [] }}
         />
       </main>
