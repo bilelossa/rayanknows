@@ -27,19 +27,19 @@ const reportAmount = (zone: Zone, arm: PriceArm) => (arm === "low" ? zone.report
 
 const ZONES = {
   // Premium
-  gbp: { currency: "gbp", report: 999, reportWas: 999, reportLow: 849, reportHigh: 1149, followUp: 749, portrait: 2499, jokers: 399, countries: "GB GG JE IM" },
-  chf: { currency: "chf", report: 1090, reportWas: 1090, reportLow: 990, reportHigh: 1290, followUp: 790, portrait: 2790, jokers: 390, countries: "CH LI" },
-  usdPremium: { currency: "usd", report: 1299, reportWas: 1299, reportLow: 1099, reportHigh: 1499, followUp: 899, portrait: 3199, jokers: 499, countries: "US PR SA QA KW BH OM IS" },
-  aed: { currency: "aed", report: 4499, reportWas: 4499, reportLow: 3999, reportHigh: 4999, followUp: 3299, portrait: 11499, jokers: 1599, countries: "AE" },
+  gbp: { currency: "gbp", report: 999, reportWas: 999, reportLow: 849, reportHigh: 1149, followUp: 749, portrait: 2499, jokers: 499, countries: "GB GG JE IM" },
+  chf: { currency: "chf", report: 1090, reportWas: 1090, reportLow: 990, reportHigh: 1290, followUp: 790, portrait: 2790, jokers: 490, countries: "CH LI" },
+  usdPremium: { currency: "usd", report: 1299, reportWas: 1299, reportLow: 1099, reportHigh: 1499, followUp: 899, portrait: 3199, jokers: 599, countries: "US PR SA QA KW BH OM IS" },
+  aed: { currency: "aed", report: 4499, reportWas: 4499, reportLow: 3999, reportHigh: 4999, followUp: 3299, portrait: 11499, jokers: 1999, countries: "AE" },
   // Lowered on 13 Oct 2026 to about the euro price (an influencer's Canadian audience), again with every zone on 15 Oct
-  cad: { currency: "cad", report: 1499, reportWas: 1499, reportLow: 1299, reportHigh: 1699, followUp: 1199, portrait: 3499, jokers: 499, countries: "CA" },
-  aud: { currency: "aud", report: 1899, reportWas: 1899, reportLow: 1599, reportHigh: 2199, followUp: 1399, portrait: 4499, jokers: 649, countries: "AU" },
-  nzd: { currency: "nzd", report: 2099, reportWas: 2099, reportLow: 1799, reportHigh: 2399, followUp: 1599, portrait: 4899, jokers: 699, countries: "NZ" },
-  nok: { currency: "nok", report: 12900, reportWas: 12900, reportLow: 10900, reportHigh: 14900, followUp: 8900, portrait: 30900, jokers: 4500, countries: "NO" },
-  sek: { currency: "sek", report: 12900, reportWas: 12900, reportLow: 10900, reportHigh: 14900, followUp: 8900, portrait: 30900, jokers: 4500, countries: "SE" },
-  dkk: { currency: "dkk", report: 7900, reportWas: 7900, reportLow: 6900, reportHigh: 8900, followUp: 5900, portrait: 19900, jokers: 2900, countries: "DK FO GL" },
-  ils: { currency: "ils", report: 3990, reportWas: 3990, reportLow: 3490, reportHigh: 4490, followUp: 2990, portrait: 9900, jokers: 1590, countries: "IL" },
-  sgd: { currency: "sgd", report: 1699, reportWas: 1699, reportLow: 1499, reportHigh: 1899, followUp: 1199, portrait: 4099, jokers: 549, countries: "SG" },
+  cad: { currency: "cad", report: 1499, reportWas: 1499, reportLow: 1299, reportHigh: 1699, followUp: 1199, portrait: 3499, jokers: 599, countries: "CA" },
+  aud: { currency: "aud", report: 1899, reportWas: 1899, reportLow: 1599, reportHigh: 2199, followUp: 1399, portrait: 4499, jokers: 799, countries: "AU" },
+  nzd: { currency: "nzd", report: 2099, reportWas: 2099, reportLow: 1799, reportHigh: 2399, followUp: 1599, portrait: 4899, jokers: 849, countries: "NZ" },
+  nok: { currency: "nok", report: 12900, reportWas: 12900, reportLow: 10900, reportHigh: 14900, followUp: 8900, portrait: 30900, jokers: 5900, countries: "NO" },
+  sek: { currency: "sek", report: 12900, reportWas: 12900, reportLow: 10900, reportHigh: 14900, followUp: 8900, portrait: 30900, jokers: 5900, countries: "SE" },
+  dkk: { currency: "dkk", report: 7900, reportWas: 7900, reportLow: 6900, reportHigh: 8900, followUp: 5900, portrait: 19900, jokers: 3900, countries: "DK FO GL" },
+  ils: { currency: "ils", report: 3990, reportWas: 3990, reportLow: 3490, reportHigh: 4490, followUp: 2990, portrait: 9900, jokers: 1990, countries: "IL" },
+  sgd: { currency: "sgd", report: 1699, reportWas: 1699, reportLow: 1499, reportHigh: 1899, followUp: 1199, portrait: 4099, jokers: 699, countries: "SG" },
   // Standard (euro zone + territories and microstates using the euro); `usd` below is the default
   eur: {
     currency: "eur",
@@ -49,10 +49,10 @@ const ZONES = {
     reportHigh: 1149,
     followUp: 749,
     portrait: 2499,
-    jokers: 399,
+    jokers: 499,
     countries: "AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK AD MC SM VA ME XK GP MQ GF RE YT PM BL MF",
   },
-  usd: { currency: "usd", report: 1199, reportWas: 1199, reportLow: 999, reportHigh: 1399, followUp: 849, portrait: 2899, jokers: 399, countries: "" },
+  usd: { currency: "usd", report: 1199, reportWas: 1199, reportLow: 999, reportHigh: 1399, followUp: 849, portrait: 2899, jokers: 499, countries: "" },
   // Mid (~9 €)
   pln: { currency: "pln", report: 3599, reportWas: 3599, reportLow: 3099, reportHigh: 3999, followUp: 3299, portrait: 8999, jokers: 1999, countries: "PL" },
   czk: { currency: "czk", report: 19900, reportWas: 19900, reportLow: 17900, reportHigh: 22900, followUp: 17900, portrait: 49900, jokers: 12900, countries: "CZ" },
