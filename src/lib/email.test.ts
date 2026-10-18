@@ -7,13 +7,14 @@ vi.mock("@/i18n/creators", () => import("../i18n/creators"));
 import { comeBackEmail, hesitationEmail } from "./email";
 
 describe("hesitation email", () => {
-  it("asks one question, answered by replying: no button, the six choices one per line, an unsubscribe link", () => {
+  it("asks one question, answered by replying: no button, the four choices one per line, an unsubscribe link", () => {
     const { subject, html, text } = hesitationEmail({ to: "lea@example.com", lang: "fr" });
     expect(subject).toBe("Je peux te poser une question ?");
     expect(html).not.toContain("<a href=\"http://localhost:3000/api/open");
     expect(html).toContain("Tu peux juste me répondre avec un chiffre :<br>1. Le prix<br>2. L'aperçu m'a suffi");
     expect(html).toContain("/api/unsubscribe?e=lea%40example.com");
-    expect(text).toContain("1. Le prix\n2. L'aperçu m'a suffi");
+    expect(text).toContain("1. Le prix\n2. L'aperçu m'a suffi\n3. Je voulais juste tester\n4. Autre chose (dis-moi quoi)");
+    expect(text).not.toContain("ChatGPT");
     expect(text).not.toContain("api/open");
   });
   it("speaks the person's language, English for the others", () => {

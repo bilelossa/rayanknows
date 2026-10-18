@@ -95,7 +95,7 @@ const COPY: Record<CampaignLocale, Copy> = {
       paragraphs: [
         "C'est Rayan. Tu m'as confié ta conversation, je l'ai lue, tu as eu ton aperçu… et on en est restés là.",
         "Je ne t'en veux pas, promis. Mais j'aimerais vraiment comprendre : qu'est-ce qui t'a fait hésiter ?",
-        "Tu peux juste me répondre avec un chiffre :\n1. Le prix\n2. L'aperçu m'a suffi\n3. Je peux faire pareil avec ChatGPT\n4. Je n'avais pas confiance pour payer sur un site que je ne connais pas\n5. Je voulais juste tester\n6. Autre chose (dis-moi quoi)",
+        "Tu peux juste me répondre avec un chiffre :\n1. Le prix\n2. L'aperçu m'a suffi\n3. Je voulais juste tester\n4. Autre chose (dis-moi quoi)",
         "Même un seul chiffre m'aide énormément. Je lis toutes les réponses.",
       ],
       signature: "Rayan",
@@ -161,7 +161,7 @@ const COPY: Record<CampaignLocale, Copy> = {
       paragraphs: [
         "It's Rayan. You trusted me with your conversation, I read it, you got your preview… and that's where we left it.",
         "No hard feelings, I promise. But I'd really like to understand: what made you hesitate?",
-        "You can just reply with a number:\n1. The price\n2. The preview was enough\n3. I can do the same with ChatGPT\n4. I didn't trust paying on a site I don't know\n5. I just wanted to try it\n6. Something else (tell me what)",
+        "You can just reply with a number:\n1. The price\n2. The preview was enough\n3. I just wanted to try it\n4. Something else (tell me what)",
         "Even a single number helps me a lot. I read every reply.",
       ],
       signature: "Rayan",
@@ -227,7 +227,7 @@ const COPY: Record<CampaignLocale, Copy> = {
       paragraphs: [
         "Soy Rayan. Me confiaste tu conversación, la leí, tuviste tu vista previa… y ahí se quedó.",
         "No te lo reprocho, te lo prometo. Pero me gustaría entender de verdad: ¿qué te hizo dudar?",
-        "Puedes responderme solo con un número:\n1. El precio\n2. La vista previa me bastó\n3. Puedo hacer lo mismo con ChatGPT\n4. No me daba confianza pagar en una web que no conozco\n5. Solo quería probar\n6. Otra cosa (dime cuál)",
+        "Puedes responderme solo con un número:\n1. El precio\n2. La vista previa me bastó\n3. Solo quería probar\n4. Otra cosa (dime cuál)",
         "Aunque sea un solo número, me ayuda muchísimo. Leo todas las respuestas.",
       ],
       signature: "Rayan",
@@ -293,7 +293,7 @@ const COPY: Record<CampaignLocale, Copy> = {
       paragraphs: [
         "Ben Rayan. Konuşmanı bana emanet ettin, okudum, önizlemeni aldın… ve orada kaldık.",
         "Sana kızgın değilim, söz. Ama gerçekten anlamak istiyorum: seni tereddüt ettiren ne oldu?",
-        "Bana sadece bir rakamla cevap verebilirsin:\n1. Fiyat\n2. Önizleme yetti\n3. Aynısını ChatGPT ile yapabilirim\n4. Tanımadığım bir sitede ödeme yapmaya güvenmedim\n5. Sadece denemek istedim\n6. Başka bir şey (ne olduğunu yaz)",
+        "Bana sadece bir rakamla cevap verebilirsin:\n1. Fiyat\n2. Önizleme yetti\n3. Sadece denemek istedim\n4. Başka bir şey (ne olduğunu yaz)",
         "Tek bir rakam bile bana çok yardımcı olur. Bütün cevapları okuyorum.",
       ],
       signature: "Rayan",
