@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { listRecipients, renderEmail, type CampaignId, type Recipient } from "@/lib/campaigns";
 import { nudgeEmail } from "@/lib/email";
 
-// Dev only: the founder's two campaign emails in each language on made-up data, and who would get them
+// Dev only: the founder's campaign emails in each language on made-up data, and who would get them
 // (addresses masked). Nothing is sent from here.
 
 const SAMPLE_PREVIEW = "# Tu mets des vus, dans la vraie vie aussi.\n\nIl y a quelque chose de très précis dans votre façon de ne pas vous répondre…";
@@ -23,13 +23,14 @@ const SAMPLES: Recipient[] = [
   SAMPLE,
   { ...SAMPLE, lang: "en", country: "US", names: "Emma & Jake", title: "You leave people on read in real life too.", preview: "# You leave people on read in real life too.\n\n…" },
   { ...SAMPLE, lang: "es", country: "MX", names: "Lucía & Diego", title: "También dejas en visto en la vida real.", preview: "# También dejas en visto en la vida real.\n\n…" },
+  { ...SAMPLE, lang: "tr", country: "TR", names: "Elif & Emre", title: "Gerçek hayatta da görüldü atıyorsun.", preview: "# Gerçek hayatta da görüldü atıyorsun.\n\n…" },
 ];
 
 const mask = (e: string) => e.replace(/^(.{3}).*(@.*)$/, "$1…$2");
 
 export default async function DevEmails() {
   if (process.env.NODE_ENV === "production") notFound();
-  const campaigns: CampaignId[] = ["comeBack", "review"];
+  const campaigns: CampaignId[] = ["hesitation", "comeBack", "review"];
   const lists = await Promise.all(campaigns.map((c) => listRecipients(c)));
   return (
     <main className="mx-auto max-w-6xl p-6 font-sans">
@@ -58,7 +59,7 @@ export default async function DevEmails() {
               </li>
             ))}
           </ul>
-          <div className="mt-4 grid gap-4 lg:grid-cols-3">
+          <div className="mt-4 grid gap-4 lg:grid-cols-4">
             {SAMPLES.map((s) => {
               const { subject, html } = renderEmail(c, s);
               return (

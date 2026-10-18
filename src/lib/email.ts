@@ -87,22 +87,32 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
 
-/** A letter from Rayan: his photo, "hello", a few paragraphs, his name, one button. Used by his own emails. */
-function rayanLetter(o: { hello: string; paragraphs: string[]; signature: string; cta: string; link: string; note: string; unsubscribe: string; unsubscribeLink: string; preheader: string }) {
+/** A letter from Rayan: his photo, "hello", a few paragraphs (line breaks kept), his name, and one button when there is somewhere to go. Used by his own emails. */
+function rayanLetter(o: { hello: string; paragraphs: string[]; signature: string; cta?: string; link?: string; note?: string; unsubscribe: string; unsubscribeLink: string; preheader: string }) {
+  const button = o.cta && o.link ? { cta: o.cta, link: o.link } : null;
   const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
   <div style="display:none;max-height:0;overflow:hidden">${escapeHtml(o.preheader)}</div>
   <div style="max-width:520px;margin:0 auto;padding:32px 20px">
     <div style="background:#fff;border-radius:20px;padding:28px">
       <img src="${siteUrl()}/rayan/avatar.webp" width="56" height="56" alt="Rayan" style="border-radius:50%">
       <p style="font-size:16px;line-height:1.6;margin:18px 0 12px">${escapeHtml(o.hello)}</p>
-      ${o.paragraphs.map((p) => `<p style="font-size:16px;line-height:1.6;color:#222;margin:0 0 14px">${escapeHtml(p)}</p>`).join("")}
-      <p style="font-family:Georgia,serif;font-style:italic;font-size:20px;margin:6px 0 22px">${escapeHtml(o.signature)}</p>
-      <a href="${o.link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${escapeHtml(o.cta)}</a>
-      <p style="font-size:13px;line-height:1.5;color:#888;margin:16px 0 0;text-align:center">${escapeHtml(o.note)}</p>
+      ${o.paragraphs.map((p) => `<p style="font-size:16px;line-height:1.6;color:#222;margin:0 0 14px">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("")}
+      <p style="font-family:Georgia,serif;font-style:italic;font-size:20px;margin:6px 0 ${button ? 22 : 0}px">${escapeHtml(o.signature)}</p>
+      ${button ? `<a href="${button.link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:16px;border-radius:14px;font-size:17px">${escapeHtml(button.cta)}</a>` : ""}
+      ${o.note ? `<p style="font-size:13px;line-height:1.5;color:#888;margin:16px 0 0;text-align:center">${escapeHtml(o.note)}</p>` : ""}
     </div>
     <p style="font-size:12px;color:#999;text-align:center;margin:18px 0 0"><a href="${o.unsubscribeLink}" style="color:#999">${escapeHtml(o.unsubscribe)}</a></p>
   </div></body></html>`;
-  const text = [o.hello, "", ...o.paragraphs.flatMap((p) => [p, ""]), o.signature, "", `${o.cta.replace(/ →$/, "")} : ${o.link}`, "", o.note, "", `${o.unsubscribe} : ${o.unsubscribeLink}`].join("\n");
+  const text = [
+    o.hello,
+    "",
+    ...o.paragraphs.flatMap((p) => [p, ""]),
+    o.signature,
+    "",
+    ...(button ? [`${button.cta.replace(/ →$/, "")} : ${button.link}`, ""] : []),
+    ...(o.note ? [o.note, ""] : []),
+    `${o.unsubscribe} : ${o.unsubscribeLink}`,
+  ].join("\n");
   return { html, text };
 }
 
@@ -151,6 +161,27 @@ export async function sendComeBack(opts: ComeBackInput, campaign: string) {
     { idempotencyKey: `${campaign}:${opts.to.toLowerCase()}` },
   );
   if (error) console.error("resend come back", error);
+  return { id: data?.id ?? null, error: error ? `${error.name}: ${error.message}` : null };
+}
+
+type HesitationInput = { to: string; lang: string };
+
+/** Saw the free preview, never paid anything: one question, what made them hesitate, answered by replying (no button) */
+export function hesitationEmail(opts: HesitationInput) {
+  const t = campaignCopy(opts.lang).hesitation;
+  const { html, text } = rayanLetter({ ...t, unsubscribeLink: unsubscribeUrl(opts.to, opts.lang), preheader: t.paragraphs[0] });
+  return { subject: t.subject, html, text };
+}
+
+export async function sendHesitation(opts: HesitationInput, campaign: string) {
+  if (!process.env.RESEND_API_KEY) return { id: null, error: "RESEND_API_KEY manquante" };
+  const { subject, html, text } = hesitationEmail(opts);
+  const { data, error } = await new Resend(process.env.RESEND_API_KEY).emails.send(
+    // Replies land in the founder's inbox: that is where the answers come back
+    { from: FROM, to: opts.to, replyTo: SUPPORT_EMAIL, subject, html, text, headers: unsubscribeHeaders(opts.to, opts.lang) },
+    { idempotencyKey: `${campaign}:${opts.to.toLowerCase()}` },
+  );
+  if (error) console.error("resend hesitation", error);
   return { id: data?.id ?? null, error: error ? `${error.name}: ${error.message}` : null };
 }
 
