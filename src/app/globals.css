@@ -57,6 +57,11 @@ body {
   font-size: 1.5rem;
   margin: 1.5rem 0 0.5rem;
 }
+/* Free preview cut mid-sentence: its last line fades into the locked report (only when it ends on a paragraph, not a list or a bubble) */
+.preview-cut article > :last-child .report:last-child > p:last-child {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 1.7em), rgb(0 0 0 / 0.35));
+  mask-image: linear-gradient(#000 calc(100% - 1.7em), rgb(0 0 0 / 0.35));
+}
 
 @keyframes rise {
   from {

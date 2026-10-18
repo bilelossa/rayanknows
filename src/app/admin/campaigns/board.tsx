@@ -10,6 +10,7 @@ export type CampaignView = {
 };
 
 const LABELS: Record<CampaignId, { name: string; who: string }> = {
+  hesitation: { name: "Pourquoi tu as hésité ?", who: "Ont vu un aperçu gratuit (conv ou portrait) avec leur e-mail, n'ont jamais rien payé, ni par carte ni avec un code : ils répondent par e-mail" },
   comeBack: { name: "Relance aperçus", who: "Ont vu un aperçu gratuit avec leur e-mail, n'ont jamais rien payé" },
   review: { name: "Avis contre -50 %", who: "Ont payé un rapport par carte et n'ont pas encore laissé d'avis" },
 };
@@ -25,9 +26,11 @@ export function CampaignsBoard({
   sendTest: (campaign: CampaignId, chatId: string, to: string) => Promise<{ error: string | null }>;
   sendAll: (campaign: CampaignId, chatIds: string[]) => Promise<{ email: string; error: string | null }[]>;
 }) {
+  // Ticks are per campaign: the same person can be in two lists
+  const key = (c: CampaignId, chatId: string) => `${c}:${chatId}`;
   const [tab, setTab] = useState<CampaignId>(campaigns[0].id);
   const campaign = campaigns.find((c) => c.id === tab)!;
-  const [unticked, setUnticked] = useState<Set<string>>(() => new Set(campaigns.flatMap((c) => c.recipients.filter((r) => r.skip).map((r) => r.chatId))));
+  const [unticked, setUnticked] = useState<Set<string>>(() => new Set(campaigns.flatMap((c) => c.recipients.filter((r) => r.skip).map((r) => key(c.id, r.chatId)))));
   const [shown, setShown] = useState<string | null>(campaign.recipients[0]?.chatId ?? null);
   const [testTo, setTestTo] = useState(defaultTest);
   const [status, setStatus] = useState<string>("");
@@ -35,9 +38,10 @@ export function CampaignsBoard({
   const [busy, setBusy] = useState(false);
 
   const current = campaign.recipients.find((r) => r.chatId === shown) ?? campaign.recipients[0];
-  const selected = campaign.recipients.filter((r) => !unticked.has(r.chatId));
+  const selected = campaign.recipients.filter((r) => !unticked.has(key(tab, r.chatId)));
 
-  function toggle(id: string) {
+  function toggle(chatId: string) {
+    const id = key(tab, chatId);
     setUnticked((s) => {
       const next = new Set(s);
       if (next.has(id)) next.delete(id);
@@ -99,7 +103,7 @@ export function CampaignsBoard({
           <ul className="divide-y rounded-2xl bg-white">
             {campaign.recipients.map((r) => (
               <li key={r.chatId} className={`flex items-start gap-3 p-3 ${shown === r.chatId ? "bg-soft" : ""}`}>
-                <input type="checkbox" checked={!unticked.has(r.chatId)} onChange={() => toggle(r.chatId)} className="mt-1 h-4 w-4" />
+                <input type="checkbox" checked={!unticked.has(key(tab, r.chatId))} onChange={() => toggle(r.chatId)} className="mt-1 h-4 w-4" />
                 <button type="button" onClick={() => setShown(r.chatId)} className="min-w-0 flex-1 text-left">
                   <span className="block truncate font-semibold">{r.email}</span>
                   <span className="block truncate text-sm text-muted">

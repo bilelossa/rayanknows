@@ -42,21 +42,21 @@ await Promise.all(
       userNote: meta.note ?? null,
     };
     const spend: Usage[] = [];
-    const jobs: Promise<void>[] = [];
-    if (!values["no-preview"]) {
-      jobs.push(
-        generatePreview(input).then(async ({ text, usage }) => {
+    // Like the site, the report waits for the preview: it opens by finishing where the preview stopped
+    const preview = values["no-preview"]
+      ? Promise.resolve(null)
+      : generatePreview(input).then(async ({ text, usage }) => {
           spend.push(usage);
           await writeFile(path.join(outDir, `${id}.preview.md`), text);
-        }),
-      );
-    }
+          return text;
+        });
+    const jobs: Promise<unknown>[] = [preview];
     if (!values["no-report"]) {
       jobs.push(
         (async () => {
           const notesFile = path.join("evals/runs/_notes", `${id}${values["fresh-notes"] ? `.${values.out}` : ""}.json`);
           const cached: string[] | undefined = existsSync(notesFile) ? JSON.parse(await readFile(notesFile, "utf8")) : undefined;
-          const { stream, notesUsage, notes } = await streamReport(input, { notes: cached });
+          const { stream, notesUsage, notes } = await streamReport(input, { notes: cached, preview: await preview });
           if (notes && !cached) await writeFile(notesFile, JSON.stringify(notes));
           const final = await stream.finalMessage();
           spend.push(...notesUsage, usageOf(final));

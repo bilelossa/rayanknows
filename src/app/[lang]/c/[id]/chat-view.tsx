@@ -153,7 +153,12 @@ export function ChatView({ id, participants, totalMessages, perPerson, firstDate
           <p className="mt-4 text-center text-lg text-muted">{t.story.finishing}</p>
         </div>
       )}
-      {state.preview && <ReportView markdown={state.preview} participants={participants} uploaderAlias={me} lang={lang} kicker={t.chat.previewKicker} look={look} />}
+      {/* The preview stops mid-sentence: its last line sinks into the locked lines below (globals.css) */}
+      {state.preview && (
+        <div className="preview-cut">
+          <ReportView markdown={state.preview} participants={participants} uploaderAlias={me} lang={lang} kicker={t.chat.previewKicker} look={look} />
+        </div>
+      )}
 
       {blocked && (
         <div className="rounded-[26px] border border-line bg-white p-5 text-center">

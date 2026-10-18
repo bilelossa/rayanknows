@@ -10,7 +10,7 @@ export const metadata = { title: "Rayan · Campagnes e-mail", robots: { index: f
 // Sends go one by one under Resend's rate limit
 export const maxDuration = 300;
 
-const CAMPAIGNS: CampaignId[] = ["comeBack", "review"];
+const CAMPAIGNS: CampaignId[] = ["hesitation", "comeBack", "review"];
 /** The founder's own address: unticked by default */
 const FOUNDER_EMAILS = ["bilelosa@gmail.com", "sayy.bilal@icloud.com"];
 
@@ -19,6 +19,8 @@ function skipReason(campaign: CampaignId, r: Recipient, now: number) {
   if (FOUNDER_EMAILS.includes(r.email)) return "toi";
   // They just got the automatic reminder (1-48 h after their preview)
   if (campaign === "comeBack" && now - Date.parse(r.createdAt) < 24 * 3_600_000) return "aperçu de moins de 24 h";
+  // Asked why they hesitated once their automatic reminder is behind them
+  if (campaign === "hesitation" && now - Date.parse(r.createdAt) < 48 * 3_600_000) return "aperçu de moins de 48 h";
   return null;
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -51,7 +53,7 @@ async function sendAll(campaign: CampaignId, chatIds: string[]) {
   return results;
 }
 
-/** Both lists, each email rendered exactly as it will be sent */
+/** Every list, each email rendered exactly as it will be sent */
 async function load(): Promise<CampaignView[]> {
   const now = Date.now();
   return Promise.all(
