@@ -15,6 +15,7 @@ import { claimFollowUp, claimReport, getRecord, type Payment } from "./store";
 import { grantReportJoker, moveJokers, walletOf } from "./joker/store";
 import { JOKERS_PER_PACK } from "./joker/types";
 import { sendTrybeOrder } from "./trybe-orders";
+import { alertReferralSale } from "./referral";
 
 export { paymentOf };
 
@@ -142,6 +143,12 @@ export async function confirmCheckout(sessionId: string): Promise<string | null>
     if (claimed && meta.trybe_vid && session.payment_status === "paid" && session.amount_total) {
       const vid = meta.trybe_vid;
       after(() => sendTrybeOrder({ orderId: session.id, vid, value: session.amount_total! / 100, currency: session.currency ?? "eur", at: new Date(session.created * 1000) }));
+    }
+    // Bought through a customer's referral link: the founder is told at once, to send her free report
+    if (claimed && session.payment_status === "paid" && session.amount_total) {
+      const what = meta.type === "portrait" ? "Portrait" : meta.type === "followup" ? "Approfondissement" : meta.type === "jokers" ? "Pack de Jokers" : "Rapport";
+      const sale = { table: meta.portraitId ? ("portraits" as const) : ("chats" as const), id: meta.portraitId ?? meta.chatId, what, paid: `${(session.amount_total / 100).toFixed(2)} ${(session.currency ?? "eur").toUpperCase()}`, buyer: session.customer_details?.email ?? null };
+      after(() => alertReferralSale(sale).catch((e) => console.error("referral alert", session.id, e)));
     }
     const ads = adsFromMetadata(meta);
     if (claimed && !ads) console.log("meta capi purchase skipped (ad cookies refused)", session.id);
