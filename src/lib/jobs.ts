@@ -55,7 +55,8 @@ export async function runReport(chatId: string) {
   if (!record) return;
   try {
     const input = await inputFor(record);
-    const run = await streamReport(input, { notes: record.notes ?? undefined });
+    // The preview they read stopped mid-sentence: the report opens by finishing it
+    const run = await streamReport(input, { notes: record.notes ?? undefined, preview: record.preview });
     if (run.notes) await updateRecord(chatId, { notes: run.notes });
     const written = await writeWithFlush(run, (partial) => updateRecord(chatId, { report: partial }));
     const final = written.final;

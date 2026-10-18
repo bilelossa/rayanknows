@@ -66,6 +66,8 @@ if (!values["preview-only"]) {
   console.log("\n— Rapport complet —\n");
   const { stream, notesUsage } = await streamReport(input, {
     onNotesProgress: (done, total) => process.stderr.write(`\rLecture de la conversation : ${done}/${total} tranches`),
+    // Like the site: the report opens by finishing where the preview stopped
+    preview: preview.text,
   });
   usage.push(...notesUsage);
   stream.on("text", (t) => process.stdout.write(t));

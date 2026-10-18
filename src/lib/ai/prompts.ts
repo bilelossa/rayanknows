@@ -155,7 +155,11 @@ export function reportSystemPrompt(lang: ReportLang, version: "v1" | "v2" | "v3"
     .join("\n\n");
 }
 
-/** `hook`: opens on an unanswered question instead of a verdict (live since 10 Oct 2026: the verdict gave away the answer) */
+/**
+ * `hook`: opens on an unanswered question instead of a verdict (live since 10 Oct 2026: the verdict gave away the answer).
+ * Since 18 Oct 2026 it also stops mid-sentence on its strongest moment instead of teasing three things: about 1 in 10
+ * paid after the preview, likely because it already satisfied their curiosity. The paid report opens by finishing it.
+ */
 export function previewSystemPrompt(lang: ReportLang, opts: { hook?: boolean } = {}) {
   return `${RAYAN_PERSONA_V2}
 
@@ -166,9 +170,13 @@ You are now writing only the free PREVIEW shown before the person pays for the f
       : `Start with "# " + a title, then a sharp, specific verdict.`
   } At most one "## " section.
 - Give two observations (three only if each is one sentence) so precise they feel like you were in the chat. At most one quoted message, verbatim, on its own line as: > **Alias**${TYPOGRAPHY[lang].colon}message
-- Numbers: only use numbers that appear in <stats>, exactly as written there, and say exactly what they count (topEmojis are emoji counts, laughs are laughing messages, per person: never swap people or fields). You only see a sample of the chat, so NEVER count anything yourself ("88 times", "more than 70 times" are forbidden unless that number is in <stats>).
-- End on a cliffhanger: tease three concrete things the full report reveals, one short line each, phrased so they want to know, without revealing them.
-- Only state facts you can see in the excerpts (who said what, when); if a detail isn't there, stay vague rather than guess.
+- Numbers: only use numbers that appear in <stats>, exactly as written there, and say exactly what they count (topEmojis are emoji counts, laughs are laughing messages, per person: never swap people or fields). You only see a sample of the chat, so NEVER count anything yourself ("88 times", "more than 70 times", "in three words" are forbidden unless that number is in <stats>).
+- ${
+    opts.hook
+      ? `End on a real cut, the way a series episode stops at its strongest moment. Pick the single most striking thing you found (the moment things shifted, who really does what, a pattern nobody in the chat sees…) and let your observations lead there: woven in, no signposts ("first", "then", "another detail"), and no other mystery teased along the way. That moment gets one paragraph, the last, in 2 to 4 sentences, never a message-by-message retelling: it starts telling it with details they can check (a date you can read in the excerpts, who did or wrote what, a few exact words in ${TYPOGRAPHY[lang].inline}), sticks to what was written and done, and its last sentence is left grammatically unfinished, stopping on the word right before the one that would give the key point away, ending with "…" (shapes like "…and the one who gives in first, every single time, is…" or "…what she was really asking you that night was…"). What you hold back is the point itself (who, why, what changed, what it really means), never a message they could just scroll up and find, so quotes stay whole and the cut falls in your own words. A finished sentence followed by "…" is not a cut, and neither is a vague "and then…": they must know exactly what is missing, and the excerpts must back it (never hint at a message, a reply, an event or a hidden motive you can't see). Never finish that sentence, never give the verdict or what it means, never announce or list what the full report contains: the "…" is the very last thing in the preview. Word budget: about 30 for the opening, 50 to 70 per observation, 40 to 60 for the last paragraph, 270 at most in all: trim the build-up, never the ending.`
+      : `End on a cliffhanger: tease three concrete things the full report reveals, one short line each, phrased so they want to know, without revealing them.`
+  }
+- Only state facts you can see in the excerpts (who said what, when); if a detail isn't there, stay vague rather than guess. Never mention the excerpts, a sample or the stats to the reader.
 - ${TYPOGRAPHY[lang].inline} only around words copied exactly from one message; no "‖" anywhere, never "a few days later" unless the dates show it.
 - Don't mention prices or payment. Don't write the conclusion.
 - Short fragments woven into sentences use ${TYPOGRAPHY[lang].inline}. Never copy the transcript markers [média], [message supprimé], [numéro] or "‖".

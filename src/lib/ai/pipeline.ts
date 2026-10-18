@@ -145,7 +145,7 @@ export async function generatePreview(input: ReportInput, opts: { hook?: boolean
       { role: "assistant", content: text },
       {
         role: "user",
-        content: `These numbers are not in <stats>, you counted them from a sample, so they are wrong: ${invented.join(", ")}. Rewrite the whole preview without them (say "often" or "all the time" in the preview's language, or use a number that IS in <stats>). Output only the preview.`,
+        content: `These numbers are not in <stats>, you counted them from a sample, so they are wrong: ${invented.join(", ")}. Rewrite the whole preview without them (say "often" or "all the time" in the preview's language, or use a number that IS in <stats>). Keep everything else as it was, the ending included. Output only the preview.`,
       },
     );
     response = await ask();
@@ -155,6 +155,19 @@ export async function generatePreview(input: ReportInput, opts: { hook?: boolean
   const total = usage.reduce((a, u) => ({ ...a, input: a.input + u.input, output: a.output + u.output, costUsd: a.costUsd + u.costUsd }));
   return { text: fixQuotes(text, input.chat).text, usage: total };
 }
+
+// Day numbers of written dates ("le 16 novembre", "16 de mayo", "16. März", "March 16") are dates, not counts:
+// flagging them cost a rewrite that dropped the date the preview's last paragraph is built on
+const MONTHS = [
+  "janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre",
+  "january|february|march|april|may|june|july|august|september|october|november|december",
+  "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre",
+  "janeiro|fevereiro|março|maio|junho|julho|setembro|outubro|novembro|dezembro",
+  "gennaio|febbraio|aprile|maggio|giugno|luglio|settembre|ottobre|dicembre",
+  "januar|februar|märz|juni|juli|oktober|dezember",
+  "ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık",
+].join("|");
+const WRITTEN_DATE = new RegExp(`(?<!\\d)\\d{1,2}(?:er|st|nd|rd|th|\\.)?\\s+(?:(?:de|of)\\s+)?(?:${MONTHS})(?!\\p{L})|(?:${MONTHS})\\s+\\d{1,2}(?!\\d)`, "giu");
 
 /** Numbers in the text that don't appear in the stats (years, times, dates and tiny numbers are ignored). */
 export function inventedNumbers(text: string, stats: ChatStats) {
@@ -173,7 +186,7 @@ export function inventedNumbers(text: string, stats: ChatStats) {
   });
   const found = new Set<string>();
   // Strip times (21:45) and dates first, then grab numbers written like 1 304 / 1,304 / 12.5
-  const cleaned = text.replace(/\d{1,2}[h:]\d{2}/g, " ").replace(/\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/g, " ");
+  const cleaned = text.replace(/\d{1,2}[h:]\d{2}/g, " ").replace(/\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/g, " ").replace(WRITTEN_DATE, " ");
   for (const m of cleaned.match(/\d[\d\s\u202f\u00a0.,]*\d|\d/g) ?? []) {
     const raw = m.replace(/[\s\u202f\u00a0]/g, "");
     const value = raw.includes(",") && !raw.includes(".") && raw.split(",")[1]?.length !== 3 ? raw.replace(",", ".") : raw.replace(/[.,](?=\d{3}\b)/g, "");
@@ -228,6 +241,8 @@ export async function streamReport(
     notes?: string[];
     /** Follow-up report: what the reader wants explored, and what was already said */
     followUp?: { request: string; previousReports: string[] };
+    /** The free preview the reader saw before paying: when it stops mid-sentence (see endsOnCut), the report opens by finishing it */
+    preview?: string | null;
   } = {},
 ) {
   const writer = opts.writer ?? DEFAULT_WRITER;
@@ -257,6 +272,13 @@ export async function streamReport(
       "Write a NEW, deeper report entirely focused on the follow-up request. Don't repeat what the previous reports said: bring new evidence, new angles, new conclusions. Same voice, same format (title, chapters, bubbles), 1,200 to 1,800 words.",
     );
   } else {
+    // Buyers paid to read what the preview cut on: it goes in the user turn, the cached system prompt stays shared
+    if (opts.preview && endsOnCut(opts.preview)) {
+      parts.push(
+        `<free_preview note="What the reader read for free before paying. It stopped mid-sentence on purpose, right before its key point.">\n${opts.preview.trim()}\n</free_preview>`,
+        "The reader already read this free preview, which stopped mid-sentence on purpose. Open the report by finishing that exact thought: right after the title, your first paragraph picks up the moment where the preview stopped (in a few words, so the report also reads on its own) and says plainly what it was cutting to and what it means. Never mention the preview itself: you wrote it too, and the report reads as one piece. Take it from the conversation itself and never invent anything to fit the preview: if the chat shows that moment differently, tell what really happened. Then go on with the full report as usual (your opening image comes after); what the preview touched on can come back deeper, never copied word for word.",
+      );
+    }
     parts.push("Write the full report now.");
   }
 
@@ -279,6 +301,15 @@ export async function streamReport(
   });
 
   return { stream, notesUsage, notes: usedNotes };
+}
+
+/**
+ * Hook previews since 18 Oct 2026 stop mid-sentence: their last paragraph ends with "…". Older previews end on a
+ * list of teasers, and the writer is only told to finish a real cut.
+ */
+export function endsOnCut(preview: string) {
+  const last = preview.trim().split(/\n\s*\n/).at(-1)?.trim() ?? "";
+  return !/^([-*•]\s|\d+[.)]\s|>|#)/.test(last) && /(…|\.\.\.)[\s*_»"”)]*$/.test(last);
 }
 
 export type FollowUpTopic = { emoji: string; title: string; description: string };
