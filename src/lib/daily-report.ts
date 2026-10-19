@@ -195,8 +195,8 @@ export async function buildDailyReport(since: Date): Promise<DailyReport> {
 
 /**
  * Each arm since the test began. Revenue is compared in "euro-zone euros": a sale counts its share of the
- * regular report price of its zone times the euro-zone one (at 9,99 €: a 8,49 € sale = 8,49, a $12.99 US
- * sale = 9,99…), so a dollar, lira or pound sale weighs like the euro one. Only previews from real visitors.
+ * regular report price of its zone times the euro-zone one (at 12,99 €: a 10,99 € sale = 10,99, a $16.99 US
+ * sale = 12,99…), so a dollar, lira or pound sale weighs like the euro one. Only previews from real visitors.
  */
 async function abResults() {
   const { data, error } = await db().from("chats").select("ab,paid,payment,country,email,owner_session,preview").gte("created_at", AB_START).not("ab", "is", null).limit(5000);

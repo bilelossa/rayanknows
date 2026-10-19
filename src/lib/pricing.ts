@@ -1,14 +1,13 @@
 // Single place for prices (amounts in the currency's cents). Prices follow the buyer's country
 // (Vercel's x-vercel-ip-country), with clean local prices where we picked a currency:
 // - premium: rich countries pay ~10-15 % more than the euro zone, in their own currency
-// - standard: 9,99 € in the euro zone, $11.99 for every country not listed
-// Jokers ("what do I answer?" / "do I send this?", for report buyers) come in packs of 10: 3,99 € in the euro zone
-// The portrait (2 to 5 chats in one report) is ~2.5x the report: 24,99 € in the euro zone
+// - standard: 12,99 € in the euro zone, $14.99 for every country not listed
+// Jokers ("what do I answer?" / "do I send this?", for report buyers) come in packs of 10: 4,99 € in the euro zone
+// The portrait (2 to 5 chats in one report) is ~2.3x the report: 29,99 € in the euro zone
 // - mid / low: poorer countries pay less, never under ~7 € (below that a report doesn't pay)
-// Price cut of 15 Oct 2026 (founder's test: is the price what stops buyers? and be cheaper than Brandon):
-// ~-20-25 % in premium and standard zones, -10 % on the report in mid zones, low zone unchanged. The prices
-// from before are kept in git (c016912). "reportWas" equals the report: no struck price, since an EU struck
-// price must be the lowest price really applied in the previous 30 days.
+// Prices back on 19 Oct 2026 to those of before the 15 Oct price cut (c016912; the cut itself is 9e9ae62).
+// The report's "reportWas" is shown struck through next to it as a launch offer (founder's choice, 19 Oct 2026,
+// told that an EU struck price should be the lowest price applied in the previous 30 days, here 9,99 €).
 // Countries left in dollars see Stripe's Adaptive Pricing (dashboard setting) convert the price
 // into their own currency. scripts/check-prices.mjs prints every price in euros at today's rates.
 
@@ -19,7 +18,7 @@ type Zone = { currency: string; report: number; reportWas: number; reportLow: nu
 
 /**
  * Report price A/B test (lib/ab.ts): "low" and "high" are ~15 % around the regular launch price
- * (8,49 € / 11,49 € around 9,99 €); null is the regular price (no test, or a chat from before it).
+ * (10,99 € / 14,99 € around 12,99 €); null is the regular price (no test, or a chat from before it).
  */
 export type PriceArm = "low" | "high" | null;
 
@@ -27,46 +26,46 @@ const reportAmount = (zone: Zone, arm: PriceArm) => (arm === "low" ? zone.report
 
 const ZONES = {
   // Premium
-  gbp: { currency: "gbp", report: 999, reportWas: 999, reportLow: 849, reportHigh: 1149, followUp: 749, portrait: 2499, jokers: 499, countries: "GB GG JE IM" },
-  chf: { currency: "chf", report: 1090, reportWas: 1090, reportLow: 990, reportHigh: 1290, followUp: 790, portrait: 2790, jokers: 490, countries: "CH LI" },
-  usdPremium: { currency: "usd", report: 1299, reportWas: 1299, reportLow: 1099, reportHigh: 1499, followUp: 899, portrait: 3199, jokers: 599, countries: "US PR SA QA KW BH OM IS" },
-  aed: { currency: "aed", report: 4499, reportWas: 4499, reportLow: 3999, reportHigh: 4999, followUp: 3299, portrait: 11499, jokers: 1999, countries: "AE" },
-  // Lowered on 13 Oct 2026 to about the euro price (an influencer's Canadian audience), again with every zone on 15 Oct
-  cad: { currency: "cad", report: 1499, reportWas: 1499, reportLow: 1299, reportHigh: 1699, followUp: 1199, portrait: 3499, jokers: 599, countries: "CA" },
-  aud: { currency: "aud", report: 1899, reportWas: 1899, reportLow: 1599, reportHigh: 2199, followUp: 1399, portrait: 4499, jokers: 799, countries: "AU" },
-  nzd: { currency: "nzd", report: 2099, reportWas: 2099, reportLow: 1799, reportHigh: 2399, followUp: 1599, portrait: 4899, jokers: 849, countries: "NZ" },
-  nok: { currency: "nok", report: 12900, reportWas: 12900, reportLow: 10900, reportHigh: 14900, followUp: 8900, portrait: 30900, jokers: 5900, countries: "NO" },
-  sek: { currency: "sek", report: 12900, reportWas: 12900, reportLow: 10900, reportHigh: 14900, followUp: 8900, portrait: 30900, jokers: 5900, countries: "SE" },
-  dkk: { currency: "dkk", report: 7900, reportWas: 7900, reportLow: 6900, reportHigh: 8900, followUp: 5900, portrait: 19900, jokers: 3900, countries: "DK FO GL" },
-  ils: { currency: "ils", report: 3990, reportWas: 3990, reportLow: 3490, reportHigh: 4490, followUp: 2990, portrait: 9900, jokers: 1990, countries: "IL" },
-  sgd: { currency: "sgd", report: 1699, reportWas: 1699, reportLow: 1499, reportHigh: 1899, followUp: 1199, portrait: 4099, jokers: 699, countries: "SG" },
+  gbp: { currency: "gbp", report: 1299, reportWas: 1699, reportLow: 1099, reportHigh: 1499, followUp: 999, portrait: 2999, jokers: 499, countries: "GB GG JE IM" },
+  chf: { currency: "chf", report: 1390, reportWas: 1790, reportLow: 1190, reportHigh: 1590, followUp: 990, portrait: 3290, jokers: 490, countries: "CH LI" },
+  usdPremium: { currency: "usd", report: 1699, reportWas: 2199, reportLow: 1499, reportHigh: 1999, followUp: 1199, portrait: 3899, jokers: 599, countries: "US PR SA QA KW BH OM IS" },
+  aed: { currency: "aed", report: 5999, reportWas: 7999, reportLow: 4999, reportHigh: 6999, followUp: 4499, portrait: 13999, jokers: 1999, countries: "AE" },
+  // Lowered on 13 Oct 2026 to about the euro price (an influencer's Canadian audience), lowered again on 15 Oct and back on 19 Oct
+  cad: { currency: "cad", report: 1799, reportWas: 2499, reportLow: 1599, reportHigh: 1999, followUp: 1299, portrait: 3999, jokers: 599, countries: "CA" },
+  aud: { currency: "aud", report: 2499, reportWas: 3299, reportLow: 2099, reportHigh: 2899, followUp: 1799, portrait: 5499, jokers: 799, countries: "AU" },
+  nzd: { currency: "nzd", report: 2799, reportWas: 3699, reportLow: 2399, reportHigh: 3199, followUp: 1999, portrait: 5999, jokers: 849, countries: "NZ" },
+  nok: { currency: "nok", report: 16900, reportWas: 21900, reportLow: 14900, reportHigh: 19900, followUp: 11900, portrait: 37900, jokers: 5900, countries: "NO" },
+  sek: { currency: "sek", report: 16900, reportWas: 21900, reportLow: 14900, reportHigh: 19900, followUp: 11900, portrait: 37900, jokers: 5900, countries: "SE" },
+  dkk: { currency: "dkk", report: 10900, reportWas: 13900, reportLow: 9900, reportHigh: 12900, followUp: 7900, portrait: 24900, jokers: 3900, countries: "DK FO GL" },
+  ils: { currency: "ils", report: 4990, reportWas: 6490, reportLow: 4290, reportHigh: 5790, followUp: 3990, portrait: 11900, jokers: 1990, countries: "IL" },
+  sgd: { currency: "sgd", report: 2199, reportWas: 2899, reportLow: 1899, reportHigh: 2499, followUp: 1599, portrait: 4999, jokers: 699, countries: "SG" },
   // Standard (euro zone + territories and microstates using the euro); `usd` below is the default
   eur: {
     currency: "eur",
-    report: 999,
-    reportWas: 999,
-    reportLow: 849,
-    reportHigh: 1149,
-    followUp: 749,
-    portrait: 2499,
+    report: 1299,
+    reportWas: 1699,
+    reportLow: 1099,
+    reportHigh: 1499,
+    followUp: 949,
+    portrait: 2999,
     jokers: 499,
     countries: "AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK AD MC SM VA ME XK GP MQ GF RE YT PM BL MF",
   },
-  usd: { currency: "usd", report: 1199, reportWas: 1199, reportLow: 999, reportHigh: 1399, followUp: 849, portrait: 2899, jokers: 499, countries: "" },
+  usd: { currency: "usd", report: 1499, reportWas: 1999, reportLow: 1299, reportHigh: 1699, followUp: 999, portrait: 3499, jokers: 499, countries: "" },
   // Mid (~9 €)
-  pln: { currency: "pln", report: 3599, reportWas: 3599, reportLow: 3099, reportHigh: 3999, followUp: 3299, portrait: 8999, jokers: 1999, countries: "PL" },
-  czk: { currency: "czk", report: 19900, reportWas: 19900, reportLow: 17900, reportHigh: 22900, followUp: 17900, portrait: 49900, jokers: 12900, countries: "CZ" },
-  ron: { currency: "ron", report: 4199, reportWas: 4199, reportLow: 3799, reportHigh: 4599, followUp: 3799, portrait: 9999, jokers: 2499, countries: "RO" },
-  brl: { currency: "brl", report: 4990, reportWas: 4990, reportLow: 4290, reportHigh: 5490, followUp: 4490, portrait: 11990, jokers: 2490, countries: "BR" },
-  mxn: { currency: "mxn", report: 17900, reportWas: 17900, reportLow: 15900, reportHigh: 19900, followUp: 15900, portrait: 44900, jokers: 9900, countries: "MX" },
+  pln: { currency: "pln", report: 3999, reportWas: 5299, reportLow: 3399, reportHigh: 4599, followUp: 3299, portrait: 8999, jokers: 1999, countries: "PL" },
+  czk: { currency: "czk", report: 22900, reportWas: 29900, reportLow: 19900, reportHigh: 26900, followUp: 17900, portrait: 49900, jokers: 12900, countries: "CZ" },
+  ron: { currency: "ron", report: 4599, reportWas: 5999, reportLow: 3999, reportHigh: 5299, followUp: 3799, portrait: 9999, jokers: 2499, countries: "RO" },
+  brl: { currency: "brl", report: 5490, reportWas: 7190, reportLow: 4690, reportHigh: 6290, followUp: 4490, portrait: 11990, jokers: 2490, countries: "BR" },
+  mxn: { currency: "mxn", report: 19900, reportWas: 25900, reportLow: 16900, reportHigh: 22900, followUp: 15900, portrait: 44900, jokers: 9900, countries: "MX" },
   // Turkish lira, mid purchasing power (~9 € at 55 TRY/€ in Oct 2026). Inflation is high: recheck every few months
-  try: { currency: "try", report: 44900, reportWas: 44900, reportLow: 39900, reportHigh: 49900, followUp: 39900, portrait: 119900, jokers: 19900, countries: "TR" },
+  try: { currency: "try", report: 49900, reportWas: 69900, reportLow: 42900, reportHigh: 57900, followUp: 39900, portrait: 119900, jokers: 19900, countries: "TR" },
   usdMid: {
     currency: "usd",
-    report: 999,
-    reportWas: 999,
-    reportLow: 899,
-    reportHigh: 1099,
+    report: 1099,
+    reportWas: 1499,
+    reportLow: 949,
+    reportHigh: 1249,
     followUp: 899,
     portrait: 2499,
     jokers: 399,
@@ -76,7 +75,7 @@ const ZONES = {
   usdLow: {
     currency: "usd",
     report: 849,
-    reportWas: 849,
+    reportWas: 1099,
     reportLow: 749,
     reportHigh: 999,
     followUp: 799,
@@ -110,7 +109,7 @@ export function reportLaunchOf(country: string | null | undefined, arm: PriceArm
 
 /**
  * The portrait's price. Someone who really bought a report (card payment) gets that report's price
- * taken off, in the same currency: 24,99 € - 9,99 € = 15 €. During the price test, the report price of
+ * taken off, in the same currency: 29,99 € - 12,99 € = 17 €. During the price test, the report price of
  * the visitor's arm (what they were offered) is the one taken off.
  */
 export function portraitPriceOf(country: string | null | undefined, boughtReport: boolean, arm: PriceArm = null): Price & { full: number; deducted: number } {
