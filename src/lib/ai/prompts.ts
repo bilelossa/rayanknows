@@ -210,6 +210,10 @@ export const INSTAGRAM_CONTEXT = `These are Instagram direct messages, not Whats
 - Likes and emoji reactions to messages are not in the transcript: never say someone doesn't react or doesn't like messages.
 - Times were converted to the uploader's local time.`;
 
+// Names are a weak clue to someone's gender (unisex names, nicknames, emoji, a couple of two men or two women):
+// the messages themselves usually say it. No question is asked in the flow (founder's choice, Oct 2026).
+export const GENDER_FROM_MESSAGES = `Each person's gender: read it in the messages, not in the names (a name can be unisex, a nickname, an emoji, or misleading). The clues: how people write about themselves (in French, Spanish, Italian or Portuguese, the agreement of adjectives and participles: "je suis prête", "estoy cansado"), how the others address them ("ma belle", "frérot", "mi reina"), and how they are talked about ("il", "elle", "he", "she"). A couple can be two men or two women: never assume a man and a woman. When nothing in the messages settles it, write the person's name and turn the sentence so it needs no gendered word, rather than guess.`;
+
 export function contextBlock(opts: {
   kind: ChatKind;
   uploaderAlias: string | null;
@@ -229,6 +233,7 @@ export function contextBlock(opts: {
     instagram ? INSTAGRAM_CONTEXT : "",
     KIND_GUIDE[opts.kind],
     `Participants (alias used in the transcript, then display name): ${names}.`,
+    GENDER_FROM_MESSAGES,
     opts.uploaderAlias
       ? `The person who uploaded the chat and is reading the report is ${opts.uploaderAlias}: "you" (tu, du…) always means ${opts.uploaderAlias}; ${Object.keys(opts.participants).filter((a) => a !== opts.uploaderAlias).slice(0, 8).join(", ") || "the others"} ${Object.keys(opts.participants).length > 2 ? "are" : "is"} always in the third person, by name. Never mix them up.`
       : `You don't know which participant uploaded the chat; address the reader as one of the participants without guessing who.`,

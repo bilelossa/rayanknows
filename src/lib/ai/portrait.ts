@@ -3,7 +3,7 @@ import type { ParsedChat, ReportLang } from "../chat/types";
 import type { Facet } from "../portrait/compare";
 import type { PortraitChat, Relation } from "../portrait/types";
 import { client, DEFAULT_WRITER, FALLBACKS, mapWithConcurrency, MODELS, textOf, usageOf, type Usage, tune } from "./pipeline";
-import { INSTAGRAM_CONTEXT, LANGUAGE_NAMES, RAYAN_PERSONA_V2, reportFormat, TYPOGRAPHY } from "./prompts";
+import { GENDER_FROM_MESSAGES, INSTAGRAM_CONTEXT, LANGUAGE_NAMES, RAYAN_PERSONA_V2, reportFormat, TYPOGRAPHY } from "./prompts";
 import { fixQuotes } from "./quotes";
 import { styleBlock } from "./style";
 
@@ -94,6 +94,7 @@ function contextOf(input: PortraitInput) {
     `The uploader is ${input.meName}. In every conversation below, their messages are signed ${input.meName}. "You" (tu, du…) always means ${input.meName}; everyone else is in the third person, by name.`,
     "The conversations:",
     ...lines,
+    GENDER_FROM_MESSAGES,
     input.chats.some((c) => c.source === "instagram") ? `About the Instagram conversations: ${INSTAGRAM_CONTEXT}` : "",
     input.userNote ? `What ${input.meName} told you before you read: "${input.userNote}"` : "",
     `Phone numbers were replaced with [numéro]. "[média]" means something other than text was sent. "‖" separates messages one person sent in a row (each part is its own message).`,
